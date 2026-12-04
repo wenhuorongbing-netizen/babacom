@@ -26,7 +26,7 @@ infra/staging/matrix-windows-proof/guest.ps1
 
 ## 归属、期限与失败
 
-- 复用 [D14/T2-V2](../../docs/T2-spec.md) 的同机跨进程/工作区固定准入端点 `\\.\pipe\babacom-sandbox-admission-v1`，与旧 runner 互斥，不另设 Matrix 专用锁。使用 Windows 首实例排他语义；取得准入先于核验、目录创建及任何 Sandbox CLI，占用立即 `FAIL/ADMISSION/BUSY`、`cleanup=NOT_OWNED`，零 CLI 调用，不等待、连接既有端点或重试。
+- 复用 [D14/T2-V2](../../docs/archive/T2-spec.md) 的同机跨进程/工作区固定准入端点 `\\.\pipe\babacom-sandbox-admission-v1`，与旧 runner 互斥，不另设 Matrix 专用锁。使用 Windows 首实例排他语义；取得准入先于核验、目录创建及任何 Sandbox CLI，占用立即 `FAIL/ADMISSION/BUSY`、`cleanup=NOT_OWNED`，零 CLI 调用，不等待、连接既有端点或重试。
 - 准入保持到归属处理和清理结束，在 finally 中有界释放；释放失败阻止 PASS，另记 admissionCleanup，保留既有主错误。先纳入释放结果，再以 create-new/`wx` 写唯一最终摘要，不能先落盘 PASS。异常退出由 OS 释放管道，不建持久服务/锁文件。必须由不同工作目录的两个真实进程验证排他、正常释放及异常退出后可重新取得，含一个旧 runner 契约端点持有者与新 runner 的争用。
 - 创建前记录已有 Sandbox ID，生成的新 UUID 必须不在其中。只有 `start` 成功、原生响应 ID 与请求 UUID 相符，**且创建后成功 list 包含该 ID**，才确认归属；不能仅凭 list 补办失败创建的归属证明。确认后才 connect、exec、stop，不操作已有或他人新建实例。确认查询失败/超时/取消、无效响应或缺 ID 均归属 UNKNOWN，禁止后续操作。
 - 创建请求发出后若失败、超时、响应格式错误或归属未确认：保留原始错误码，报告 `cleanup=UNKNOWN`，禁止停止猜测的实例。已确认归属的 VM 即使应用失败也应在 finally 中停止，但不得将强制拆除 VM 算作应用正常退出。

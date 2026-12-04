@@ -30,11 +30,9 @@ Matrix 客户端开发见 [Element fork 的 `babacom/main`](https://github.com/w
 | 任务 | 入口 |
 |---|---|
 | 开工与改动边界 | [AGENTS.md](AGENTS.md) → 对应目录 AGENTS → `.agents/modules/<id>.md` |
-| Matrix迁移主线 | [PRD](docs/PRD-matrix-migration.md) → [规格](docs/Matrix-migration-spec.md) → [Backlog](docs/Matrix-migration-backlog.md)；实时 AC/范围/状态归 GitHub Issue |
+| Alpha 游戏夜 | [Backlog 索引](docs/Matrix-migration-backlog.md) → 9 张 Alpha 票；背景见 [PRD](docs/PRD-matrix-migration.md)、[规格](docs/Matrix-migration-spec.md)；实时 AC/状态归 GitHub Issue |
 | 协议选版/学习 | [固定栈研究](docs/Matrix-protocol-research.md)、[Digo 学习索引](Source/README.md)；按需读取，学习笔记不作部署合同 |
-| T1 桌面与准入 | [T1 规格](docs/T1-spec.md)、[t1 清单](.agents/modules/t1.md) |
-| T2 语音与采集 | [T2 规格](docs/T2-spec.md)、[t2 清单](.agents/modules/t2.md) |
-| 启动/清理自动化 | [自动化规格](docs/testing-automation-spec.md)；实施票另列精确子集 |
+| 旧原型历史规格 | 已归档：[T1](docs/archive/T1-spec.md)、[T2](docs/archive/T2-spec.md)、[启动/清理自动化](docs/archive/testing-automation-spec.md) |
 | 设备验收与测试方法 | [发布检查表](docs/RELEASE-CHECKLIST.md)、[历史 T2-03 研究](docs/archive/T2-03-acceptance-research.md) |
 | 决策与签认出处 | [决策](docs/DECISIONS.md)、[历史记录](docs/archive/04-open-decisions.md) |
 | 长期范围/阶段 | [范围](docs/01-scope-v2.md)、[平台标准](docs/02-platform-nfr.md) |

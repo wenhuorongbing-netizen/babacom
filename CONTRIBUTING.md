@@ -25,7 +25,7 @@ CI 给出检查结果。GitHub 对合并的强制以目标分支实际配置的 
 
 ## 公共契约与共享配置
 
-变更数据库结构、仓库布局及所有权、HTTP API、WS 事件、设计令牌及组件、房间权限或媒体令牌时，核对相应的公共契约与负责人。旧活动路径仍遵循 [T1](docs/T1-spec.md)、[T2](docs/T2-spec.md) 和共享 schema，Matrix 继任按 [迁移规格 §4](docs/Matrix-migration-spec.md#4-契约转换与签认)。迁移 SQL 提案放在 `apps/api/migrations/_proposed/`，由负责人审查后编号。
+变更数据库结构、仓库布局及所有权、HTTP API、WS 事件、设计令牌及组件、房间权限或媒体令牌时，核对相应的公共契约与负责人。旧原型已决定删除（[DECISIONS](docs/DECISIONS.md) 2026-12-04），T1/T2 规格已归档到 [docs/archive](docs/archive/)；Matrix 契约见 [迁移规格 §4](docs/Matrix-migration-spec.md#4-契约转换与签认)。迁移 SQL 提案放在 `apps/api/migrations/_proposed/`，由负责人审查后编号。
 共享守卫、模块清单和工作流随仓库审查。保留外部资料的作者、许可和原始历史，参见 [README](README.md#reference-and-provenance)。
 
 ## 两层验证
