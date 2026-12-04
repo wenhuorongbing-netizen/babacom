@@ -1,6 +1,6 @@
 # 协作指南
 
-本仓库保留旧原型、验证 harness 和迁移要求。客户端开发走 [Element fork 的 `babacom/main`](https://github.com/wenhuorongbing-netizen/babacom-element-web/tree/babacom/main)，该分支受保护并要求 CI 检查通过。
+本仓库保留产品要求、决策和协作守卫；旧原型已于 2026-12-04 删除。客户端开发走 [Element fork 的 `babacom/main`](https://github.com/wenhuorongbing-netizen/babacom-element-web/tree/babacom/main)，该分支受保护并要求 CI 检查通过。
 本仓库的开发以 PR 合入 `main`。实时进度、阻塞、负责人和里程碑只维护在 GitHub Issues 与 milestones。
 
 ## 从 Issue 到合并
@@ -25,12 +25,12 @@ CI 给出检查结果。GitHub 对合并的强制以目标分支实际配置的 
 
 ## 公共契约与共享配置
 
-变更数据库结构、仓库布局及所有权、HTTP API、WS 事件、设计令牌及组件、房间权限或媒体令牌时，核对相应的公共契约与负责人。旧原型已决定删除（[DECISIONS](docs/DECISIONS.md) 2026-12-04），T1/T2 规格已归档到 [docs/archive](docs/archive/)；Matrix 契约见 [迁移规格 §4](docs/Matrix-migration-spec.md#4-契约转换与签认)。迁移 SQL 提案放在 `apps/api/migrations/_proposed/`，由负责人审查后编号。
+变更数据库结构、仓库布局及所有权、HTTP API、WS 事件、设计令牌及组件、房间权限或媒体令牌时，核对相应的公共契约与负责人。旧原型已删除（[DECISIONS](docs/DECISIONS.md) 2026-12-04），T1/T2 规格已归档到 [docs/archive](docs/archive/)；Matrix 契约见 [迁移规格 §4](docs/Matrix-migration-spec.md#4-契约转换与签认)。
 共享守卫、模块清单和工作流随仓库审查。保留外部资料的作者、许可和原始历史，参见 [README](README.md#reference-and-provenance)。
 
 ## 两层验证
 
-- **每 PR 自动检查**包括 `scope_guard`、Gitleaks、受影响代码的类型检查、lint、单元测试及现有 Windows 回归 CI。正常代码审查继续执行。PR 正文无需粘贴检查输出，无需逐 PR 请 Jack 签认或追加决策记录。
-- **发布候选**以固定提交哈希执行 [发布检查表](docs/RELEASE-CHECKLIST.md)，按项目提交对应的实机、网络、权限、恢复与升级证据。切换观察及退役按各自里程碑验收。
+- **每 PR 自动检查**包括 `scope_guard` 及其自测和 Gitleaks。正常代码审查继续执行。PR 正文无需粘贴检查输出，无需逐 PR 请 Jack 签认或追加决策记录。
+- **Alpha** 按 [发布检查表](docs/RELEASE-CHECKLIST.md) 验收：9 张 Alpha 票关闭，游戏夜安装包记下提交哈希和校验和。
 
-旧桌面命令见 [package.json](apps/desktop/package.json)，API 环境见 [pyproject.toml](apps/api/pyproject.toml)。Element 的命令以该 fork 固定版本的 scripts 和 CI 为准。只有决策发生变化时更新 [DECISIONS.md](docs/DECISIONS.md)。
+Element 的命令以该 fork 固定版本的 scripts 和 CI 为准。只有决策发生变化时更新 [DECISIONS.md](docs/DECISIONS.md)。

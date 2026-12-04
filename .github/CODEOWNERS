@@ -9,124 +9,13 @@
 # 默认：任何没有更具体规则的文件
 *                                   @leolou0512
 
-# ── 七个冻结契约：只有 Tech Lead 能批 ─────────────────────────
-/packages/contracts/                @leolou0512
-/apps/api/migrations/               @leolou0512
+# ── 守卫与协作规则：只有 Tech Lead 能批 ─────────────────────────
 /AGENTS.md                          @leolou0512
 /.agents/                           @leolou0512
 /.github/                           @leolou0512
 /.claude/settings.json              @leolou0512
 
-# 提议中的迁移不需要 Tech Lead 批（它还没进正式序列）
-/apps/api/migrations/_proposed/
-
-# ── 基础设施：改错一行全员离线 ────────────────────────────────
-/infra/                             @leolou0512
-
 # ── 规划文档：PO 拍板 ─────────────────────────────────────────
 /docs/                              @leolou0512
 /docs/archive/scope.html            @leolou0512
 /docs/archive/teams.html            @leolou0512
-
-# ── 模块目录：等 owner 指派后逐条填 ───────────────────────────
-# /apps/desktop/src/features/voice/  @voice-owner
-# /apps/api/app/messages/            @messages-owner
-# /packages/ui/                      @design-owner
-
-
-# ── 本 fork 的 T1：Jack 最终签认 ───────────────────────────────
-# 仅适用于 wenhuorongbing-netizen/babacom 的 T1，后匹配规则覆盖前面的占位。
-# 保留原规划的全局规则与 D9；本节不任命全局 Tech Lead、不授权其他切片或并行开发。
-# 下面四份治理文件由 Jack 审查 T1 相关改动；全局事项仍按原规划另行裁决。
-# GitHub 所有权用于指派审查，不等于已经签认；产品任务须先等 #3 的具体 docs PR
-# 经 Jack 审查并合并。其余实施 Issue 只使用 44 个产品路径中逐个声明的子集。
-/.agents/modules/t1.md                                            @wenhuorongbing-netizen
-/.github/CODEOWNERS                                               @wenhuorongbing-netizen
-/docs/archive/04-open-decisions.md                                        @wenhuorongbing-netizen
-/docs/T1-spec.md                                                  @wenhuorongbing-netizen
-/package.json                                                     @wenhuorongbing-netizen
-/package-lock.json                                                @wenhuorongbing-netizen
-/apps/desktop/package.json                                        @wenhuorongbing-netizen
-/apps/desktop/tsconfig.json                                       @wenhuorongbing-netizen
-/apps/desktop/eslint.config.mjs                                   @wenhuorongbing-netizen
-/apps/desktop/vite.config.ts                                      @wenhuorongbing-netizen
-/apps/desktop/electron-builder.yml                                @wenhuorongbing-netizen
-/apps/desktop/playwright.config.ts                                @wenhuorongbing-netizen
-/apps/desktop/index.html                                          @wenhuorongbing-netizen
-/apps/desktop/scripts/build.mjs                                   @wenhuorongbing-netizen
-/apps/desktop/scripts/dev.mjs                                     @wenhuorongbing-netizen
-/apps/desktop/src/main/main.ts                                    @wenhuorongbing-netizen
-/apps/desktop/src/main/preload.ts                                 @wenhuorongbing-netizen
-/apps/desktop/src/renderer.tsx                                    @wenhuorongbing-netizen
-/apps/desktop/src/shell/AdmissionPage.tsx                         @wenhuorongbing-netizen
-/apps/desktop/src/i18n/index.ts                                   @wenhuorongbing-netizen
-/apps/desktop/src/i18n/zh-CN.json                                 @wenhuorongbing-netizen
-/apps/desktop/src/styles/tokens.css                               @wenhuorongbing-netizen
-/packages/ui/package.json                                         @wenhuorongbing-netizen
-/packages/ui/tsconfig.json                                        @wenhuorongbing-netizen
-/packages/ui/src/index.tsx                                        @wenhuorongbing-netizen
-/packages/contracts/package.json                                  @wenhuorongbing-netizen
-/packages/contracts/admission.schema.json                         @wenhuorongbing-netizen
-/packages/contracts/token-claims.schema.json                      @wenhuorongbing-netizen
-/packages/contracts/permissions.schema.json                       @wenhuorongbing-netizen
-/apps/api/pyproject.toml                                          @wenhuorongbing-netizen
-/apps/api/uv.lock                                                 @wenhuorongbing-netizen
-/apps/api/app/__init__.py                                         @wenhuorongbing-netizen
-/apps/api/app/main.py                                             @wenhuorongbing-netizen
-/apps/api/app/factory.py                                          @wenhuorongbing-netizen
-/apps/api/app/auth/__init__.py                                    @wenhuorongbing-netizen
-/apps/api/app/auth/provider.py                                    @wenhuorongbing-netizen
-/apps/api/app/permissions/__init__.py                             @wenhuorongbing-netizen
-/apps/api/app/permissions/policy.py                               @wenhuorongbing-netizen
-/apps/api/app/tokens/__init__.py                                  @wenhuorongbing-netizen
-/apps/api/app/tokens/routes.py                                    @wenhuorongbing-netizen
-/apps/api/app/tokens/service.py                                   @wenhuorongbing-netizen
-/apps/api/app/ratelimit/__init__.py                               @wenhuorongbing-netizen
-/apps/api/app/ratelimit/limiter.py                                @wenhuorongbing-netizen
-/tests/conftest.py                                                @wenhuorongbing-netizen
-/tests/tokens/local_service.py                                    @wenhuorongbing-netizen
-/tests/tokens/test_admission_http.py                              @wenhuorongbing-netizen
-/tests/ratelimit/test_admission_limits.py                         @wenhuorongbing-netizen
-/tests/shell/admission.e2e.ts                                     @wenhuorongbing-netizen
-
-# ---- This fork T2: Jack owner signed in PR15; T2-C2 revision pending ----
-# Revised 34-path range takes effect only after Jack merges its Module: docs PR.
-# Review routing is not sign-off; global D9 and T1 rules remain separate.
-/.agents/modules/t2.md                                             @wenhuorongbing-netizen
-/.github/CODEOWNERS                                                @wenhuorongbing-netizen
-/docs/archive/04-open-decisions.md                                         @wenhuorongbing-netizen
-/docs/T2-spec.md                                                   @wenhuorongbing-netizen
-/package-lock.json                                                 @wenhuorongbing-netizen
-/apps/desktop/package.json                                         @wenhuorongbing-netizen
-/apps/desktop/tsconfig.json                                        @wenhuorongbing-netizen
-/apps/desktop/eslint.config.mjs                                    @wenhuorongbing-netizen
-/apps/desktop/playwright.config.ts                                 @wenhuorongbing-netizen
-/apps/desktop/index.html                                           @wenhuorongbing-netizen
-/apps/desktop/media.html                                           @wenhuorongbing-netizen
-/apps/desktop/scripts/build.mjs                                    @wenhuorongbing-netizen
-/apps/desktop/scripts/dev.mjs                                      @wenhuorongbing-netizen
-/apps/desktop/src/main/main.ts                                     @wenhuorongbing-netizen
-/apps/desktop/src/main/preload.ts                                  @wenhuorongbing-netizen
-/apps/desktop/src/main/media-preload.ts                            @wenhuorongbing-netizen
-/apps/desktop/src/main/media-session.ts                            @wenhuorongbing-netizen
-/apps/desktop/src/renderer.tsx                                     @wenhuorongbing-netizen
-/apps/desktop/src/shell/AdmissionPage.tsx                          @wenhuorongbing-netizen
-/apps/desktop/src/features/voice/session.ts                        @wenhuorongbing-netizen
-/apps/desktop/src/features/voice/VoicePanel.tsx                    @wenhuorongbing-netizen
-/apps/desktop/src/features/audio/microphone.ts                     @wenhuorongbing-netizen
-/apps/desktop/src/features/audio/playback.ts                       @wenhuorongbing-netizen
-/apps/desktop/src/features/audio/AudioControls.tsx                 @wenhuorongbing-netizen
-/apps/desktop/src/i18n/zh-CN.json                                  @wenhuorongbing-netizen
-/packages/contracts/package.json                                   @wenhuorongbing-netizen
-/packages/contracts/media-session.schema.json                      @wenhuorongbing-netizen
-/packages/ui/src/index.tsx                                         @wenhuorongbing-netizen
-/apps/api/app/auth/session.py                                      @wenhuorongbing-netizen
-/apps/api/app/permissions/room_access.py                           @wenhuorongbing-netizen
-/tests/voice/local_media_service.py                                @wenhuorongbing-netizen
-/tests/voice/sfu-peer.cjs                                          @wenhuorongbing-netizen
-/tests/voice/sfu-peer.ts                                           @wenhuorongbing-netizen
-/tests/voice/peer.html                                             @wenhuorongbing-netizen
-/tests/voice/session.e2e.ts                                        @wenhuorongbing-netizen
-/tests/audio/microphone.e2e.ts                                     @wenhuorongbing-netizen
-/tests/accounts/test_session.py                                    @wenhuorongbing-netizen
-/tests/permissions/test_room_access.py                             @wenhuorongbing-netizen
