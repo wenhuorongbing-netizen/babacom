@@ -2,6 +2,8 @@
 
 关联 [#50](https://github.com/wenhuorongbing-netizen/babacom/issues/50)，规划事实基线为2026-10-13的 `c9ec3cfab593e9cd03f0cf320a30bcdeae19edd0`。本文维护产品结果与迁移约束；最新进展见 [GitHub Issues](https://github.com/wenhuorongbing-netizen/babacom/issues)，签认与证据来源见 [04](archive/04-open-decisions.md)。技术约定见 [迁移规格](Matrix-migration-spec.md)，执行索引见 [Backlog](Matrix-migration-backlog.md)。本文不授予生产切换、真实数据导入或旧代码删除权限。
 
+> **2026-12-04 范围缩减**（[DECISIONS](DECISIONS.md)）：完成定义改为一次真实游戏夜，只做 [Alpha 9 票](Matrix-migration-backlog.md#alpha游戏夜)，其余放入 Later。§4 的 RPO/RTO、两周观察等指标和 §8 原阶段计划不再适用；其余章节作为产品背景保留。
+
 ## 1. 摘要
 
 将 BabaCom 从自建桌面语音原型迁移到标准 Matrix 生态，复用成熟账号、社区、消息和实时通信能力，把自己的开发投入集中在私人游戏社区体验、Windows 游戏共享和中德可用性。迁移必须同时收回重复身份、权限、媒体生命周期、构建与测试的维护负担。
@@ -73,10 +75,6 @@ Windows终端自动更新必须可安全失败并保全账号、密钥和历史�
 
 ## 8. 发布、节奏与完成定义
 
-这是一个大型迁移 Release，拆为多个有出口的迭代，**不是把全部票塞进一个固定日期 Sprint**。当前人员工时、测试设备、节点、数据量未知，不估造速度、完成日期或采购预算。计划按 1–2 周迭代候选推进；实际承诺以已知可用时间为准，最多 80%容量承诺，至少20%留给故障/审查/升级。
+Alpha 完成 = [里程碑「Alpha：游戏夜」](https://github.com/wenhuorongbing-netizen/babacom/milestone/2) 的 9 张票全部关闭，最后一张是真人中德游戏夜 [#87](https://github.com/wenhuorongbing-netizen/babacom/issues/87)。每票最多 5 条验收，同时最多 2 张票进行中。游戏夜发现的问题建新票。
 
-阶段为：受限实验契约与盘点 → 原版基线可验证 → Windows 关键证明 → 单一权威纵切片 → 产品宽度与运行保障 → 真实负载/跨境 → 切换与两周观察及消费者断接 → 逐文件退役。首个Sprint仅交付隔离原版、两个合成账号互通与重启后历史一致，不承诺全场迁移；最终生产政策在实验后签认。9 Epics / 36 父候选票及独立实验子票的优先级、前置、AC、资源与 Ready 条件在 [Backlog](Matrix-migration-backlog.md)；未来实施票初始 DRAFT。
-
-可并行：需求/数据只读盘点、上游许可与运行成本研究、相互独立的行为测试设计。不可争抢：协议/权限契约、依赖锁、基础设施配置、合并队列、同一真实设备与浏览器。先保持最多3个实施/审查工作流；review或资源不足时降低并行度。
-
-全计划 Done 要求：所有 Must 能力通过相应证据层级；未做项由 Jack 明确接受并记录而非静默勾选；数据/恢复/升级/切换观察通过；旧活动链按 M33/M34 退役；旧 Issue 逐项有真实处置；无未处理发布阻断项。R03/R04 提前暴露的上游能力可验证复用，但不挤掉稳定期，也不因按钮存在签收。
+原阶段计划、Sprint 候选和全计划 Done 见 [c5a57a5 版本](https://github.com/wenhuorongbing-netizen/babacom/blob/c5a57a5/docs/PRD-matrix-migration.md#8-发布节奏与完成定义)。
