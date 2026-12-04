@@ -2,6 +2,8 @@
 
 关联 [PRD](PRD-matrix-migration.md)、[#50](https://github.com/wenhuorongbing-netizen/babacom/issues/50)、[Backlog](Matrix-migration-backlog.md)。架构规划基线为2026-10-13的 `c9ec3cf`。本文定义目标边界、继任契约和发布 Gate，不自动覆盖已签认 T1/T2。最新实施进展与验收边界见 [GitHub Issues](https://github.com/wenhuorongbing-netizen/babacom/issues)，历史 PO 复核、签认和运行证据来源见 [04](archive/04-open-decisions.md)。隔离实验授权不构成生产切换、真实数据导入或旧代码删除授权。
 
+> **2026-12-04 范围缩减**（[DECISIONS](DECISIONS.md)）：目标改为一次真实游戏夜，只做 [Alpha 9 票](Matrix-migration-backlog.md#alpha游戏夜)。§5–§7 的 G0–G6 门禁、迁移/切换/回滚和逐文件退役流程已取消，旧原型直接删除。其余章节作为背景保留，与 Alpha 票冲突时以票为准。
+
 ## 1. 决策与实验分开
 
 | 项目 | 当前判断 | 生效/停止条件 |
@@ -76,47 +78,15 @@ M02分为两个独立可验收交付。**M02-E受限实验契约**先冻结隔�
 
 ## 5. Gate 与失败处理
 
-| Gate | 最小证据 / 通过条件 | 未通过 |
-|---|---|---|
-| G0 契约和资产 | M01可访问需求/资产逐项去向及UNKNOWN影响、M02-E实验契约、M03下一批精确范围、M04固定基线/许可；即将执行的独立实验票Ready | 未知远端数据不阻断纯合成隔离实验，但阻断真实导入/切换；最终生产政策不提前猜值，M02整票保持未完成 |
-| G1 Windows 游戏关键证明 | M05、最小M08/M09/M10/M12/M17/M18、M21/M22与获准M29环境：真实安装包双Windows，游戏画面+系统声音+独立麦克风；接收端分别调音量，无数字回授；窗口/整屏、拒绝/晚到/停止/退出/崩溃释放均有证据 | 停止扩大UI；界定缺口/补丁维护成本，A NO-GO时独立评估B，不降低Must |
-| G2 单一权威纵切片 | 邀请→稳定账号→频道→消息→闭麦入房→明确开麦→离开→重入；直接API负向、成员撤销、设备/密钥恢复成立 | 旧链保留，拒绝双权威回退；无“仅UI权限”PASS |
-| G3 可运行/可恢复 | M25/M26/M29–M32：固定组合，CI和真实包、权限、备份恢复、数据迁移演练、许可、成本/告警、保护新写入的回滚；一次上游升级M35 | 不进入生产切换；不足资源标HOLD，不擅自采购/发送 |
-| G4 真实Alpha | M28：真人/物理/中德、高峰与强制中继；10语音/1共享/9观看≥2h；规定延迟、恢复及质量证据 | 不宣称跨境或完整Alpha通过 |
-| G5 切换与观察 | M36：旧入口写入冻结、完成迁移核对、切换/回滚演练，连续两周游戏夜无回退；owner签收；随后交付获准的消费者断接与M25覆盖交接，作为M33删除前置 | 启动回退/前向修复方案并保留新写入；断接保留旧文件和可恢复基线，不以skip旧测试替代覆盖 |
-| G6 退役与关闭 | M33/M34逐文件消费者为零、替代覆盖成立、归属/恢复验证；旧票按真实处置关闭 | 未明归属/数据/证据永不当垃圾；迁移项目保持打开 |
-
-G1 的最小部署/身份/频道工作与 G2 有重叠，允许准备它所必需的窄切片；G2是完整安全纵切片的正式出口。读代码、合成音频、VM和CI分别可定位问题，均不替代 G1/G4 实物验收。G1前只做默认上游界面和实验必需接线。
+已取消。Alpha 只有一个出口：[里程碑「Alpha：游戏夜」](https://github.com/wenhuorongbing-netizen/babacom/milestone/2) 的 9 张票全部关闭，见[发布检查表](RELEASE-CHECKLIST.md)。读代码、合成音频、VM 和 CI 不替代两台真实 Windows 与真人游戏夜。
 
 ## 6. 数据、密钥、切换与回滚
 
-M01先盘点：每个服务/路径的账号、房间、消息、附件、配置、秘密引用、设备密钥、导出格式、数量、所有者和留存义务。只读统计，不读取无关凭据。若确无用户数据，用核对结果证明；不因为代码是原型就假设空库。
-
-M02/M31制定身份映射和迁移清单：旧稳定ID→Matrix ID，社区/房间ID，时间/作者/权限语义，媒体/附件引用、校验和，不能按昵称匹配。加密历史迁移需实际密钥/设备支持，无法无损转换时标明范围并由owner裁定；不伪造历史作者、不假称服务端持有用户解密钥。必要工具单独提案、逐文件范围，数据库迁移仅 `_proposed/`，不写正式序列。
-
-试迁移在隔离环境进行，导入幂等、检查点恢复、重复执行无重复数据，逐类数量/哈希/抽样可读性及权限核对；测试账号与生产资产分离。M36切换：通知/冻结旧写入→备份和最终增量→核对→切路由→只开放新权威；禁止双写两套成员/房间事实。通知、真实邮件、资源操作按届时授权执行。
-
-回滚分三类：切换前恢复原环境；切换后无新写入可回到已验证基线；切换后有新写入必须先冻结/导出并保留 Matrix 数据和密钥，由已演练的兼容恢复/前向修复或获准的消息保留方案处理。**回旧快照不是无损回滚，旧代码不一定能读 Matrix 数据，Synapse DB不能假设支持降级。** 无法证明安全回退时暂停写入、保持新数据，执行前向修复，阻止G3/G5签收。
-
-每日服务器DB/媒体/配置/服务身份备份与异地副本、恢复点和访问控制独立验证；RPO≤24h/RTO≤4h。设备密钥恢复另测新设备验证/恢复秘密、历史解密、丢钥提示、退出清除本地秘密及再次登录。服务器备份通过不等于用户密钥恢复通过。
+旧原型没有数据库，会话只在内存，没有要迁移的数据，因此不做迁移、切换和回滚演练。新服务器的每日备份与一次恢复验证归 [#88](https://github.com/wenhuorongbing-netizen/babacom/issues/88)，设备与密钥恢复归 [#68](https://github.com/wenhuorongbing-netizen/babacom/issues/68)。
 
 ## 7. 技术债与删除契约
 
-| 旧负担 | 复用意图 | 替换/退役候选，具体删除另签 |
-|---|---|---|
-| FastAPI身份/准入/授权/签票 | 身份真实性、最小权限、限流、错房拒绝 | `apps/api/app/auth/session.py`、provider、permissions、tokens、ratelimit及main/factory；Matrix新拒绝链成立后M33逐文件退役 |
-| admission/token/permissions schemas | 有界命令、可验证边界 | `packages/contracts/`旧schema与所有消费者映射；不能删仍活动契约 |
-| desktop main/preload/voice/audio | Electron隔离、显式采集、late cancel、generation、退出归属 | `apps/desktop/src/main/`、`features/voice/`、`features/audio/`候选；这些目录名是盘点入口，**不是Allowed Files或递归删除授权** |
-| UI 外壳/重复状态 | 品牌、中文、可访问与失败状态 | `packages/ui/src/index.tsx`及旧shell/token/i18n；设计目标迁入M06/M07，非逐行搬运 |
-| build/dev/Sandbox helper | Job Object、期限、共享准入、未知归属不停止、原始错误 | `apps/desktop/scripts/build.mjs`、`dev.mjs`、`windows-process-owner.ps1`旧分支仅在不再使用后M34退役 |
-| fixture与测试负担 | 故障可重现、秘密/取消/权限/资源负向断言 | token/voice本地fixture、合成peer、旧打包断言按M25映射；没有新覆盖不得静默删测试 |
-| Python/JS重复依赖与工具 | 一套可构建可测试产品 | manifest/lock/buildconfig逐项consumer-zero，依然使用LiveKit不等于可删所有LiveKit依赖 |
-
-明确退役顺序：M25先形成逐断言继任覆盖与断接清单；M36在G5通过后执行独立获准的运行入口、构建、配置和CI消费者断接，验证新产品覆盖与原断言正式归属，保留旧文件/依赖恢复基线并移交M33。M33取得消费者零证据后才删除后端；M34随后删除已断接的旧桌面/测试/构建负担。M36的断接不是M34文件删除，不能让二者互为未说明的前置。
-
-删除 DoD：G5切换观察完成→精确断接名单/owner与继任覆盖审查→按范围解除活动消费者、保留可恢复基线→运行/打包/配置/CI消费者为零验证→独立删除review→按范围删除→构建/测试/安装/升级复验。禁止whole-directory清扫、测试skip/改期限掩盖回归、以.gitignore当垃圾名单。历史 `.pm/`、evidence/artifacts、build中原生失败证据只追加。
-
-#41在 `merge-main` 的 playback与microphone测试两文件dirty必须原样保留；部分delta测试通过不等于≤1000ms freshness/挂起查询问题解决。M34退役前将补丁保存到可恢复提交/存档并校验，不能reset/覆盖。#40/#31/#42的旧helper若仍活动且泄漏，继续原精确修复；若不再活动则带证据按superseded关闭，不能编造补跑PASS。
+已取消。旧原型（apps/、packages/、tests/、infra/ 和根 package.json）由 [#174](https://github.com/wenhuorongbing-netizen/babacom/issues/174) 一次删除，Git 历史保留全部内容。原旧负担表与删除流程见 [c5a57a5 版本](https://github.com/wenhuorongbing-netizen/babacom/blob/c5a57a5/docs/Matrix-migration-spec.md#7-技术债与删除契约)。
 
 ## 8. 测试转换与证据层级
 
@@ -131,18 +101,7 @@ M02/M31制定身份映射和迁移清单：旧稳定ID→Matrix ID，社区/房�
 
 M25将每条旧断言标记 KEEP/REWRITE/RETIRE并附继任测试、契约依据和owner；不是全量复制旧测试。上游测试通过只覆盖其声明范围。M01逐条核对24模块、139项历史未勾验收以及Scope v2正文Must（包括密码登录、入房前成员展示、网络诊断面板）的去向/出处；不能以概括标题计作覆盖。数量是规划输入，不视作139个待修bug。
 
-当前旧栈命令只用于仍活动的旧代码，cwd为仓库根：
-
-```powershell
-npm.cmd run typecheck --workspace apps/desktop
-npm.cmd run lint --workspace apps/desktop
-npm.cmd run test --workspace apps/desktop
-npm.cmd run build --workspace apps/desktop
-npm.cmd run package:win --workspace apps/desktop
-npm.cmd run test:e2e --workspace apps/desktop
-```
-
-API的cwd为`apps/api`，命令为`uv run python -m pytest ../../tests/tokens ../../tests/ratelimit ../../tests/accounts ../../tests/permissions -v`。
+旧栈已决定删除，不再维护其命令。
 新Element票Ready时，必须从固定HEAD的package scripts/CI冻结**各自真实完整命令、cwd、环境、通过数量和退出码**；不假造未建立的 `test:matrix`，不拿旧命令签收新fork。本规划只运行docs边界/一致性校验，产品测试 **NOT_RUN**。
 
 自动化优先复用上游的单测、真实MatrixRTC E2E后端与账号fixture，固定版本/测试账号/房间，隔离并发数据；CI先跑快速纯逻辑与真实服务负向，再跑Windows包、网络故障与升级恢复。干净VM适合安装/打包/协议和可控设备模拟；真实双Windows仅在G1及G4集中验证系统声、人耳/物理释放和实际中德网络。测试素材与已生成证据分离，避免每次手动重搭整个Sandbox链或无限复制日志；执行失败保存最小可复现材料和原始错误，不修改旧历史证据。
