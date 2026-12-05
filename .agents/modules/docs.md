@@ -42,8 +42,7 @@ Source/11-changelog.md
 
 ## 明确不允许
 
-- 任何 `apps/`、`packages/`、`infra/` 下的文件，**除了 `AGENTS.md`**
-  —— 目录级 `AGENTS.md` 是 harness 不是代码，它规定该目录怎么被改，本身不参与构建
+- 产品代码；产品在 [Element fork](https://github.com/wenhuorongbing-netizen/babacom-element-web/tree/babacom/main)
 - **在同一个 PR 里既改文档又改代码**
 
 ## Validation

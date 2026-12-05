@@ -184,15 +184,15 @@ test("keeps accepting manually supplied plain newline-separated paths", () => {
 });
 
 test("rejects an out-of-scope rename source using the actual CI diff options", () => {
-  const input = gitChangedFiles(["AGENTS.md"], "apps/desktop/src/features/voice/AGENTS.md");
-  const result = check(input, ["3.1"]);
+  const input = gitChangedFiles(["apps/old.ts"], "docs/new.md");
+  const result = check(input);
   assert.equal(result.status, 1, result.stdout || String(result.error));
-  assert.match(result.stderr, /^\s+AGENTS\.md\r?$/m);
+  assert.match(result.stderr, /^\s+apps\/old\.ts\r?$/m);
 });
 
 test("accepts both paths of an in-scope rename using the actual CI diff options", () => {
-  const input = gitChangedFiles(["apps/desktop/src/features/voice/old.ts"], "apps/desktop/src/features/voice/new.ts");
-  const result = check(input, ["3.1"]);
+  const input = gitChangedFiles(["docs/old.md"], "docs/new.md");
+  const result = check(input);
   assert.equal(result.status, 0, result.stderr || String(result.error));
   assert.match(result.stdout, /改动 2 个文件/);
 });
