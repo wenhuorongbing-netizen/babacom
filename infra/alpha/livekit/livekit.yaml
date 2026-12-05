@@ -1,0 +1,32 @@
+# LiveKit SFU + 内置 TURN（#88）。主机网络运行，见 compose.yaml。
+# 信令只监听 web_default 网关，由 nginx 以 rtc.beidi.games 对外提供 TLS。
+port: 7880
+bind_addresses: ["172.18.0.1"]
+rtc:
+  tcp_port: 7881
+  # 单个 UDP 端口复用全部媒体流，防火墙只开一个口。
+  udp_port: 7882
+  use_external_ip: false
+  # 腾讯云公网 IP 是 NAT 映射，不在网卡上，所以写明。
+  node_ip: 43.133.79.126
+turn:
+  enabled: true
+  domain: rtc.beidi.games
+  udp_port: 3478
+  tls_port: 5349
+  external_tls: false
+  cert_file: /etc/letsencrypt/live/rtc.beidi.games/fullchain.pem
+  key_file: /etc/letsencrypt/live/rtc.beidi.games/privkey.pem
+  # 中继端口；服务器可以访问自己的公网 IP（2026-12-05 已验证），中继经它回到 SFU。
+  relay_range_start: 30000
+  relay_range_end: 30100
+# 形如 "alpha: <secret>"，0600，由 ops/init-secrets.sh 生成。
+key_file: /secrets/keys.yaml
+room:
+  auto_create: false
+webhook:
+  api_key: alpha
+  urls:
+    - http://172.18.0.1:8761/sfu_webhook
+logging:
+  level: info

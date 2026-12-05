@@ -1,0 +1,161 @@
+# Alpha 游戏夜服务器
+
+[#88](https://github.com/wenhuorongbing-netizen/babacom/issues/88) 的部署文件。模块约定见 [`.agents/modules/alpha-server.md`](../../.agents/modules/alpha-server.md)。
+
+一台主机 `tencent-server`（腾讯云首尔，43.133.79.126）运行四个容器，nginx 和证书沿用主机上已有的 `web-web-1` 与 certbot。
+
+| 域名 | 用途 |
+|---|---|
+| `matrix.beidi.games` | Synapse（homeserver，`server_name` 也是它） |
+| `rtc.beidi.games` | LiveKit 信令（`/`）、lk-jwt-service（`/livekit/jwt/`）、TURN |
+
+## 版本
+
+镜像全部按 digest 固定。Synapse、LiveKit 与 Element fork 的 CI e2e 用的是同一个 digest，lk-jwt-service 与 `babacom.yaml` 的 `BABACOM_LK_JWT_SHA` 是同一个提交，所以服务器跑的就是 CI 测过的组合。
+
+| 组件 | 版本 | 固定方式 |
+|---|---|---|
+| Synapse | 1.161.0（develop 构建，源码 `c595869f`） | `ghcr.io/element-hq/synapse@sha256:7006b6aa…`，与 fork 的 `playwright/testcontainers/synapse.ts` 相同 |
+| PostgreSQL | 17.12 alpine | `postgres@sha256:f9cf3e1f…` |
+| LiveKit | v1.13.7（内置 TURN） | `livekit/livekit-server@sha256:6fd3b708…`，与 fork 的 `livekit.ts` 相同 |
+| lk-jwt-service | BabaCom fork `c9d967d1` | 从固定提交本地构建，镜像标签带完整 SHA |
+
+升级任何一个组件时，先在 fork 的 e2e 里换同一个 digest 并通过，再改这里。
+
+## 端口
+
+| 端口 | 协议 | 监听 | 用途 |
+|---|---|---|---|
+| 80、443 | TCP | 已有 nginx | HTTPS 与证书签发 |
+| 7881 | TCP | 公网 | WebRTC over TCP |
+| 7882 | UDP | 公网 | WebRTC 媒体（单端口复用） |
+| 3478 | UDP | 公网 | TURN |
+| 5349 | TCP | 公网 | TURN over TLS |
+| 30000–30100 | UDP | 公网 | TURN 中继 |
+| 8760、8761、7880 | TCP | `172.18.0.1` | Synapse、lk-jwt-service、LiveKit 信令，只给 nginx 用 |
+
+## 需要 Jack 做的
+
+1. DNS：`matrix.beidi.games` 和 `rtc.beidi.games` 两条 A 记录指向 `43.133.79.126`。
+2. 腾讯云安全组：放行上表中标“公网”的五行。
+
+## 部署
+
+下面的命令都在服务器上执行，`/opt/babacom-alpha` 归 root。开始前和每一步之后都看一眼 `free -m`，可用内存低于 300 MB 就停下报告。
+
+1. 构建 lk-jwt-service 镜像。服务器内存不够编译 Rust，在本机用 CI 相同的命令构建后传过去：
+
+   ```sh
+   sha=c9d967d16b61c3fde8d29c258bf87ec34b42874c
+   git -C <babacom-lk-jwt-service 克隆> fetch origin "$sha"
+   git -C <babacom-lk-jwt-service 克隆> archive --format=tar "$sha" | docker build -q -t "babacom-lk-jwt-service:$sha" -
+   docker save "babacom-lk-jwt-service:$sha" | ssh tencent-server sudo docker load
+   ```
+
+2. 放置文件并生成密钥：
+
+   ```sh
+   sudo install -d -m 755 /opt/babacom-alpha/app
+   # 把仓库的 infra/alpha/ 复制到 /opt/babacom-alpha/app/
+   sudo cp /opt/babacom-alpha/app/alpha.env.example /opt/babacom-alpha/alpha.env
+   sudo /opt/babacom-alpha/app/ops/init.sh /opt/babacom-alpha/alpha.env
+   ```
+
+   `init.sh` 把密钥写进 `/opt/babacom-alpha/secrets`（root 0700，各服务的子目录归该服务的用户）。已初始化时它直接退出，不会覆盖签名密钥。
+
+3. 证书。先备份 nginx 配置，再把 `nginx/alpha-http.conf` 原地追加到 `/opt/nch/Web/deploy/nginx.conf` 末尾（该文件被 bind-mount 进容器，要保留 inode）：
+
+   ```sh
+   sudo cp -p /opt/nch/Web/deploy/nginx.conf /opt/nch/Web/deploy/nginx.conf.before-babacom-alpha-$(date +%Y%m%d)
+   sudo docker exec web-web-1 nginx -t && sudo docker exec web-web-1 nginx -s reload
+   sudo certbot certonly --webroot -w /opt/nch/Web/deploy/certbot-www -d matrix.beidi.games
+   sudo certbot certonly --webroot -w /opt/nch/Web/deploy/certbot-www -d rtc.beidi.games
+   sudo install -m 755 /opt/babacom-alpha/app/ops/restart-livekit-on-renew.sh /etc/letsencrypt/renewal-hooks/deploy/
+   ```
+
+4. 启动：
+
+   ```sh
+   cd /opt/babacom-alpha/app
+   sudo docker compose --env-file /opt/babacom-alpha/alpha.env up -d
+   sudo docker compose --env-file /opt/babacom-alpha/alpha.env ps
+   ```
+
+5. 追加 `nginx/alpha-https.conf`，`nginx -t` 通过后再 reload。
+
+6. 每日备份：
+
+   ```sh
+   sudo install -m 644 /opt/babacom-alpha/app/ops/babacom-alpha-backup.{service,timer} /etc/systemd/system/
+   sudo systemctl daemon-reload && sudo systemctl enable --now babacom-alpha-backup.timer
+   sudo systemctl start babacom-alpha-backup.service && sudo journalctl -u babacom-alpha-backup -n 5
+   ```
+
+7. 创建账号（公开注册已关闭）：
+
+   ```sh
+   sudo docker compose --env-file /opt/babacom-alpha/alpha.env exec synapse \
+       register_new_matrix_user -c /config/homeserver.yaml --exists-ok -u <用户名> http://localhost:8008
+   ```
+
+   第一个账号加 `-a` 设为管理员。密码由本人输入，不进仓库也不进聊天记录。
+
+## 检查
+
+| 验收 | 命令 | 期望 |
+|---|---|---|
+| HTTPS | `curl -s https://matrix.beidi.games/_matrix/client/versions` | JSON |
+| RTC 发现 | `curl -s https://matrix.beidi.games/.well-known/matrix/client` | 含 `rtc.beidi.games/livekit/jwt` |
+| 授权服务 | `curl -s -o /dev/null -w '%{http_code}' https://rtc.beidi.games/livekit/jwt/healthz` | `200` |
+| 注册关闭 | `curl -s -XPOST -d '{}' https://matrix.beidi.games/_matrix/client/v3/register` | `M_FORBIDDEN` |
+| 联邦关闭 | `curl -s -o /dev/null -w '%{http_code}' https://matrix.beidi.games/_matrix/federation/v1/version` | `404` |
+| 管理接口不对外 | `curl -s -o /dev/null -w '%{http_code}' https://matrix.beidi.games/_synapse/admin/v1/server_version` | `404` |
+
+强制走 TURN：在一台客户端的浏览器里把 WebRTC 设为只用中继（`chrome://flags` 或 Element Call 的开发者设置），通话后在 LiveKit 日志里看到该参与者的 `relay` 候选。
+
+## 备份与恢复
+
+`ops/backup.sh` 每天 04:30（北京时间）把数据库 dump、Synapse 数据目录（媒体）和密钥目录写到 `/var/backups/babacom-alpha/<UTC 时间>/`，带 `SHA256SUMS`，保留 7 天。备份目前和服务在同一块盘上，异地副本的位置还没定。
+
+恢复到新主机：
+
+1. 按“部署”第 1 步装好 lk-jwt-service 镜像，复制 `infra/alpha/` 到 `/opt/babacom-alpha/app`，放好 `alpha.env`。**不要**运行 `init.sh`。
+2. 校验并解开备份：
+
+   ```sh
+   cd <备份目录> && sha256sum -c SHA256SUMS
+   sudo tar -C /opt/babacom-alpha -xpf secrets.tar
+   sudo install -d -m 755 /opt/babacom-alpha/data
+   sudo tar -C /opt/babacom-alpha/data -xpf synapse-data.tar
+   ```
+
+3. 只启动数据库，导入，再启动全部：
+
+   ```sh
+   cd /opt/babacom-alpha/app
+   sudo docker compose --env-file /opt/babacom-alpha/alpha.env up -d postgres
+   sudo docker compose --env-file /opt/babacom-alpha/alpha.env exec -T postgres \
+       pg_restore -U synapse -d synapse --no-owner --exit-on-error < <备份目录>/synapse.pgdump
+   sudo docker compose --env-file /opt/babacom-alpha/alpha.env up -d
+   ```
+
+4. 新主机的 IP 不同时，改 `livekit/livekit.yaml` 的 `node_ip` 和 DNS，再走“部署”的第 3、5 步。
+5. 用已有账号登录，确认能看到历史消息。
+
+## 回滚
+
+```sh
+cd /opt/babacom-alpha/app && sudo docker compose --env-file /opt/babacom-alpha/alpha.env down
+# cat 而不是 cp：保留被 bind-mount 的 inode
+sudo sh -c 'cat /opt/nch/Web/deploy/nginx.conf.before-babacom-alpha-<日期> > /opt/nch/Web/deploy/nginx.conf'
+sudo docker exec web-web-1 nginx -t && sudo docker exec web-web-1 nginx -s reload
+sudo systemctl disable --now babacom-alpha-backup.timer
+```
+
+数据、密钥和备份留在 `/opt/babacom-alpha` 与 `/var/backups/babacom-alpha`，确认不要后再删。
+
+## 已知取舍
+
+- lk-jwt-service 的应用服务注册与 fork 的 e2e 相同，`users` 命名空间是非独占的 `.*`。持有 `as_token` 的就能以任意本服用户身份调用 API，所以这个令牌只在 lk-jwt-service 和 Synapse 的密钥目录里。
+- Synapse 用的是 develop 构建，因为 MatrixRTC 相关的 MSC 开关在 CI 里就是用它测的。
+- LiveKit 用主机网络。TURN 中继经服务器的公网 IP 回到 SFU（2026-12-05 已验证服务器能访问自己的公网 IP）。
