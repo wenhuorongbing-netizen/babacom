@@ -1,0 +1,11 @@
+[Unit]
+Description=BabaCom Alpha daily backup (#88)
+
+[Timer]
+# 北京时间 04:30，避开游戏夜。
+OnCalendar=*-*-* 04:30:00 Asia/Shanghai
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

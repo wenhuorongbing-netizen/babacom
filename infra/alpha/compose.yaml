@@ -1,0 +1,82 @@
+# BabaCom Alpha 游戏夜服务器（#88）。部署步骤、版本和恢复见 README.md。
+# 密钥只在服务器 ${ALPHA_SECRETS_DIR}（root 0700），由 ops/init-secrets.sh 生成。
+name: babacom-alpha
+
+services:
+  postgres:
+    image: docker.io/library/postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: synapse
+      POSTGRES_DB: synapse
+      POSTGRES_PASSWORD_FILE: /run/alpha-secrets/postgres_password
+      # Synapse 要求 C 排序规则。
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --lc-collate=C --lc-ctype=C
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=20"]
+    volumes:
+      - ${ALPHA_DATA_DIR}/postgres:/var/lib/postgresql/data
+      - ${ALPHA_SECRETS_DIR}/postgres:/run/alpha-secrets:ro
+    networks: [db]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "synapse", "-d", "synapse"]
+      interval: 10s
+      retries: 6
+
+  synapse:
+    image: ghcr.io/element-hq/synapse@sha256:7006b6aaa6285355e45d7639139b337fe76ccaf24d0791bb31c1ac4e2bce53fb
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SYNAPSE_CONFIG_PATH: /config/homeserver.yaml
+      # libpq 从这里读数据库密码，homeserver.yaml 里不写密码。
+      PGPASSFILE: /secrets/pgpass
+    volumes:
+      - ./synapse/homeserver.yaml:/config/homeserver.yaml:ro
+      - ${ALPHA_DATA_DIR}/synapse:/data
+      - ${ALPHA_SECRETS_DIR}/synapse:/secrets:ro
+    ports:
+      - ${ALPHA_PROXY_IP}:8760:8008
+    networks: [db, default]
+    mem_limit: 768m
+
+  lk-jwt-service:
+    # 本地按 Element fork 固定的提交构建后 docker load 到服务器，见 README。
+    image: babacom-lk-jwt-service:c9d967d16b61c3fde8d29c258bf87ec34b42874c
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      LIVEKIT_URL: wss://rtc.beidi.games
+      LIVEKIT_KEY_FILE: /secrets/livekit_keys.yaml
+      LIVEKIT_FULL_ACCESS_HOMESERVERS: matrix.beidi.games
+      LIVEKIT_CS_API_URL_OVERRIDES: matrix.beidi.games=http://synapse:8008
+      BABACOM_SHARE_ARBITER: "1"
+      LIVEKIT_AS_REGISTRATION_FILE: /secrets/lk-jwt-appservice.yaml
+      LIVEKIT_HS_SERVER_NAME: matrix.beidi.games
+    volumes:
+      - ${ALPHA_SECRETS_DIR}/lk-jwt:/secrets:ro
+    # OpenID 校验走 https://matrix.beidi.games 的联邦 API，房间管理走 wss://rtc.beidi.games，都经本机 nginx。
+    extra_hosts:
+      - matrix.beidi.games:host-gateway
+      - rtc.beidi.games:host-gateway
+    ports:
+      - ${ALPHA_PROXY_IP}:8761:8080
+    mem_limit: 64m
+
+  livekit:
+    image: docker.io/livekit/livekit-server:v1.13.7@sha256:6fd3b7088874c4d119160dd688798dfec852bc014786d392caad15f6f63912a3
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    # 主机网络：TURN 中继和 UDP 媒体都按公网 IP 通告，桥接网络下要发布整段端口。
+    network_mode: host
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
+      - ${ALPHA_SECRETS_DIR}/livekit:/secrets:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    mem_limit: 256m
+
+networks:
+  db:
+    internal: true
