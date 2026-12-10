@@ -1,0 +1,8 @@
+[Unit]
+Description=BabaCom Alpha daily backup (#88)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/babacom-alpha/app/ops/backup.sh

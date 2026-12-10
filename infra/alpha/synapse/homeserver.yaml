@@ -1,0 +1,68 @@
+# Synapse（#88）。不含密钥：密钥文件在 /secrets（服务器 secrets/synapse，只读挂载），
+# 数据库密码由 libpq 从 PGPASSFILE 读取。
+server_name: matrix.beidi.games
+public_baseurl: https://matrix.beidi.games/
+pid_file: /data/homeserver.pid
+report_stats: false
+
+listeners:
+  - port: 8008
+    type: http
+    tls: false
+    x_forwarded: true
+    bind_addresses: ["0.0.0.0"]
+    # openid 只提供 /_matrix/federation/v1/openid/userinfo，lk-jwt-service 用它校验成员身份。
+    resources:
+      - names: [client, openid]
+        compress: false
+
+database:
+  name: psycopg2
+  args:
+    user: synapse
+    dbname: synapse
+    host: postgres
+    port: 5432
+    cp_min: 1
+    cp_max: 5
+
+media_store_path: /data/media_store
+max_upload_size: 20M
+url_preview_enabled: false
+
+signing_key_path: /secrets/signing.key
+registration_shared_secret_path: /secrets/registration_shared_secret
+macaroon_secret_key_path: /secrets/macaroon_secret_key
+form_secret_path: /secrets/form_secret
+
+# 公开注册关闭：账号由管理员用 register_new_matrix_user 创建。
+enable_registration: false
+# 联邦关闭：不与任何服务器联邦，也不信任外部密钥服务器。
+federation_domain_whitelist: []
+trusted_key_servers: []
+suppress_key_server_warning: true
+allow_public_rooms_over_federation: false
+allow_public_rooms_without_auth: false
+
+# 内存紧张（主机共用 3.6 GB）。
+caches:
+  global_factor: 0.5
+event_cache_size: 5K
+
+# MatrixRTC：与 Element fork 的 e2e 后端（matrix-rtc.ts）相同的实验功能。
+experimental_features:
+  msc4143_enabled: true
+  msc3266_enabled: true
+  msc4222_enabled: true
+  msc4354_enabled: true
+  msc4502_enabled: true
+app_service_config_files:
+  - /secrets/lk-jwt-appservice.yaml
+max_event_delay_duration: 24h
+rc_delayed_event_mgmt:
+  per_second: 1
+  burst_count: 20
+matrix_rtc:
+  transports:
+    - type: livekit
+      livekit_service_url: https://rtc.beidi.games/livekit/jwt
