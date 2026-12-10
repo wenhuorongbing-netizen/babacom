@@ -34,6 +34,16 @@
 | 30000–30100 | UDP | 公网 | TURN 中继 |
 | 8760、8761、7880 | TCP | `172.18.0.1` | Synapse、lk-jwt-service、LiveKit 信令，只给 nginx 用 |
 
+服务器自己的防火墙 ufw 默认拒绝入站（只放行了 80、443 和几条已有规则）。LiveKit 用主机网络，不经 Docker 的端口转发，所以标“公网”的五行在 ufw 里也要放行，否则安全组开了也连不上。部署时执行一次：
+
+```sh
+sudo ufw allow 7881/tcp comment "BabaCom Alpha WebRTC TCP"
+sudo ufw allow 7882/udp comment "BabaCom Alpha WebRTC media"
+sudo ufw allow 3478/udp comment "BabaCom Alpha TURN"
+sudo ufw allow 5349/tcp comment "BabaCom Alpha TURN TLS"
+sudo ufw allow 30000:30100/udp comment "BabaCom Alpha TURN relay"
+```
+
 ## 需要 Jack 做的
 
 1. DNS：`matrix.beidi.games` 和 `rtc.beidi.games` 两条 A 记录指向 `43.133.79.126`。
@@ -150,6 +160,7 @@ cd /opt/babacom-alpha/app && sudo docker compose --env-file /opt/babacom-alpha/a
 sudo sh -c 'cat /opt/nch/Web/deploy/nginx.conf.before-babacom-alpha-<日期> > /opt/nch/Web/deploy/nginx.conf'
 sudo docker exec web-web-1 nginx -t && sudo docker exec web-web-1 nginx -s reload
 sudo systemctl disable --now babacom-alpha-backup.timer
+for r in 7881/tcp 7882/udp 3478/udp 5349/tcp 30000:30100/udp; do sudo ufw delete allow "$r"; done
 ```
 
 数据、密钥和备份留在 `/opt/babacom-alpha` 与 `/var/backups/babacom-alpha`，确认不要后再删。
