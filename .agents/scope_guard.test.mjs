@@ -227,9 +227,9 @@ test("workflow never executes a candidate replacement of the guard", () => {
   assert.match(result.stderr, /apps\/product\.ts/);
 });
 
-test("workflow never executes a candidate replacement of the workflow", () => {
+test("trusted scope step ignores a candidate copy of the workflow file", () => {
   const result = workflowFixture(({ write, marker }) => {
-    write(".github/workflows/scope-guard.yml", `name: candidate\non: pull_request_target\njobs:\n  scope:\n    steps:\n      - run: node -e 'require("fs").writeFileSync(${JSON.stringify(marker)}, "executed")'\n`);
+    write(".github/workflows/scope-guard.yml", `name: candidate\non: pull_request\njobs:\n  scope:\n    steps:\n      - run: node -e 'require("fs").writeFileSync(${JSON.stringify(marker)}, "executed")'\n`);
     write("apps/product.ts", "candidate\n");
   });
   assert.equal(result.markerExecuted, false, "Candidate workflow was executed");
