@@ -34,7 +34,7 @@
 | 30000–30100 | UDP | 公网 | TURN 中继 |
 | 8760、8761、7880 | TCP | `172.18.0.1` | Synapse、lk-jwt-service、LiveKit 信令，只给 nginx 用 |
 
-服务器自己的防火墙 ufw 默认拒绝入站（只放行了 80、443 和几条已有规则）。LiveKit 用主机网络，不经 Docker 的端口转发，所以标“公网”的五行在 ufw 里也要放行，否则安全组开了也连不上。部署时执行一次：
+服务器自己的防火墙 ufw 默认拒绝入站（只放行了 80、443 和几条已有规则）。LiveKit 用主机网络，不经 Docker 的端口转发，所以标“公网”的五行在 ufw 里也要放行，否则云上防火墙开了也连不上。同样因为主机网络，nginx 容器访问 LiveKit 信令 `172.18.0.1:7880` 也要经过 ufw（8760、8761 走 Docker 端口转发，不受影响），缺这条时 `https://rtc.beidi.games/` 返回 504。部署时执行一次：
 
 ```sh
 sudo ufw allow 7881/tcp comment "BabaCom Alpha WebRTC TCP"
@@ -42,12 +42,16 @@ sudo ufw allow 7882/udp comment "BabaCom Alpha WebRTC media"
 sudo ufw allow 3478/udp comment "BabaCom Alpha TURN"
 sudo ufw allow 5349/tcp comment "BabaCom Alpha TURN TLS"
 sudo ufw allow 30000:30100/udp comment "BabaCom Alpha TURN relay"
+# 网桥名和 web-web-1 的地址按本机实际值填：
+#   ip -4 addr | grep 172.18.0.1
+#   sudo docker inspect web-web-1 --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'
+sudo ufw allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 proto tcp comment "BabaCom Alpha LiveKit signal nginx relay"
 ```
 
 ## 需要 Jack 做的
 
-1. DNS：`matrix.beidi.games` 和 `rtc.beidi.games` 两条 A 记录指向 `43.133.79.126`。
-2. 腾讯云安全组：放行上表中标“公网”的五行。
+1. DNS：`matrix.beidi.games` 和 `rtc.beidi.games` 两条 A 记录指向 `43.133.79.126`，在腾讯云 DNSPod（主账号 100047121136）里加。
+2. 云上防火墙：`tencent-server` 是轻量应用服务器 `lhins-af0ntal8`，不是 CVM，没有安全组。在轻量控制台该实例的“防火墙”页放行上表中标“公网”的五行，来源留空即全部 IPv4。
 
 ## 部署
 
@@ -161,6 +165,7 @@ sudo sh -c 'cat /opt/nch/Web/deploy/nginx.conf.before-babacom-alpha-<日期> > /
 sudo docker exec web-web-1 nginx -t && sudo docker exec web-web-1 nginx -s reload
 sudo systemctl disable --now babacom-alpha-backup.timer
 for r in 7881/tcp 7882/udp 3478/udp 5349/tcp 30000:30100/udp; do sudo ufw delete allow "$r"; done
+sudo ufw delete allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 proto tcp
 ```
 
 数据、密钥和备份留在 `/opt/babacom-alpha` 与 `/var/backups/babacom-alpha`，确认不要后再删。
