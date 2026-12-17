@@ -1,12 +1,14 @@
 name: scope-guard
 
-# Scope decisions use trusted base code/policy; candidate code runs separately.
+# Scope decisions run the base commit's guard and module policy; candidate code runs separately.
+# Every job uses pull_request: GitHub blocks pull_request_target on public repositories
+# by default, and the scope job needs no secrets or write token. With pull_request the
+# workflow file itself comes from the candidate, so a PR that edits this file can change
+# its own check; reviewers must read any diff to this file.
 # Platform merge enforcement still requires branch protection / required checks.
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
-  pull_request_target:
     types: [opened, synchronize, reopened, edited]
 
 permissions:
@@ -14,7 +16,6 @@ permissions:
 
 jobs:
   scope:
-    if: github.event_name == 'pull_request_target'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -77,7 +78,6 @@ jobs:
           process.stdout.write(run(process.execPath, [resolve(".agents/scope_guard.mjs"), moduleId], changed));
 
   candidate-tests:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -95,7 +95,6 @@ jobs:
         run: node --test .agents/scope_guard.test.mjs
 
   secrets:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
