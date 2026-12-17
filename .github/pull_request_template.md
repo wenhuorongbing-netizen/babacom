@@ -1,4 +1,4 @@
-<!-- 填写模块 id，例如 Module: docs。保留下面的机器读取字段。 -->
+<!-- 填写模块 id，例如 Module: docs。保留下面的机器读取字段。完成 Issue 的 PR 写 Closes；一张票分几个 PR 时，中间的 PR 改写 Refs #编号。 -->
 Module:
 Closes #
 

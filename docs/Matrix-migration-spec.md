@@ -2,7 +2,7 @@
 
 关联 [PRD](PRD-matrix-migration.md)、[#50](https://github.com/wenhuorongbing-netizen/babacom/issues/50)、[Backlog](Matrix-migration-backlog.md)。架构规划基线为2026-10-13的 `c9ec3cf`。本文定义目标边界、继任契约和发布 Gate，不自动覆盖已签认 T1/T2。最新实施进展与验收边界见 [GitHub Issues](https://github.com/wenhuorongbing-netizen/babacom/issues)，历史 PO 复核、签认和运行证据来源见 [04](archive/04-open-decisions.md)。隔离实验授权不构成生产切换、真实数据导入或旧代码删除授权。
 
-> **2026-12-04 范围缩减**（[DECISIONS](DECISIONS.md)）：目标改为一次真实游戏夜，只做 [Alpha 9 票](Matrix-migration-backlog.md#alpha游戏夜)。§5–§7 的 G0–G6 门禁、迁移/切换/回滚和逐文件退役流程已取消，旧原型直接删除。其余章节作为背景保留，与 Alpha 票冲突时以票为准。
+> **2026-12-04 范围缩减**（[DECISIONS](DECISIONS.md)）：目标改为一次真实游戏夜，只做 [Alpha 9 票](Matrix-migration-backlog.md#alpha游戏夜)。§5–§7 的 G0–G6 门禁、迁移/切换/回滚和逐文件退役流程已取消，旧原型直接删除。其余章节作为背景保留，与 Alpha 票冲突时以票为准。§2「当前事实」是 2026-10 的快照：旧 Electron/FastAPI 原型已删除，客户端是 [Element fork 的 `babacom/main`](https://github.com/wenhuorongbing-netizen/babacom-element-web/tree/babacom/main)，服务器组件版本见 [部署说明](../infra/alpha/README.md#版本)。
 
 ## 1. 决策与实验分开
 

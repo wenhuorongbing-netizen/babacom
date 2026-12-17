@@ -4,6 +4,8 @@
 范围：官方协议、固定源码与隔离实验建议；本文不改变 T1/T2 契约，不证明部署或 G1/G4 已通过。
 证据状态：固定源码及下列镜像 manifest 元数据 **VERIFIED**；控制面 proof 已合并 PR104，隔离 Windows 安装/退出与回归分别已合并 PR112/PR117。RTC 组合联调、Windows 系统音频、E2EE 恢复及完整 G1 仍 **NOT_RUN / UNKNOWN**，源码与摘要核对不作为运行兼容证明。
 
+> **2026-10-15 的研究快照，不是当前部署。** Alpha 服务器实际运行的版本（Synapse 1.161.0 develop 构建、LiveKit v1.13.7、BabaCom fork 的 lk-jwt-service `c9d967d1`）和端口以 [部署说明](../infra/alpha/README.md#版本) 为准。§3 的固定版本、§4 的服务器实查（含当时根盘余量）和 §5 的 proof 安排保留为当时的依据；proof 模块和控制面 compose 已在 2026-12-04 删除，文中链接指向删除前的 [c5a57a5](https://github.com/wenhuorongbing-netizen/babacom/tree/c5a57a5)。
+
 ## 1. 必须掌握的协议边界
 
 通用协议解释复用 [Digo 的 v1.19 学习索引](../Source/README.md)：账号/设备、sync gap、成员权限及密钥见 [Client-Server](../Source/01-client-server-api.md)，房间演进见 [Room Versions](../Source/06-room-versions.md)。显示名不作身份；Space 导航不授予子房权限；客户端应复用 SDK 而不是另写同步/加密核心。
@@ -58,7 +60,7 @@ RTC-E1 的 Linux/amd64 镜像候选由官方 registry manifest 核对；部署�
 | `ghcr.io/element-hq/lk-jwt-service:0.9.0` | `sha256:d210fd778ba38b7e42e6fc64e8a24a7d66ccc3b938fb20d73bd713224af2dfea` | `sha256:2c985ab98de8da3b101c09fb597404dcb2723bb984b1ee20a430a8bb4f6a51a9` |
 | `docker.io/livekit/livekit-server:v1.13.4` | `sha256:189f7c81b704a36642bc5c7e2d3e1ae83744627c11978a23a251bf19fbec64e0` | `sha256:f63579e294b6dbf38e0e6151a24a5b425e9293e75e6d41959f470c957248b8a7` |
 
-来源为 [GHCR manifest](https://ghcr.io/v2/element-hq/lk-jwt-service/manifests/0.9.0) 与 [Docker Hub manifest](https://registry-1.docker.io/v2/livekit/livekit-server/manifests/v1.13.4)；仅查询公共元数据，未拉取镜像层或运行服务。现有 Synapse/Element/PostgreSQL 摘要保留于 [控制面 compose](../infra/staging/matrix-proof/compose.yaml)，该四文件范围不因此扩为 RTC。新反向代理/TLS 配置及完整发货 SBOM 仍未固定；本表不作法律结论。
+来源为 [GHCR manifest](https://ghcr.io/v2/element-hq/lk-jwt-service/manifests/0.9.0) 与 [Docker Hub manifest](https://registry-1.docker.io/v2/livekit/livekit-server/manifests/v1.13.4)；仅查询公共元数据，未拉取镜像层或运行服务。现有 Synapse/Element/PostgreSQL 摘要保留于 [控制面 compose](https://github.com/wenhuorongbing-netizen/babacom/blob/c5a57a5/infra/staging/matrix-proof/compose.yaml)，该四文件范围不因此扩为 RTC。新反向代理/TLS 配置及完整发货 SBOM 仍未固定；本表不作法律结论。
 
 TURN 首选同版本 LiveKit 的[内置实现](https://github.com/livekit/livekit/blob/0b3fd288e3ef3263ec475ba0d78cf3ad77459981/pkg/service/turn.go)，复用同一平台摘要，不另加 coturn。TLS/UDP/relay 的精确端口、域名/证书和必要 peer CIDR 例外须在资源盘点后固定，不默认开放私网或公网端口。源码支持不是运行证明；必须观察实际 relay candidate pair、双向媒体及退出，不能以健康检查或 Allocate 成功代替。
 
@@ -156,20 +158,20 @@ G1 仍需两台真实 Windows：游戏画面、系统声音、独立麦克风、
 
 ### 2026-10-16 同机 R0 候选例外
 
-Jack 随后明确允许使用现有腾讯云实例做 RTC；这更新了 §4 中该实例的分机阻塞判断，不将 Docker 隔离等同于独立机器。当前只准备零媒体 R0 的同机候选：范围与资源合同见 [matrix-rtc-proof](../.agents/modules/matrix-rtc-proof.md)，新实查及授权见 [04](archive/04-open-decisions.md#matrix-rtc-e1-same-host-2026-10-16)。此前日期的观测保留。
+Jack 随后明确允许使用现有腾讯云实例做 RTC；这更新了 §4 中该实例的分机阻塞判断，不将 Docker 隔离等同于独立机器。当前只准备零媒体 R0 的同机候选：范围与资源合同见 [matrix-rtc-proof](https://github.com/wenhuorongbing-netizen/babacom/blob/c5a57a5/.agents/modules/matrix-rtc-proof.md)，新实查及授权见 [04](archive/04-open-decisions.md#matrix-rtc-e1-same-host-2026-10-16)。此前日期的观测保留。
 七个未来运行文件仍未实施；独立范围 PR、签认与可信合并前不运行。可信 TLS、域名/loopback 精确端口、代理摘要及访问方仍须核定；不开放 TURN、新增公网端口或改旧服务。R0 必须真实验证成员授权与 LiveKit 信令且零媒体轨道；R1–R3、完整 G1/G4 和生产能力仍未验收。
 
 ### R0 凭据边界修订候选
 
 [Matrix v1.19](https://spec.matrix.org/v1.19/server-server-api/#get_matrixfederationv1openiduserinfo)要求OpenID userinfo的 `access_token` 为query参数；固定[auth helper](https://github.com/element-hq/lk-jwt-service/blob/0e176b1eca44e67b11484d0bdf56999807bf2b8e/src/helper.rs#L642)确实这样发送，传输失败又将错误链写入ERROR，可能包含完整请求URL。因此“全部token不得进URL”与该标准路径冲突，可信TLS也不证明日志无泄漏。固定[Synapse OpenID存储](https://github.com/element-hq/synapse/blob/63dc0cbfe514f60743212566374ffeb5e9e295c2/synapse/storage/databases/main/openid.py#L28)及[会话存储](https://github.com/element-hq/synapse/blob/63dc0cbfe514f60743212566374ffeb5e9e295c2/synapse/storage/databases/main/registration.py#L2749)还会持久化必要认证状态，不能承诺所有服务只在内存保留token。
 
-仅新R0的候选替代边界、精确OpenID query例外、验证器内存限制、受保护合成DB以及日志哨兵准入统一维护在[模块清单](../.agents/modules/matrix-rtc-proof.md#r0-凭据传输与日志准入修订候选待签认)。这是待签认修订，未解决日志实施方案，未运行或证明无泄漏；原实验及T1/T2凭据合同不因此改变。
+仅新R0的候选替代边界、精确OpenID query例外、验证器内存限制、受保护合成DB以及日志哨兵准入统一维护在[模块清单](https://github.com/wenhuorongbing-netizen/babacom/blob/c5a57a5/.agents/modules/matrix-rtc-proof.md#r0-凭据传输与日志准入修订候选待签认)。这是待签认修订，未解决日志实施方案，未运行或证明无泄漏；原实验及T1/T2凭据合同不因此改变。
 
 后续stock Call也不能沿用绝对URL禁令：固定[Call lockfile](https://github.com/element-hq/element-call/blob/71593f1a245b1afa971e3940596e1c500edf9548/pnpm-lock.yaml#L184)锁定livekit-client2.22.3，其[SignalClient](https://github.com/livekit/client-sdk-js/blob/v2.22.3/src/api/SignalClient.ts#L1360)在WSS `/rtc`或`/rtc/v1`及握手失败的HTTPS验证请求中使用query。R0验证器可用Bearer header，但不证明stock包路径；R1的端点例外、日志与实际包行为须另行审查签认，当前不授权执行。
 
 ### 标准 R0 精简候选（2026-10-16）
 
-固定[auth v0.9.0](https://github.com/element-hq/lk-jwt-service/blob/v0.9.0/src/helper.rs#L595-L625)的OpenID请求硬编码30秒；客户端发现也是30秒，Twirp未证实总timeout。因此stock组件不满足旧“所有内部HTTP≤10秒”，客户端Abort也不证明上游已停止。候选保留客户端10秒与整个任务120秒外界期限，使用标准systemd/Compose并先验证失败/停止行为；具体修订见[模块修订](../.agents/modules/matrix-rtc-proof.md#标准组件精简修订已签认可信合并后生效)。
+固定[auth v0.9.0](https://github.com/element-hq/lk-jwt-service/blob/v0.9.0/src/helper.rs#L595-L625)的OpenID请求硬编码30秒；客户端发现也是30秒，Twirp未证实总timeout。因此stock组件不满足旧“所有内部HTTP≤10秒”，客户端Abort也不证明上游已停止。候选保留客户端10秒与整个任务120秒外界期限，使用标准systemd/Compose并先验证失败/停止行为；具体修订见[模块修订](https://github.com/wenhuorongbing-netizen/babacom/blob/c5a57a5/.agents/modules/matrix-rtc-proof.md#标准组件精简修订已签认可信合并后生效)。
 
 本机Node为24.13.0；其[内置WebSocket](https://github.com/nodejs/node/blob/v24.13.0/deps/undici/src/lib/web/websocket/websocket.js)接受Undici扩展的第二参数 `{headers: {Authorization: 'Bearer …'}}`，[握手源码](https://github.com/nodejs/node/blob/v24.13.0/deps/undici/src/lib/web/websocket/connection.js)把header送入请求。可去掉手写RFC6455，不增加SDK或token query，也不启动ICE/媒体；默认TLS校验保持，仍须实测Bearer、零query、TLS负例及JoinResponse。公开 `close()` 不保证限时销毁socket，不能代替停止实证；这不是stock Element/Call或完整RTC客户端验收。
 
