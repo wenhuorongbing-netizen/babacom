@@ -1,6 +1,6 @@
 # BabaCom — private gaming community
 
-BabaCom is a desktop voice project for a private gaming group in mainland China and Europe. This repository keeps the product requirements, decisions and contributor rules. The legacy Electron/FastAPI prototype was deleted on 2026-12-04 and remains in Git history.
+BabaCom is a desktop voice project for a private gaming group in mainland China and Europe. This repository keeps the product requirements, decisions, contributor rules and the Alpha game-night server deployment. The legacy Electron/FastAPI prototype was deleted on 2026-12-04 and remains in Git history.
 The Matrix client lives in the [Element fork, `babacom/main`](https://github.com/wenhuorongbing-netizen/babacom-element-web/tree/babacom/main).
 
 ## Start here
@@ -8,6 +8,7 @@ The Matrix client lives in the [Element fork, `babacom/main`](https://github.com
 - [Repository map](REPO_MAP.md) for what is in this repository.
 - [Contributor rules](AGENTS.md) and [contributing guide](CONTRIBUTING.md) for module boundaries and pull requests.
 - [Issue index](docs/Matrix-migration-backlog.md) for the 9 Alpha tickets that end in a game night; [PRD](docs/PRD-matrix-migration.md) and [technical specification](docs/Matrix-migration-spec.md) for background.
+- [Alpha server deployment](infra/alpha/README.md) for deploying, upgrading, backing up and restoring the game-night server.
 - [Release checklist](docs/RELEASE-CHECKLIST.md) and [decisions](docs/DECISIONS.md) for release evidence and standing decisions.
 - Follow [GitHub Issues](https://github.com/wenhuorongbing-netizen/babacom/issues) and [milestones](https://github.com/wenhuorongbing-netizen/babacom/milestones) for live migration and release status.
 
