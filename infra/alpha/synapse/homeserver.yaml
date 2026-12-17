@@ -35,8 +35,16 @@ registration_shared_secret_path: /secrets/registration_shared_secret
 macaroon_secret_key_path: /secrets/macaroon_secret_key
 form_secret_path: /secrets/form_secret
 
-# 公开注册关闭：账号由管理员用 register_new_matrix_user 创建。
-enable_registration: false
+# 只能凭邀请码注册（#67）。邀请码由管理员在 BabaCom「管理后台」生成和撤销，
+# 后台经 SSH 隧道调用 /_synapse/admin（不对公网）。不收集邮箱或手机号。
+enable_registration: true
+registration_requires_token: true
+# 注册后自动进入社区空间。空间由 Jack 先建好并设地址 #babacom:matrix.beidi.games；
+# 不自动创建（Synapse 只会建普通房间，不是空间）。空间是私有的，由 ez-gamer 发出邀请。
+auto_join_rooms:
+  - "#babacom:matrix.beidi.games"
+autocreate_auto_join_rooms: false
+auto_join_mxid_localpart: ez-gamer
 # 联邦关闭：不与任何服务器联邦，也不信任外部密钥服务器。
 federation_domain_whitelist: []
 trusted_key_servers: []

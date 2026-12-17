@@ -52,6 +52,7 @@ sudo ufw allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 pro
 
 1. DNS：`matrix.beidi.games` 和 `rtc.beidi.games` 两条 A 记录指向 `43.133.79.126`，在腾讯云 DNSPod（主账号 100047121136）里加。
 2. 云上防火墙：`tencent-server` 是轻量应用服务器 `lhins-af0ntal8`，不是 CVM，没有安全组。在轻量控制台该实例的“防火墙”页放行上表中标“公网”的五行，来源留空即全部 IPv4。
+3. 社区空间：用管理员账号 `ez-gamer` 建一个私有空间，地址设为 `#babacom:matrix.beidi.games`。新用户注册后由 Synapse 以 `ez-gamer` 的名义自动邀请进这个空间；没建好之前，新用户注册后看到空白首页，需要手动邀请。
 
 ## 部署
 
@@ -105,14 +106,14 @@ sudo ufw allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 pro
    sudo systemctl start babacom-alpha-backup.service && sudo journalctl -u babacom-alpha-backup -n 5
    ```
 
-7. 创建账号（公开注册已关闭）：
+7. 创建第一个管理员账号（其他人凭邀请码自己注册，见“后台”）：
 
    ```sh
    sudo docker compose --env-file /opt/babacom-alpha/alpha.env exec synapse \
-       register_new_matrix_user -c /config/homeserver.yaml --exists-ok -u <用户名> http://localhost:8008
+       register_new_matrix_user -c /config/homeserver.yaml --exists-ok -a -u <用户名> http://localhost:8008
    ```
 
-   第一个账号加 `-a` 设为管理员。密码由本人输入，不进仓库也不进聊天记录。
+   密码由本人输入，不进仓库也不进聊天记录。用户名只能是小写字母、数字和 `-_.=/`。
 
 ## 检查
 
@@ -121,11 +122,32 @@ sudo ufw allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 pro
 | HTTPS | `curl -s https://matrix.beidi.games/_matrix/client/versions` | JSON |
 | RTC 发现 | `curl -s https://matrix.beidi.games/.well-known/matrix/client` | 含 `rtc.beidi.games/livekit/jwt` |
 | 授权服务 | `curl -s -o /dev/null -w '%{http_code}' https://rtc.beidi.games/livekit/jwt/healthz` | `200` |
-| 注册关闭 | `curl -s -XPOST -d '{}' https://matrix.beidi.games/_matrix/client/v3/register` | `M_FORBIDDEN` |
+| 注册需邀请码 | `curl -s -XPOST -d '{}' https://matrix.beidi.games/_matrix/client/v3/register` | `flows` 只有 `m.login.registration_token` 一步 |
 | 联邦关闭 | `curl -s -o /dev/null -w '%{http_code}' https://matrix.beidi.games/_matrix/federation/v1/version` | `404` |
 | 管理接口不对外 | `curl -s -o /dev/null -w '%{http_code}' https://matrix.beidi.games/_synapse/admin/v1/server_version` | `404` |
 
 强制走 TURN：在一台客户端的浏览器里把 WebRTC 设为只用中继（`chrome://flags` 或 Element Call 的开发者设置），通话后在 LiveKit 日志里看到该参与者的 `relay` 候选。
+
+## 后台
+
+邀请码、用户列表、重置密码和停用账号都在 BabaCom 客户端的「管理后台」里做（只对服务器管理员显示）。后台调用 Synapse 的 `/_synapse/admin`，这个接口不对公网，nginx 返回 404，只能经 SSH 隧道访问。用后台前，在自己电脑上开着这条命令：
+
+```sh
+ssh -N -L 18760:172.18.0.1:8760 tencent-server
+```
+
+客户端的后台地址是 `http://127.0.0.1:18760`。隧道关着时「管理后台」不显示。
+
+- 邀请码：默认只能用一次，可设有效期。撤销后立刻失效，已经注册的账号不受影响。
+- 忘记密码：在后台给他重置，后台显示一次临时密码，发给本人后让他在「设置 → 账户」里改掉。重置会让他所有设备下线。重置密码不能找回加密消息，那要靠他自己的恢复密钥（#68）。
+- 不收集邮箱或手机号，所以没有自助找回密码。
+
+没有客户端时的命令行做法（在服务器上，`$TOKEN` 是管理员的访问令牌，不要写进文件或聊天）：
+
+```sh
+curl -s -H "Authorization: Bearer $TOKEN" -XPOST -d '{"uses_allowed": 1}' http://172.18.0.1:8760/_synapse/admin/v1/registration_tokens/new
+curl -s -H "Authorization: Bearer $TOKEN" -XDELETE http://172.18.0.1:8760/_synapse/admin/v1/registration_tokens/<邀请码>
+```
 
 ## 备份与恢复
 
