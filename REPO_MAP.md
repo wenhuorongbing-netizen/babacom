@@ -20,7 +20,7 @@
 | 任务 | 入口 |
 |---|---|
 | 开工与改动边界 | [AGENTS.md](AGENTS.md) → `.agents/modules/<id>.md` |
-| Alpha 游戏夜 | [Backlog 索引](docs/Matrix-migration-backlog.md) → 9 张 Alpha 票；背景见 [PRD](docs/PRD-matrix-migration.md)、[规格](docs/Matrix-migration-spec.md)；实时 AC/状态归 GitHub Issue |
+| Alpha 游戏夜 | [Backlog 索引](docs/Matrix-migration-backlog.md) → 9 张 Alpha 票；产品目标见 [PRD](docs/PRD.md)；背景见 [迁移 PRD](docs/PRD-matrix-migration.md)、[规格](docs/Matrix-migration-spec.md)；实时 AC/状态归 GitHub Issue |
 | 部署、升级、备份或恢复 Alpha 服务器 | [部署说明](infra/alpha/README.md)：版本、端口、部署、检查、备份与恢复、回滚 |
 | 协议选版/学习 | [固定栈研究](docs/Matrix-protocol-research.md)、[Digo 学习索引](Source/README.md)；按需读取，学习笔记不作部署合同 |
 | 旧原型历史规格 | 已归档：[T1](docs/archive/T1-spec.md)、[T2](docs/archive/T2-spec.md)、[启动/清理自动化](docs/archive/testing-automation-spec.md) |
