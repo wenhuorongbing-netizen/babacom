@@ -2,12 +2,15 @@
 
 [#88](https://github.com/wenhuorongbing-netizen/babacom/issues/88) 的部署文件。模块约定见 [`.agents/modules/alpha-server.md`](../../.agents/modules/alpha-server.md)。
 
-一台主机 `tencent-server`（腾讯云首尔，43.133.79.126）运行四个容器，nginx 和证书沿用主机上已有的 `web-web-1` 与 certbot。
+一台主机 `tencent-server`（腾讯云首尔，43.133.79.126）运行五个容器，nginx 和证书沿用主机上已有的 `web-web-1` 与 certbot。
 
 | 域名 | 用途 |
 |---|---|
+| `app.beidi.games` | 网页版（Element fork 的构建产物）。朋友在这里注册和聊天，不用先装 Windows 版 |
 | `matrix.beidi.games` | Synapse（homeserver，`server_name` 也是它） |
 | `rtc.beidi.games` | LiveKit 信令（`/`）、lk-jwt-service（`/livekit/jwt/`）、TURN |
+
+注册是开放的（2026-12-18 Jack）：任何人填用户名和密码就能注册，不要邀请码，不收集邮箱或手机号。注册后自动进入「BabaCom」空间和它的「大厅」「语音」两个频道。
 
 ## 版本
 
@@ -32,7 +35,7 @@
 | 3478 | UDP | 公网 | TURN |
 | 5349 | TCP | 公网 | TURN over TLS |
 | 30000–30100 | UDP | 公网 | TURN 中继 |
-| 8760、8761、7880 | TCP | `172.18.0.1` | Synapse、lk-jwt-service、LiveKit 信令，只给 nginx 用 |
+| 8760、8761、7880、8762 | TCP | `172.18.0.1` | Synapse、lk-jwt-service、LiveKit 信令、网页版，只给 nginx 用 |
 
 服务器自己的防火墙 ufw 默认拒绝入站（只放行了 80、443 和几条已有规则）。LiveKit 用主机网络，不经 Docker 的端口转发，所以标“公网”的五行在 ufw 里也要放行，否则云上防火墙开了也连不上。同样因为主机网络，nginx 容器访问 LiveKit 信令 `172.18.0.1:7880` 也要经过 ufw（8760、8761 走 Docker 端口转发，不受影响），缺这条时 `https://rtc.beidi.games/` 返回 504。部署时执行一次：
 
@@ -50,9 +53,9 @@ sudo ufw allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 pro
 
 ## 需要 Jack 做的
 
-1. DNS：`matrix.beidi.games` 和 `rtc.beidi.games` 两条 A 记录指向 `43.133.79.126`，在腾讯云 DNSPod（主账号 100047121136）里加。
+1. DNS：`app.beidi.games`、`matrix.beidi.games` 和 `rtc.beidi.games` 三条 A 记录指向 `43.133.79.126`，在腾讯云 DNSPod（主账号 100047121136）里加。
 2. 云上防火墙：`tencent-server` 是轻量应用服务器 `lhins-af0ntal8`，不是 CVM，没有安全组。在轻量控制台该实例的“防火墙”页放行上表中标“公网”的五行，来源留空即全部 IPv4。
-3. 社区空间：用管理员账号 `ez-gamer` 建一个私有空间，地址设为 `#babacom:matrix.beidi.games`。新用户注册后由 Synapse 以 `ez-gamer` 的名义自动邀请进这个空间；没建好之前，新用户注册后看到空白首页，需要手动邀请。
+3. 社区：用管理员账号 `ez-gamer` 登录网页版，建一个空间和其中两个频道，地址分别设为 `#babacom`、`#lobby`（文字）和 `#voice`（语音），后缀都是 `:matrix.beidi.games`。新用户注册时 Synapse 按 `homeserver.yaml` 的 `auto_join_rooms` 把他们加进这三处，私有的由 `ez-gamer` 发邀请。没建好之前，新用户注册后看到空白首页，需要手动邀请。
 
 ## 部署
 
@@ -85,10 +88,26 @@ sudo ufw allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 pro
    sudo docker exec web-web-1 nginx -t && sudo docker exec web-web-1 nginx -s reload
    sudo certbot certonly --webroot -w /opt/nch/Web/deploy/certbot-www -d matrix.beidi.games
    sudo certbot certonly --webroot -w /opt/nch/Web/deploy/certbot-www -d rtc.beidi.games
+   sudo certbot certonly --webroot -w /opt/nch/Web/deploy/certbot-www -d app.beidi.games
    sudo install -m 755 /opt/babacom-alpha/app/ops/restart-livekit-on-renew.sh /etc/letsencrypt/renewal-hooks/deploy/
    ```
 
-4. 启动：
+4. 放网页版。在本机用 Element fork `babacom/main` 的 CI 产物 `babacom-webapp`（或按 fork 的 `apps/desktop/README.md` 本地构建出 `apps/web/webapp`），传到服务器后解开：
+
+   ```sh
+   # 本机：网页版不显示管理后台。浏览器从公网页面访问 127.0.0.1 的隧道会弹“访问本地网络”的授权，
+   # 所以去掉后台地址，后台只在 Windows 版里用。
+   jq 'del(.babacom.admin_api_base_url)' webapp/config.json > webapp/config.json.new && mv webapp/config.json.new webapp/config.json
+   tar -C webapp -czf babacom-webapp.tgz . && scp babacom-webapp.tgz tencent-server:/tmp/
+   # 服务器：整目录替换，旧版本留一份
+   sudo rm -rf /opt/babacom-alpha/data/web.previous
+   if [ -d /opt/babacom-alpha/data/web ]; then sudo mv /opt/babacom-alpha/data/web /opt/babacom-alpha/data/web.previous; fi
+   sudo install -d -m 755 /opt/babacom-alpha/data/web && sudo tar -C /opt/babacom-alpha/data/web -xzf /tmp/babacom-webapp.tgz && rm /tmp/babacom-webapp.tgz
+   ```
+
+   `ALPHA_DATA_DIR` 不是 `/opt/babacom-alpha/data` 时按实际值换。更新网页版只重复这一步，不用重启容器。
+
+5. 启动：
 
    ```sh
    cd /opt/babacom-alpha/app
@@ -96,9 +115,9 @@ sudo ufw allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 pro
    sudo docker compose --env-file /opt/babacom-alpha/alpha.env ps
    ```
 
-5. 追加 `nginx/alpha-https.conf`，`nginx -t` 通过后再 reload。
+6. 追加 `nginx/alpha-https.conf`，`nginx -t` 通过后再 reload。
 
-6. 每日备份：
+7. 每日备份：
 
    ```sh
    sudo install -m 644 /opt/babacom-alpha/app/ops/babacom-alpha-backup.{service,timer} /etc/systemd/system/
@@ -106,7 +125,7 @@ sudo ufw allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 pro
    sudo systemctl start babacom-alpha-backup.service && sudo journalctl -u babacom-alpha-backup -n 5
    ```
 
-7. 创建第一个管理员账号（其他人凭邀请码自己注册，见“后台”）：
+8. 创建第一个管理员账号（其他人在网页版或 Windows 版里自己注册）：
 
    ```sh
    sudo docker compose --env-file /opt/babacom-alpha/alpha.env exec synapse \
@@ -122,7 +141,8 @@ sudo ufw allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 pro
 | HTTPS | `curl -s https://matrix.beidi.games/_matrix/client/versions` | JSON |
 | RTC 发现 | `curl -s https://matrix.beidi.games/.well-known/matrix/client` | 含 `rtc.beidi.games/livekit/jwt` |
 | 授权服务 | `curl -s -o /dev/null -w '%{http_code}' https://rtc.beidi.games/livekit/jwt/healthz` | `200` |
-| 注册需邀请码 | `curl -s -XPOST -d '{}' https://matrix.beidi.games/_matrix/client/v3/register` | `flows` 只有 `m.login.registration_token` 一步 |
+| 网页版 | `curl -s https://app.beidi.games/config.json` | JSON，`base_url` 是 `https://matrix.beidi.games`，没有 `admin_api_base_url` |
+| 开放注册 | `curl -s -XPOST -d '{}' https://matrix.beidi.games/_matrix/client/v3/register` | `flows` 只有 `m.login.dummy` 一步，没有 `m.login.registration_token` |
 | 联邦关闭 | `curl -s -o /dev/null -w '%{http_code}' https://matrix.beidi.games/_matrix/federation/v1/version` | `404` |
 | 管理接口不对外 | `curl -s -o /dev/null -w '%{http_code}' https://matrix.beidi.games/_synapse/admin/v1/server_version` | `404` |
 
@@ -130,7 +150,7 @@ sudo ufw allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 pro
 
 ## 后台
 
-邀请码、用户列表、重置密码和停用账号都在 BabaCom 客户端的「管理后台」里做（只对服务器管理员显示）。后台调用 Synapse 的 `/_synapse/admin`，这个接口不对公网，nginx 返回 404，只能经 SSH 隧道访问。用后台前，在自己电脑上开着这条命令：
+用户列表、重置密码和停用账号都在 BabaCom Windows 版的「管理后台」里做（只对服务器管理员显示，网页版不显示）。后台调用 Synapse 的 `/_synapse/admin`，这个接口不对公网，nginx 返回 404，只能经 SSH 隧道访问。用后台前，在自己电脑上开着这条命令：
 
 ```sh
 ssh -N -L 18760:172.18.0.1:8760 tencent-server
@@ -138,15 +158,15 @@ ssh -N -L 18760:172.18.0.1:8760 tencent-server
 
 客户端的后台地址是 `http://127.0.0.1:18760`。隧道关着时「管理后台」不显示。
 
-- 邀请码：默认只能用一次，可设有效期。撤销后立刻失效，已经注册的账号不受影响。
+- 垃圾账号：注册是开放的，发现可疑账号就在后台停用。停用后不能再登录，用户名也不会被别人再注册。
 - 忘记密码：在后台给他重置，后台显示一次临时密码，发给本人后让他在「设置 → 账户」里改掉。重置会让他所有设备下线。重置密码不能找回加密消息，那要靠他自己的恢复密钥（#68）。
 - 不收集邮箱或手机号，所以没有自助找回密码。
 
 没有客户端时的命令行做法（在服务器上，`$TOKEN` 是管理员的访问令牌，不要写进文件或聊天）：
 
 ```sh
-curl -s -H "Authorization: Bearer $TOKEN" -XPOST -d '{"uses_allowed": 1}' http://172.18.0.1:8760/_synapse/admin/v1/registration_tokens/new
-curl -s -H "Authorization: Bearer $TOKEN" -XDELETE http://172.18.0.1:8760/_synapse/admin/v1/registration_tokens/<邀请码>
+curl -s -H "Authorization: Bearer $TOKEN" 'http://172.18.0.1:8760/_synapse/admin/v2/users?from=0&limit=50'
+curl -s -H "Authorization: Bearer $TOKEN" -XPOST -d '{"erase": false}' 'http://172.18.0.1:8760/_synapse/admin/v1/deactivate/<完整用户 ID>'
 ```
 
 ## 备份与恢复
@@ -175,7 +195,7 @@ curl -s -H "Authorization: Bearer $TOKEN" -XDELETE http://172.18.0.1:8760/_synap
    sudo docker compose --env-file /opt/babacom-alpha/alpha.env up -d
    ```
 
-4. 新主机的 IP 不同时，改 `livekit/livekit.yaml` 的 `node_ip` 和 DNS，再走“部署”的第 3、5 步。
+4. 新主机的 IP 不同时，改 `livekit/livekit.yaml` 的 `node_ip` 和 DNS，再走“部署”的第 3、6 步。
 5. 用已有账号登录，确认能看到历史消息。
 
 ## 回滚
