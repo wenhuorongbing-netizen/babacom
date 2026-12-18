@@ -24,7 +24,7 @@ git diff --name-only --no-renames -z origin/main...HEAD | node .agents/scope_gua
 
 ## 按任务查阅
 
-- 当前工作见 [Alpha 索引](docs/Matrix-migration-backlog.md)；背景见 [PRD](docs/PRD-matrix-migration.md) 和 [技术规格](docs/Matrix-migration-spec.md)。
+- 当前工作见 [Alpha 索引](docs/Matrix-migration-backlog.md)；产品目标和优先级见 [PRD](docs/PRD.md)；迁移背景见 [迁移 PRD](docs/PRD-matrix-migration.md) 和 [技术规格](docs/Matrix-migration-spec.md)。
 - 决策变更同步更新 [DECISIONS.md](docs/DECISIONS.md)。实时状态只在 [GitHub Issues](https://github.com/wenhuorongbing-netizen/babacom/issues) 和 [里程碑](https://github.com/wenhuorongbing-netizen/babacom/milestones) 维护。
 - 创建、读取或发布 Issue 前查阅 [Issue tracker](docs/agents/issue-tracker.md)。
 - 标记 Issue 或 triage 前查阅 [标签配置](docs/agents/triage-labels.md)。
