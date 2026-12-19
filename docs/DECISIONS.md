@@ -36,6 +36,6 @@
   - D9：红色数字角标只给 @提及和私信，其余一律小圆点。
   - D10：删除 20 个已合入的工作目录和 element-local 的 11 GB 临时文件；6 个受保护目录先打成压缩包，之后由 Jack 决定删不删。
   - 来源：2026-12-19 Jack“按推荐”。
-- **2026-12-19**　文档只留 6 份（README、PRD、DECISIONS、部署说明、AGENTS，加 fork 的 CLAUDE.md 和主题规格），其余归档到 git 标签 `archive/2026-12-docs`。去掉 PR 的 `Module:` 规则和 scope-guard，保留 Gitleaks。来源：2026-12-19 Jack“按推荐”（D7，P23）。
+- **2026-12-19**　文档只留 6 份（README、PRD、DECISIONS、部署说明、AGENTS，加 fork 的 CLAUDE.md 和主题规格），其余归档到 git 标签 `archive/2026-12-docs`。去掉 PR 的 `Module:` 规则和 scope-guard，保留 Gitleaks。来源：2026-12-19 Jack“按推荐”（P23 的 6 份文档方案）。
 
 旧裁决、签认和证据出处（含 G0–G6 门禁、迁移规格、旧原型规格）已归档，用 git 标签 `archive/2026-12-docs` 查：`git show archive/2026-12-docs:docs/archive/04-open-decisions.md`。

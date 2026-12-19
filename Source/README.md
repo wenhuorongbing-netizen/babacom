@@ -4,7 +4,7 @@
 
 > 用途:为 Babacom 选型提供协议学习参考。保留 DigoYu 的原提交 `c7a29ea7` 与笔记；原引用 `communication-layer-notes.md` 和当时的根 PRD 未随该提交提供，不补造内容。
 >
-> 2026-10-13 合入后的当前入口：[迁移 PRD](../docs/PRD-matrix-migration.md)、[固定栈研究与适用差异](../docs/Matrix-protocol-research.md#版本与部署差异)。这些是后续整合入口，不冒充原作者当时引用。规范 v1.19、房间版本、组件版本和 MSC 支持分别核对；笔记不是已测试部署合同。
+> 2026-10-13 合入后的当前入口：[迁移 PRD](https://github.com/wenhuorongbing-netizen/babacom/tree/archive/2026-12-docs/docs/PRD-matrix-migration.md)、[固定栈研究与适用差异](https://github.com/wenhuorongbing-netizen/babacom/tree/archive/2026-12-docs/docs/Matrix-protocol-research.md)（均已归档）。这些是后续整合入口，不冒充原作者当时引用。规范 v1.19、房间版本、组件版本和 MSC 支持分别核对；笔记不是已测试部署合同。
 
 开发时按 Issue 只读相关章节；面向 homeserver/SDK 实现者的 sync/crypto 建议用于理解和核验上游，不要求本项目自研这些核心。下述顺序是自学路径，不是开工前必须读完整目录。
 `Doc_Link_List.txt` 是动态查询入口；本目录研究基准为 [固定 v1.19](https://spec.matrix.org/v1.19/)，实际候选组合见上述固定栈研究。

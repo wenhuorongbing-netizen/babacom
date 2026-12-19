@@ -14,6 +14,11 @@
 
 边界（Jack 2026-12-05）：主机上还跑录播、试玩、机器人、Maowo、Mumble 和 beidi.games 原有的 nginx 块，以及旧的 `/opt/babacom-matrix-rtc-e*` 目录（录播 worker 仍在用 e1 里的 node），都不要动。仓库里只放 `*.example`，真实密钥只放在服务器上 root 专属目录。
 
+运维目标（来源 `docs/02-platform-nfr.md` §3.5，见[归档标签](https://github.com/wenhuorongbing-netizen/babacom/tree/archive/2026-12-docs/docs/02-platform-nfr.md)）：
+- 备用 IP 和备用域名常备，IP 被封后疏通可能要几周，预案要在出事前就有。
+- 指标：在线人数、频道数、出站带宽、丢包率、CPU；流量用到 80% 告警。
+- 事故手册和状态页（目标，还没做）。
+
 ## 版本
 
 镜像全部按 digest 固定。Synapse、LiveKit 与 Element fork 的 CI e2e 用的是同一个 digest，lk-jwt-service 与 `babacom.yaml` 的 `BABACOM_LK_JWT_SHA` 是同一个提交，所以服务器跑的就是 CI 测过的组合。

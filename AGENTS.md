@@ -13,6 +13,9 @@
 6. **保留来源。** `Source/` 的署名和原提交历史、任何许可文件都不删不改。
 7. **历史归档，不悄悄删。** 过期文档先打 git 标签，再从 `main` 删除，并在 DECISIONS 记一行。
 
+8. **非作者审查。** 审查者对照 Issue 检查；PR 的 head 变了，要重新检查受影响的部分。
+9. **gh 一律带 `--repo wenhuorongbing-netizen/babacom`。** `leolou0512/babacom` 是 upstream，不是目标。标签只用这 5 个：needs-triage、needs-info、ready-for-agent、ready-for-human、wontfix。
+
 ## 验证
 
 - 每个 PR 自动跑 Gitleaks，加正常的代码审查。
