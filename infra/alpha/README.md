@@ -169,6 +169,64 @@ curl -s -H "Authorization: Bearer $TOKEN" 'http://172.18.0.1:8760/_synapse/admin
 curl -s -H "Authorization: Bearer $TOKEN" -XPOST -d '{"erase": false}' 'http://172.18.0.1:8760/_synapse/admin/v1/deactivate/<完整用户 ID>'
 ```
 
+## 滥用：找出并清理垃圾账号
+
+注册是开放的，所以要能发现“突然来了一批号”，并在几分钟内撤销。
+
+**限制（`synapse/homeserver.yaml`）。** 对普通用户的影响：同一个 IP 平均 30 分钟只能注册 1 个，最多连着注册 2 个，第 3 个要等；单个文件最大 10 MB；每个账号上传总量 1 天 100 MB、1 周 300 MB；发消息、加房间、邀请、登录的限制显式写出，数值与默认相同。选项名见 Synapse 1.161 的[配置文档](https://element-hq.github.io/synapse/v1.161/usage/configuration/config_documentation.html)：`rc_registration`、`rc_message`、`rc_joins`、`rc_invites`、`rc_login`、`max_upload_size`、`media_upload_limits`（按用户的上传配额）。`media_retention` 存在但没有启用，因为它会删除久未访问的真实文件，保留多久要先定数据政策（#89）。限制改动后要重启 Synapse 才生效。如果误伤了真人（朋友注册被挡），把 `rc_registration` 改回 `per_second: 0.0017`、`burst_count: 3`，重启即可；等一两分钟也会自己恢复，不用清数据。
+
+**发现。** `scripts/signup-check.sh` 数最近 1 小时和 24 小时的新账号（只读查询 Postgres，不需要令牌），超过 `SIGNUP_WARN_PER_HOUR`（默认 10）或 `SIGNUP_WARN_PER_DAY`（默认 40）就打印 `WARN` 并以 1 退出。`--dry-run` 只打印它会做什么。每小时跑一次：
+
+```sh
+sudo install -m 644 /opt/babacom-alpha/app/ops/babacom-alpha-signup-check.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now babacom-alpha-signup-check.timer
+sudo /opt/babacom-alpha/app/scripts/signup-check.sh   # 手动跑一次
+systemctl --failed                                    # 突增时这个单元显示 failed
+```
+
+推送到手机的告警留给 #89（P08）。
+
+**清理。** 在服务器上操作，`$TOKEN` 是管理员的访问令牌，不要写进文件、聊天或 shell 历史（用 `read -rs TOKEN; export TOKEN`）。Synapse 管理接口见[用户管理 API](https://element-hq.github.io/synapse/v1.161/admin_api/user_admin_api.html)。
+
+1. 列出时间点 T 之后创建的账号（T 用 UTC，下面是秒级时间戳）：
+
+   ```sh
+   cd /opt/babacom-alpha/app
+   T=$(date -u -d '2026-12-19 08:00' +%s)
+   sudo docker compose --env-file /opt/babacom-alpha/alpha.env exec -T \
+       -e PGOPTIONS='-c default_transaction_read_only=on' postgres \
+       psql -U synapse -d synapse -At -c \
+       "SELECT name FROM users WHERE creation_ts > $T AND is_guest = 0 AND admin = 0 ORDER BY creation_ts" > /tmp/spam-users.txt
+   wc -l /tmp/spam-users.txt && cat /tmp/spam-users.txt   # 逐个确认没有真人，再继续
+   ```
+
+   不想碰数据库时用 `GET /_synapse/admin/v2/users?order_by=creation_ts&dir=b&limit=100`，响应里的 `creation_ts` 是毫秒。
+
+2. **先撤回消息，再停用**：撤回接口 `POST /_synapse/admin/v1/user/<用户 ID>/redact`（1.116 起有，`after_ts`/`before_ts` 1.157 起有）按“用户当前所在的房间”找消息，停用后用户已退出所有房间，就撤不到了。`use_admin: true` 用管理员身份撤回，管理员需要在该房间有撤回权限（`ez-gamer` 在社区房间里有）。
+
+   ```sh
+   while read -r u; do
+     curl -s -H "Authorization: Bearer $TOKEN" -XPOST -d '{"rooms": [], "use_admin": true, "reason": "spam"}' \
+       "http://172.18.0.1:8760/_synapse/admin/v1/user/$u/redact"; echo
+   done < /tmp/spam-users.txt
+   ```
+
+   每个请求返回一个 `redact_id`，用 `GET /_synapse/admin/v1/user/redact_status/<redact_id>` 看到 `completed` 再往下（状态只保留 24 小时，或到 Synapse 重启）。每个房间默认只往回找 1000 条，需要更多就在请求里加 `"limit"`。
+
+3. 停用并抹除资料（`erase: true` 清掉显示名和头像，用户名仍被占用；已发的消息和媒体不会因此删除，消息靠上一步撤回）：
+
+   ```sh
+   while read -r u; do
+     curl -s -H "Authorization: Bearer $TOKEN" -XPOST -d '{"erase": true}' \
+       "http://172.18.0.1:8760/_synapse/admin/v1/deactivate/$u"; echo
+   done < /tmp/spam-users.txt
+   rm /tmp/spam-users.txt
+   ```
+
+4. 媒体文件手动处理：撤回和停用都不删文件。看磁盘用量 `du -sh /opt/babacom-alpha/data/synapse/media_store`；确有垃圾文件时用 Synapse 的用户媒体接口（`/_synapse/admin/v1/users/<用户 ID>/media` 列出、`DELETE /_synapse/admin/v1/users/<用户 ID>/media` 删除），见上面的用户管理 API 文档，只对少数账号手动执行。
+
+5. 如果限制挡了真人，见上面的“限制”一段回滚。
+
 ## 备份与恢复
 
 `ops/backup.sh` 每天 04:30（北京时间）把数据库 dump、Synapse 数据目录（媒体）和密钥目录写到 `/var/backups/babacom-alpha/<UTC 时间>/`，带 `SHA256SUMS`，保留 7 天。备份目前和服务在同一块盘上，异地副本的位置还没定。

@@ -27,7 +27,16 @@ database:
     cp_max: 5
 
 media_store_path: /data/media_store
-max_upload_size: 20M
+# 单个文件 10 MB：聊天里的截图和短视频够用，也让一个脚本填满剩余磁盘（约 9.8 GB）更慢。
+max_upload_size: 10M
+# 每个账号的上传总量：1 天 100 MB、1 周 300 MB（Synapse 1.161 文档的 media_upload_limits，
+# 按用户累计，超出后上传返回错误）。限制的是脚本批量灌媒体，正常聊天用不到。
+media_upload_limits:
+  - time_period: 1d
+    max_size: 100M
+  - time_period: 1w
+    max_size: 300M
+# 不设 media_retention：它会删除久未访问的真实用户文件，属于数据保留政策（#89），不在这里决定。
 url_preview_enabled: false
 
 signing_key_path: /secrets/signing.key
@@ -40,10 +49,44 @@ form_secret_path: /secrets/form_secret
 # 「管理后台」停用。
 enable_registration: true
 enable_registration_without_verification: true
-# 每个 IP 平均 10 分钟注册 1 个，最多连续 3 个。
+# 每个 IP 平均 30 分钟注册 1 个，最多连续 2 个（同一个家庭网络一次能给两个朋友注册，之后要等）。
+# 防一个人或脚本批量建号；换 IP（IPv6、代理）的攻击要靠 signup-check.sh 发现。
 rc_registration:
-  per_second: 0.0017
-  burst_count: 3
+  per_second: 0.00056
+  burst_count: 2
+# 以下四项显式写出，值与 Synapse 1.161 默认相同：不收紧是因为朋友们常共用一个家庭 IP 和
+# 同一批房间；写出来是为了以后默认值变宽松时这里不会跟着变。
+# 每个账号发消息：平均 5 秒 1 条，最多连发 10 条（防刷屏）。
+rc_message:
+  per_second: 0.2
+  burst_count: 10
+# 加入房间：本地房间平均 10 秒 1 个，最多连续 10 个（防批量涌入）。
+rc_joins:
+  local:
+    per_second: 0.1
+    burst_count: 10
+# 邀请：每个账号约 5 分钟 1 个、最多连发 5 个，限制陌生人用邀请骚扰别人。
+rc_invites:
+  per_room:
+    per_second: 0.3
+    burst_count: 10
+  per_user:
+    per_second: 0.003
+    burst_count: 5
+  per_issuer:
+    per_second: 0.3
+    burst_count: 10
+# 登录：每个 IP 和每个账号约 5 分钟 1 次、最多连续 5 次；连续输错密码 3 次后再等（防撞库）。
+rc_login:
+  address:
+    per_second: 0.003
+    burst_count: 5
+  account:
+    per_second: 0.003
+    burst_count: 5
+  failed_attempts:
+    per_second: 0.17
+    burst_count: 3
 # 注册后自动进入社区空间和它的两个默认频道，打开应用就在 BabaCom 里。空间和频道由 ez-gamer
 # 先建好并设这三个地址；不自动创建（Synapse 只会建普通房间，不是空间）。
 # 私有的房间由 ez-gamer 发出邀请后加入。
