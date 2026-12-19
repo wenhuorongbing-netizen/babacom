@@ -163,7 +163,7 @@ ok=0
 for i in 1 2 3 4 5; do
   now=$(live_sha)
   if [ -n "$target_sha" ]; then [ "$now" = "$target_sha" ] && ok=1
-  else [ "$now" != "$current_sha" ] && ok=1; fi
+  else [ -n "$now" ] && [ "$now" != "$current_sha" ] && curl -fsS --max-time 15 -o /dev/null "$URL/" && ok=1; fi
   [ "$ok" = 1 ] && break
   sleep 2
 done
@@ -171,8 +171,11 @@ if [ "$ok" = 0 ]; then
   echo "FAIL: $URL shows '${now:-nothing}' (expected ${target_sha:-anything but $current_sha}). Run: $self --rollback --yes" >&2
   exit 1
 fi
-if [ "$rollback" = 0 ] && curl -fsS --max-time 15 "$URL/config.json" | grep -q admin_api_base_url; then
-  echo "FAIL: $URL/config.json still contains admin_api_base_url. Run: $self --rollback --yes" >&2
-  exit 1
+if [ "$rollback" = 0 ]; then
+  live_config=$(curl -fsS --max-time 15 "$URL/config.json") || { echo "FAIL: could not read $URL/config.json. Run: $self --rollback --yes" >&2; exit 1; }
+  if printf '%s' "$live_config" | grep -q admin_api_base_url; then
+    echo "FAIL: $URL/config.json still contains admin_api_base_url. Run: $self --rollback --yes" >&2
+    exit 1
+  fi
 fi
 echo "OK: $URL serves ${now:-the previous build}"
