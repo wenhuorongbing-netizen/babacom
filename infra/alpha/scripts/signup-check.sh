@@ -6,6 +6,8 @@
 # 环境变量：SIGNUP_WARN_PER_HOUR（默认 10）、SIGNUP_WARN_PER_DAY（默认 40）、
 # ALPHA_APP_DIR、ALPHA_ENV_FILE（默认值同 ops/backup.sh）。
 
+set -uo pipefail
+
 APP_DIR=${ALPHA_APP_DIR:-/opt/babacom-alpha/app}
 ENV_FILE=${ALPHA_ENV_FILE:-/opt/babacom-alpha/alpha.env}
 WARN_HOUR=${SIGNUP_WARN_PER_HOUR:-10}
