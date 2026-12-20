@@ -1,6 +1,6 @@
 # Alpha 游戏夜服务器
 
-[#88](https://github.com/wenhuorongbing-netizen/babacom/issues/88) 的部署文件。模块约定见 [`.agents/modules/alpha-server.md`](../../.agents/modules/alpha-server.md)。
+[#88](https://github.com/wenhuorongbing-netizen/babacom/issues/88) 的部署文件，负责人 Jack。
 
 一台主机 `tencent-server`（腾讯云首尔，43.133.79.126）运行五个容器，nginx 和证书沿用主机上已有的 `web-web-1` 与 certbot。
 
@@ -11,6 +11,13 @@
 | `rtc.beidi.games` | LiveKit 信令（`/`）、lk-jwt-service（`/livekit/jwt/`）、TURN |
 
 注册是开放的（2026-12-18 Jack）：任何人填用户名和密码就能注册，不要邀请码，不收集邮箱或手机号。注册后自动进入「BabaCom」空间和它的「大厅」「语音」两个频道。
+
+边界（Jack 2026-12-05）：主机上还跑录播、试玩、机器人、Maowo、Mumble 和 beidi.games 原有的 nginx 块，以及旧的 `/opt/babacom-matrix-rtc-e*` 目录（录播 worker 仍在用 e1 里的 node），都不要动。仓库里只放 `*.example`，真实密钥只放在服务器上 root 专属目录。
+
+运维目标（来源 `docs/02-platform-nfr.md` §3.5，见[归档标签](https://github.com/wenhuorongbing-netizen/babacom/tree/archive/2026-12-docs/docs/02-platform-nfr.md)）：
+- 备用 IP 和备用域名常备，IP 被封后疏通可能要几周，预案要在出事前就有。
+- 指标：在线人数、频道数、出站带宽、丢包率、CPU；流量用到 80% 告警。
+- 事故手册和状态页（目标，还没做）。
 
 ## 版本
 

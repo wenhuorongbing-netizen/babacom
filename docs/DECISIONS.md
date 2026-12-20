@@ -1,6 +1,6 @@
 # 仍生效的决策
 
-- **2026-10-13**　[#50](https://github.com/wenhuorongbing-netizen/babacom/issues/50) 采用标准 Matrix，优先选择维护中的 Element，以最小定制保留单一权威及可升级性。来源：[D16](archive/04-open-decisions.md#d16-matrix迁移2026-10-13) 和 [PRD §7](PRD-matrix-migration.md#7-解决方案与迁移约束)。
+- **2026-10-13**　[#50](https://github.com/wenhuorongbing-netizen/babacom/issues/50) 采用标准 Matrix，优先选择维护中的 Element，以最小定制保留单一权威及可升级性。来源：旧决策记录 D16 和迁移 PRD §7，已归档在 git 标签 `archive/2026-12-docs`。
 - **2026-11-22**　PO 流程重置 Q1–Q4：每 PR 只走快速自动门和正常 review，普通扩范围可同 PR 提交且仍由可信 base 裁决。文档合并，实时状态只维护在 GitHub Issues 和里程碑。暂停 R0 / N1–N5 逐项审批链。来源：2026-11-22 PO 裁决。
 - **2026-11-23**　[Element fork](https://github.com/wenhuorongbing-netizen/babacom-element-web/tree/babacom/main) 的 `babacom/main` 是产品线，受保护并有必需 CI 检查。`babacom-base/v1.12.30` 锁定为未改动的上游参考，升级跟随上游稳定 tag。允许带标识与校验和的未签名 Windows 内测包，签名在 RC 验收。来源：2026-11-23 PO 裁决。
 - **2026-12-04**　范围缩减（[#174](https://github.com/wenhuorongbing-netizen/babacom/issues/174)）。审计时 36 张迁移票 0 关闭、13 张同时进行中，且还没有朋友能用的服务器；旧原型没有数据库，会话只在内存，没有要迁移的数据。
@@ -16,7 +16,7 @@
   - 目标从“办成一次游戏夜”扩大为对标 Discord，分功能、体验设计、文案三个方向推进。游戏夜仍是第一个检查点。
   - 开放注册：网页版 `app.beidi.games` 和 Windows 版都能直接注册，不要邀请码，不收集邮箱或手机号；注册后自动进入 BabaCom 空间和默认频道。取代 2026-12-04“公开注册关闭，由管理员发邀请”和 2026-12-17 的邀请码部分。联邦仍关闭。
   - 先做电脑端（Windows + 网页），手机 App 以后再定。
-  - 取代 [Scope v2](01-scope-v2.md) Won't 列里的“公开注册”；其余 Won't 项按 PRD 的优先级重新排。
+  - 取代旧 Scope v2（已归档）Won't 列里的“公开注册”；其余 Won't 项按 PRD 的优先级重新排。
   - 来源：2026-12-18 Jack 裁决。
 - **2026-12-18**　服务器和身份组（[PRD](PRD.md)）。
   - 任何注册用户都能建自己的服务器，和 Discord 一样：起名、上传图标，自带一个文字频道和一个语音频道，用邀请链接拉人。BabaCom 社区本身也用这个流程重建。
@@ -24,5 +24,18 @@
   - 实现限制：Matrix 每人每个频道只有一个权限数字，所以身份组按排位生效，排位高的身份组自动拥有排位低的身份组的全部权限；谁都不能改排位不低于自己的身份组。
   - 身份组从 P2 提到 P1。#71“只有管理员能建频道”改为“只有有「管理频道」权限的人能建频道”，随身份组一起验收。
   - 来源：2026-12-18 Jack 裁决。
+- **2026-12-19**　阶段报告 D1–D10，Jack 回复“按推荐”。
+  - D1：服务器数据加密备份到腾讯云 COS（另一个地域）。COS 由 Jack 自己开通（登录和付款）。
+  - D2：选一个晚上集中维护（系统补丁、重启、Synapse 1.167.1、LiveKit 1.13.11，停机 15–30 分钟），另加一个免费外部监控，出问题推送到 Jack 的手机。具体哪天还没定。
+  - D3：保持开放注册；加更严的注册限速、异常注册告警和批量封号手册。只有真出现滥用，才改成“新用户经批准才能进语音”。
+  - D4：删除“跟随系统主题”开关，以及 IRC 和气泡两种消息样式。
+  - D5：“接管屏幕共享”变成身份组权限，默认只有服主和管理员有。
+  - D6：PR 不再上传安装包；每次合入 main 都发布一个长期保留的内测预发布版，暂不签名。
+  - D7：先办一次真实游戏夜，再继续做 Discord 对标。取代 2026-12-04“产品做完才找真人测试”。
+  - D8：保留 Ink 通话修复（2112a8e411），推送它，并在 P01 修好、重新启用通话主题测试。
+  - D9：红色数字角标只给 @提及和私信，其余一律小圆点。
+  - D10：删除 20 个已合入的工作目录和 element-local 的 11 GB 临时文件；6 个受保护目录先打成压缩包，之后由 Jack 决定删不删。
+  - 来源：2026-12-19 Jack“按推荐”。
+- **2026-12-19**　文档只留 6 份（README、PRD、DECISIONS、部署说明、AGENTS，加 fork 的 CLAUDE.md 和主题规格），其余归档到 git 标签 `archive/2026-12-docs`。去掉 PR 的 `Module:` 规则和 scope-guard，保留 Gitleaks。来源：2026-12-19 Jack“按推荐”（P23 的 6 份文档方案）。
 
-旧裁决、签认和证据出处见 [docs/archive/04-open-decisions.md](archive/04-open-decisions.md)。
+旧裁决、签认和证据出处（含 G0–G6 门禁、迁移规格、旧原型规格）已归档，用 git 标签 `archive/2026-12-docs` 查：`git show archive/2026-12-docs:docs/archive/04-open-decisions.md`。

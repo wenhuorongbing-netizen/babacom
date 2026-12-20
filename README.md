@@ -1,23 +1,22 @@
-# BabaCom — private gaming community
+# BabaCom：我们自己的 Discord
 
-BabaCom is a desktop voice project for a private gaming group in mainland China and Europe. This repository keeps the product requirements, decisions, contributor rules and the Alpha game-night server deployment. The legacy Electron/FastAPI prototype was deleted on 2026-12-04 and remains in Git history.
-The Matrix client lives in the [Element fork, `babacom/main`](https://github.com/wenhuorongbing-netizen/babacom-element-web/tree/babacom/main).
+BabaCom 是给分布在中国大陆和欧洲的一群朋友用的 Discord 式聊天和语音应用：网页或 Windows 应用，任何人自己注册，建服务器，用身份组管权限，文字聊天、语音开黑、共享游戏画面。
+本仓库放产品要求、决策、协作规则和服务器部署文件。客户端代码在 [Element fork 的 `babacom/main`](https://github.com/wenhuorongbing-netizen/babacom-element-web/tree/babacom/main)。
 
-## Start here
+## 从这里读
 
-- [Repository map](REPO_MAP.md) for what is in this repository.
-- [Contributor rules](AGENTS.md) and [contributing guide](CONTRIBUTING.md) for module boundaries and pull requests.
-- [Issue index](docs/Matrix-migration-backlog.md) for the 9 Alpha tickets that end in a game night; [PRD](docs/PRD.md) for product goals and priorities; [migration PRD](docs/PRD-matrix-migration.md) and [technical specification](docs/Matrix-migration-spec.md) for background.
-- [Alpha server deployment](infra/alpha/README.md) for deploying, upgrading, backing up and restoring the game-night server.
-- [Release checklist](docs/RELEASE-CHECKLIST.md) and [decisions](docs/DECISIONS.md) for release evidence and standing decisions.
-- Follow [GitHub Issues](https://github.com/wenhuorongbing-netizen/babacom/issues) and [milestones](https://github.com/wenhuorongbing-netizen/babacom/milestones) for live migration and release status.
+| 要做什么 | 读哪份 |
+|---|---|
+| 产品做什么、先后顺序、怎样算做好（含验收标准） | [PRD](docs/PRD.md) |
+| 已经定了什么，什么时候定的 | [DECISIONS](docs/DECISIONS.md) |
+| 部署、升级、备份、恢复、回滚服务器 | [部署说明](infra/alpha/README.md) |
+| 怎么改这个仓库 | [AGENTS.md](AGENTS.md) |
+| 客户端的主题和设计规则 | fork 的 `CLAUDE.md` 和 `docs/babacom-themes/` |
+| 实时进度 | [Issues](https://github.com/wenhuorongbing-netizen/babacom/issues) 和[里程碑](https://github.com/wenhuorongbing-netizen/babacom/milestones) |
 
-## Reference and provenance
+旧的范围文档、迁移规格、门禁、旧原型规格和 24 个模块清单已归档，用 git 标签 `archive/2026-12-docs` 查看。
 
-[Fixed-stack research](docs/Matrix-protocol-research.md) and [DigoYu's protocol notes](Source/README.md) are references to consult for the relevant task.
-[Scope](docs/01-scope-v2.md), [platform NFR](docs/02-platform-nfr.md) and [cost model](docs/03-cost-model.md) retain product requirements and numeric acceptance baselines.
-The original [scope](docs/archive/scope.html), [team plan](docs/archive/teams.html) and [engineering review](docs/archive/00-review-plan01.md) remain historical inputs. Their estimates and network hypotheses are not measured deployment results.
+## 来源与许可
 
-DigoYu's [c7a29ea7](https://github.com/DigoYu/babacom/commit/c7a29ea7fcc629f94aa75190e000c971ea1e5c61) contribution is retained with original history in `Source/` and the [dated comparison](docs/archive/matrix-vs-custom-comparison.md).
-Our implementation notes annotate applicability. They do not replace the author's research.
-No project LICENSE has been selected here. Public visibility is not a claim of unrestricted redistribution rights.
+[`Source/`](Source/README.md) 是 DigoYu 的 Matrix 协议学习笔记，保留作者的原提交 [c7a29ea7](https://github.com/DigoYu/babacom/commit/c7a29ea7fcc629f94aa75190e000c971ea1e5c61) 和署名。笔记是参考，不是部署合同。
+本仓库没有选择项目 LICENSE。仓库公开不代表可以随意再分发。

@@ -1,21 +1,14 @@
 # CODEOWNERS —— 碰到这些路径自动请求对应的人 review
 #
-# TODO: @leolou0512 是当前唯一已知的 handle。
-#       Tech Lead 人选定下来之后（见 docs/archive/04-open-decisions.md D9），
-#       把下面的 @tech-lead 换成真实用户名。
-#
 # 语法：后匹配的规则覆盖先匹配的。
 
 # 默认：任何没有更具体规则的文件
 *                                   @leolou0512
 
-# ── 守卫与协作规则：只有 Tech Lead 能批 ─────────────────────────
+# ── 协作规则 ──────────────────────────────────────────────────
 /AGENTS.md                          @leolou0512
-/.agents/                           @leolou0512
 /.github/                           @leolou0512
 /.claude/settings.json              @leolou0512
 
-# ── 规划文档：PO 拍板 ─────────────────────────────────────────
+# ── 规划文档 ──────────────────────────────────────────────────
 /docs/                              @leolou0512
-/docs/archive/scope.html            @leolou0512
-/docs/archive/teams.html            @leolou0512
