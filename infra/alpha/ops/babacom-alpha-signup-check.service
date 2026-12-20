@@ -1,0 +1,9 @@
+[Unit]
+Description=BabaCom Alpha signup spike check (P10)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# 退出码 1 = 注册突增，单元会显示为 failed（systemctl --failed）。
+ExecStart=/opt/babacom-alpha/app/scripts/signup-check.sh

@@ -1,0 +1,9 @@
+[Unit]
+Description=BabaCom Alpha signup spike check, hourly (P10)
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target
