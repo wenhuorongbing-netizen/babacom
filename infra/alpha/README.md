@@ -92,20 +92,16 @@ sudo ufw allow in on br-25934a311162 from 172.18.0.4 to 172.18.0.1 port 7880 pro
    sudo install -m 755 /opt/babacom-alpha/app/ops/restart-livekit-on-renew.sh /etc/letsencrypt/renewal-hooks/deploy/
    ```
 
-4. 放网页版。在本机用 Element fork `babacom/main` 的 CI 产物 `babacom-webapp`（或按 fork 的 `apps/desktop/README.md` 本地构建出 `apps/web/webapp`），传到服务器后解开：
+4. 放网页版。在本机用脚本部署 Element fork 里某次 CI 运行的产物 `babacom-webapp`（需要 `gh`、`node`、`ssh`；服务器上要有 `sudo` 和 `rsync`）：
 
    ```sh
-   # 本机：网页版不显示管理后台。浏览器从公网页面访问 127.0.0.1 的隧道会弹“访问本地网络”的授权，
-   # 所以去掉后台地址，后台只在 Windows 版里用。
-   jq 'del(.babacom.admin_api_base_url)' webapp/config.json > webapp/config.json.new && mv webapp/config.json.new webapp/config.json
-   tar -C webapp -czf babacom-webapp.tgz . && scp babacom-webapp.tgz tencent-server:/tmp/
-   # 服务器：整目录替换，旧版本留一份
-   sudo rm -rf /opt/babacom-alpha/data/web.previous
-   if [ -d /opt/babacom-alpha/data/web ]; then sudo mv /opt/babacom-alpha/data/web /opt/babacom-alpha/data/web.previous; fi
-   sudo install -d -m 755 /opt/babacom-alpha/data/web && sudo tar -C /opt/babacom-alpha/data/web -xzf /tmp/babacom-webapp.tgz && rm /tmp/babacom-webapp.tgz
+   infra/alpha/scripts/deploy-web.sh <run-id>          # 只打印计划，并做只读检查（可用内存低于 300 MB 会停）
+   infra/alpha/scripts/deploy-web.sh <run-id> --yes    # 真正部署
+   infra/alpha/scripts/deploy-web.sh --rollback --yes  # 退回 web.previous
+   infra/alpha/scripts/deploy-web.sh --rollback --yes --force-unknown  # web.previous 是手工部署的、没有 BUILD-INFO.json 时才用
    ```
 
-   `ALPHA_DATA_DIR` 不是 `/opt/babacom-alpha/data` 时按实际值换。更新网页版只重复这一步，不用重启容器。
+   脚本会去掉 `babacom.admin_api_base_url`（浏览器从公网页面访问 127.0.0.1 的隧道会弹“访问本地网络”授权，后台只在 Windows 版里用），写入 `BUILD-INFO.json`（源码 sha、运行号、产物 sha256、UTC 时间），解到 `data/web.new`，旧版本留在 `web.previous`，再 `rsync --delete` 换入，最后检查 `https://app.beidi.games/BUILD-INFO.json` 的 sha。重复部署同一个 sha 什么也不做。第一次用脚本部署之前，`web.previous` 是手工放的、没有 `BUILD-INFO.json`，这时回滚会停下；确认要退回就加 `--force-unknown`，检查只要求线上 sha 不再是被回滚的那个。`ALPHA_DATA_DIR` 不是 `/opt/babacom-alpha/data` 时设同名环境变量。更新网页版不用重启容器。
 
 5. 启动：
 
