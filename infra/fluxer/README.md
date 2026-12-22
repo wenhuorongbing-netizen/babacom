@@ -1,4 +1,4 @@
-# Fluxer 试用部署
+# Fluxer 部署
 
 用官方镜像，不改源码。线上地址 <https://app.beidi.games>，服务器目录 `/opt/fluxer-trial`。
 
