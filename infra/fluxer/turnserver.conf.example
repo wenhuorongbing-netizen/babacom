@@ -13,7 +13,8 @@ max-port=30100
 cert=/etc/letsencrypt/live/rtc.beidi.games/fullchain.pem
 pkey=/etc/letsencrypt/live/rtc.beidi.games/privkey.pem
 
-# 只准中继到本机公网 IP，不能借它访问内网或别的网站。
+# 只准中继到这台服务器自己，不能借它访问其他内网机器或别的网站。
+# coturn 会把公网 IP 换成 10.8.0.11 再放行，所以本机在 10.8.0.11 上监听的 UDP 端口也能碰到。
 denied-peer-ip=0.0.0.0-255.255.255.255
 allowed-peer-ip=43.133.79.126
 no-tcp-relay

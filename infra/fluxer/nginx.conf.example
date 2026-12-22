@@ -1,0 +1,33 @@
+# app.beidi.games 的 443 段，写在服务器共用的 nginx.conf 里。
+# $babacom_alpha_connection 是同一文件里已有的 map：有 Upgrade 头时为 upgrade，否则为 close。
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name app.beidi.games;
+
+    ssl_certificate     /etc/letsencrypt/live/app.beidi.games/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/app.beidi.games/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+    client_max_body_size 512m;
+
+    # 不允许别的网站嵌入网页版，防止点击劫持。
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Content-Security-Policy "frame-ancestors 'self'" always;
+
+    location / {
+        proxy_pass http://172.18.0.1:8763;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $babacom_alpha_connection;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
