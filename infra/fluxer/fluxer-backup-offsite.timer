@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily encrypted off-server Fluxer backup
+
+[Timer]
+# 本机备份在 07:00 开始
+OnCalendar=*-*-* 07:30:00 Asia/Shanghai
+Persistent=true
+
+[Install]
+WantedBy=timers.target

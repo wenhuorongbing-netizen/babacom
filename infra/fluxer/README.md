@@ -7,6 +7,7 @@
 | `compose.yaml`（不入仓） | [官方发布页](https://github.com/fluxerapp/fluxer/releases)下载的原文件，版本号就在里面 |
 | `compose.override.yaml` | 我们和官方不同的设置，另加 coturn（通话连不通时用的中继） |
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
+| `backup-offsite.sh`、`fluxer-backup-offsite.*` | 每天把备份加密后传到 R2 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 
 nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，配置见 [`nginx.conf.example`](nginx.conf.example)。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
@@ -62,7 +63,7 @@ flowchart LR
 | `babacom-files` | 发出去的图片、文件和头像 |
 | `babacom-uploads` | 还没发出去的临时文件，1 天后自动删除 |
 | `babacom-reports`、`babacom-exports` | 举报证据、个人数据导出 |
-| `babacom-backups` | 留给异地备份，还没启用 |
+| `babacom-backups` | 加密的异地备份 |
 
 密钥 `babacom-fluxer-files` 只能读写前四个桶，不能碰备份桶。朋友上传和下载都经过我们的服务器，不直接连 R2。
 
@@ -82,9 +83,30 @@ docker exec fluxer-trial-fluxer-1 fluxerd ps                         # 各组件
 docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件>                 # 检查备份能否恢复
 ```
 
-每天北京时间 07:00 自动备份，留 3 份，放在数据卷的 `backups/`。备份里有全部密钥，不要外传。**备份不含图片和文件**，它们只在 R2 里有一份。备份和数据在同一块硬盘上，**还没有异地副本**，硬盘坏了会一起丢。手动备份不会自动清理，用完要自己删。
+每天北京时间 07:00 自动备份，留 3 份，放在数据卷的 `backups/`。备份里有全部密钥，不要外传。**备份不含图片和文件**，它们只在 R2 里有一份。手动备份不会自动清理，用完要自己删。
 
 恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
+
+### 异地备份
+
+`backup-offsite.sh` 每天北京时间 07:30 取最新一份备份，用 `age` 加密，传到 `babacom-backups`，再核对大小。加密用的是 Jack 电脑上登录这台服务器的 SSH 公钥，**只有那台电脑上的私钥能解开**。服务器和那台电脑同时坏掉，备份就打不开了。
+
+启用还差一步：在 Cloudflare 建一个只能读写 `babacom-backups` 的密钥，按 `<Access Key ID>:<Secret Access Key>` 写成一行，存到 `/opt/fluxer-trial/backup-r2.key`（权限 600）。然后：
+
+```sh
+cp fluxer-backup-offsite.* /etc/systemd/system/ && systemctl daemon-reload
+systemctl enable --now fluxer-backup-offsite.timer
+./backup-offsite.sh   # 先手动跑一次
+```
+
+换机器恢复：从 R2 下载 `.age` 文件，在有私钥的电脑上解密，再恢复到新的数据卷。
+
+```sh
+age -d -i <SSH 私钥> <文件>.age > fluxer.tar.zst
+docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < fluxer.tar.zst
+```
+
+2026-12-22 演练过：加密的备份经 R2 取回，在 Jack 的电脑上恢复成一个新站，18 秒后正常启动，账号还在。
 
 升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。[升级说明](https://docs.fluxer.com/operator/upgrades/)
 
