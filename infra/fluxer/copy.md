@@ -55,4 +55,5 @@ BabaCom 是 Jack 自己搭的，服务器在韩国首尔。
 
 用网页就行。想装 Windows 版，从这里下载：
 https://pkgs.fluxer.com/desktop/stable/win32/x64/latest/setup
+装好后先点“更改实例”，填 app.beidi.games，再登录。
 ```
