@@ -7,7 +7,6 @@ id_rsa*
 id_ed25519*
 .env
 .env.*
-# 下一行：模板必须提交，值留空（1.1 模块要求）。注意 .gitignore 不支持行内注释
 !.env.example
 secrets/
 
@@ -20,15 +19,7 @@ Thumbs.db
 *~
 node_modules/
 
-# ── Agent harness —— 三层划分 ────────────────────────────────
-# 判据：这个文件如果换个人跑，会导致 PR 结果不同吗？
-#       会 → 提交。不会 → 忽略。详见 AGENTS.md
-#
-# 必须提交（不在下面）：
-#   AGENTS.md · .claude/settings.json
-#   .claude/skills/ · .github/
-
-# 个人偏好 —— 不影响产出正确性
+# 个人设置
 .claude/settings.local.json
 .claude/projects/
 .claude/history.jsonl
