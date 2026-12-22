@@ -1,0 +1,73 @@
+# Fluxer 试用部署
+
+用官方镜像，不改源码。线上地址 <https://app.beidi.games>，服务器目录 `/opt/fluxer-trial`。
+
+| 文件 | 作用 |
+|---|---|
+| `compose.yaml`（不入仓） | [官方发布页](https://github.com/fluxerapp/fluxer/releases)下载的原文件，版本号就在里面 |
+| `compose.override.yaml` | 我们和官方不同的设置，另加 coturn（通话连不通时用的中继） |
+| `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
+| `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
+
+nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
+
+## 架构
+
+只用官方镜像，不 fork，不写同步脚本。每样东西只在一处改：
+
+| 内容 | 在哪里改 |
+|---|---|
+| 版本、内存、端口、中继、备份时间 | 本目录，改完装到服务器 |
+| 名字、外观、注册、上传和画质上限、直连 | Fluxer 管理后台，存在数据库里，随备份保存 |
+| 账号、社区、频道、消息 | Fluxer 应用 |
+| 网址转发和证书 | 服务器共用的 nginx 和 certbot |
+
+官方没有的功能，先看能不能在后台打开，再等上游，不自己改源码。
+
+```mermaid
+flowchart LR
+  U[网页或 Windows 应用] -->|网页、消息| N[nginx] --> F[Fluxer]
+  U -->|语音、画面| F
+  U -->|直连不通时| T[coturn 中继] --> F
+  F --> D[(数据卷和每日备份)]
+```
+
+## 后台要改的默认值
+
+这里只记和官方默认不同、并且有原因的项。
+
+| 设置 | 改成 | 原因 |
+|---|---|---|
+| 社区数量 | 多个社区 | 每个人都能建自己的服务器 |
+| 注册 | 任何人 | Jack 2026-12-22 |
+| `max_attachment_file_size` | `52428800`（50 MiB） | 默认 500 MiB，硬盘只剩约 6 GB，备份还会再存 3 份 |
+| `max_screen_share_resolution`、`max_screen_share_frame_rate` | 720、30 | 默认画质在 9 人观看时可能占满带宽 |
+| `feature_higher_video_quality` | 关 | 开着会盖过上面两项 |
+
+建好 BabaCom 社区后，把一个永久邀请码写进 `fluxer.env` 的 `FLUXER_AUTO_JOIN_INVITE_CODE`，新用户注册后就会自动加入。
+
+## 检查
+
+`https://app.beidi.games/_health` 和 `/api/v1/_health` 都应返回 200。硬盘剩余低于 4 GB 就先清理，再继续用。
+
+## 常用命令
+
+在服务器上用 root 执行，先 `cd /opt/fluxer-trial`：
+
+```sh
+docker compose -f compose.yaml -f compose.override.yaml up -d        # 启动或应用新配置
+docker exec fluxer-trial-fluxer-1 fluxerd ps                         # 各组件状态
+docker exec fluxer-trial-fluxer-1 fluxerd backup                     # 立即备份
+docker exec fluxer-trial-fluxer-1 fluxerd restore --check <备份文件>  # 检查备份能否恢复
+```
+
+每天北京时间 04:00 自动备份，留 3 份，放在数据卷的 `backups/`。备份里有全部密钥，不要外传。备份和数据在同一块硬盘上，**还没有异地副本**，硬盘坏了会一起丢。
+
+升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。[升级说明](https://docs.fluxer.com/operator/upgrades/)
+
+## 退回旧 BabaCom
+
+1. 停掉本目录的服务：`docker compose -f compose.yaml -f compose.override.yaml stop`。
+2. 用 `cat` 把 `/opt/nch/Web/deploy/nginx.conf.before-fluxer-trial-20261222` 写回 `nginx.conf`。不要用 `mv`，否则容器看不到改动。再执行 `docker exec web-web-1 nginx -t` 和 `nginx -s reload`。如果 nginx 之后还改过别的，只改回 `app.beidi.games` 那一段。
+3. 删掉续期脚本 `restart-coturn-on-renew.sh`，放回 `restart-livekit-on-renew.sh.before-fluxer-20261222`（去掉后缀）。
+4. 启动 `/opt/babacom-alpha/app` 的旧服务和 `babacom-alpha-backup.timer`。
