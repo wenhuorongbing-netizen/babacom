@@ -48,7 +48,14 @@ flowchart LR
 
 ## 检查
 
-`https://app.beidi.games/_health` 和 `/api/v1/_health` 都应返回 200。硬盘剩余低于 4 GB 就先清理，再继续用。
+`check.sh` 每小时检查一次容器、网址、硬盘、内存、备份、注册数量和证书，只读。硬盘剩余低于 4 GB 就先清理，再继续用。
+
+```sh
+/opt/fluxer-trial/check.sh            # 立即检查，有 WARN 时退出码是 1
+journalctl -u fluxer-check -n 20      # 看上次结果
+```
+
+`check.sh` 装到 `/opt/fluxer-trial/`，权限 755；`fluxer-check.service` 和 `fluxer-check.timer` 装到 `/etc/systemd/system/`，再执行 `systemctl daemon-reload` 和 `systemctl enable --now fluxer-check.timer`。**现在有问题只会记在服务器上，还不会通知人。**
 
 ## 常用命令
 
