@@ -5,7 +5,7 @@
 | 字段 | 填什么 |
 |---|---|
 | Product Name | `BabaCom` |
-| Theme Color | `#E8833A` |
+| Theme Color | `#CA8A04` |
 | App icon | `app-icon.png` |
 | Symbol | `symbol.svg` 或 `symbol.png` |
 | Wordmark | `wordmark.svg` 或 `wordmark.png` |
