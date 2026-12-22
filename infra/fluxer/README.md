@@ -91,7 +91,9 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 
 `backup-offsite.sh` 每天北京时间 07:30 取最新一份备份，用 `age` 加密，传到 `babacom-backups`，再核对大小。加密用的是 Jack 电脑上登录这台服务器的 SSH 公钥，**只有那台电脑上的私钥能解开**。服务器和那台电脑同时坏掉，备份就打不开了。
 
-启用还差一步：在 Cloudflare 建一个只能读写 `babacom-backups` 的密钥，按 `<Access Key ID>:<Secret Access Key>` 写成一行，存到 `/opt/fluxer-trial/backup-r2.key`（权限 600）。然后：
+2026-12-22 已启用。桶里的备份满 30 天自动删除（Cloudflare 桶设置里的 `delete-after-30-days` 规则）。密钥 `babacom-backup-upload` 只能读写这个桶。
+
+换服务器或换密钥时，把密钥按 `<Access Key ID>:<Secret Access Key>` 写成一行，存到 `/opt/fluxer-trial/backup-r2.key`（权限 600），然后：
 
 ```sh
 cp fluxer-backup-offsite.* /etc/systemd/system/ && systemctl daemon-reload
