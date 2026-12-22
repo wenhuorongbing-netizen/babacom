@@ -9,7 +9,7 @@
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 
-nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
+nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，配置见 [`nginx.conf.example`](nginx.conf.example)。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
 
 ## 架构
 
@@ -40,9 +40,9 @@ flowchart LR
 |---|---|---|
 | 社区数量 | 多个社区 | 每个人都能建自己的服务器 |
 | 注册 | 任何人 | Jack 2026-12-22 |
-| `max_attachment_file_size` | `52428800`（50 MiB） | 默认 500 MiB，硬盘只剩约 6 GB，备份还会再存 3 份 |
-| `max_screen_share_resolution`、`max_screen_share_frame_rate` | 720、30 | 默认画质在 9 人观看时可能占满带宽 |
-| `feature_higher_video_quality` | 关 | 开着会盖过上面两项 |
+| `max_attachment_file_size` | `52428800`（50 MiB） | 默认 500 MiB，硬盘只剩约 6 GB，每份备份还会再存一遍 |
+| `feature_higher_video_quality` | 关 | 关掉后共享最高 720p、30 帧；开着时 9 人观看可能占满带宽 |
+| 直连（peer-to-peer） | 打开，最多 4 人 | 小房间不占服务器流量；参与者能看到彼此的 IP |
 
 建好 BabaCom 社区后，把一个永久邀请码写进 `fluxer.env` 的 `FLUXER_AUTO_JOIN_INVITE_CODE`，新用户注册后就会自动加入。
 
@@ -56,18 +56,26 @@ flowchart LR
 
 ```sh
 docker compose -f compose.yaml -f compose.override.yaml up -d        # 启动或应用新配置
+docker compose -f compose.yaml -f compose.override.yaml up -d --force-recreate coturn  # 改过 turnserver.conf 后必须执行
 docker exec fluxer-trial-fluxer-1 fluxerd ps                         # 各组件状态
-docker exec fluxer-trial-fluxer-1 fluxerd backup                     # 立即备份
-docker exec fluxer-trial-fluxer-1 fluxerd restore --check <备份文件>  # 检查备份能否恢复
+(umask 077; docker exec fluxer-trial-fluxer-1 fluxerd backup --out - > <备份文件>)          # 立即备份
+docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件>                 # 检查备份能否恢复
 ```
 
-每天北京时间 04:00 自动备份，留 3 份，放在数据卷的 `backups/`。备份里有全部密钥，不要外传。备份和数据在同一块硬盘上，**还没有异地副本**，硬盘坏了会一起丢。
+每天北京时间 07:00 自动备份，留 3 份，放在数据卷的 `backups/`。备份里有全部密钥，不要外传。备份和数据在同一块硬盘上，**还没有异地副本**，硬盘坏了会一起丢。手动备份不会自动清理，用完要自己删。
+
+恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
 
 升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。[升级说明](https://docs.fluxer.com/operator/upgrades/)
 
 ## 退回旧 BabaCom
 
 1. 停掉本目录的服务：`docker compose -f compose.yaml -f compose.override.yaml stop`。
-2. 用 `cat` 把 `/opt/nch/Web/deploy/nginx.conf.before-fluxer-trial-20261222` 写回 `nginx.conf`。不要用 `mv`，否则容器看不到改动。再执行 `docker exec web-web-1 nginx -t` 和 `nginx -s reload`。如果 nginx 之后还改过别的，只改回 `app.beidi.games` 那一段。
+2. 用 `cat` 把 `/opt/nch/Web/deploy/nginx.conf.before-fluxer-trial-20261222` 写回 `nginx.conf`。不要用 `mv`，否则容器看不到改动。再执行 `docker exec web-web-1 nginx -t` 和 `docker exec web-web-1 nginx -s reload`。如果 nginx 之后还改过别的，只改回 `app.beidi.games` 那一段。
 3. 删掉续期脚本 `restart-coturn-on-renew.sh`，放回 `restart-livekit-on-renew.sh.before-fluxer-20261222`（去掉后缀）。
-4. 启动 `/opt/babacom-alpha/app` 的旧服务和 `babacom-alpha-backup.timer`。
+4. 启动旧服务和它的备份：
+
+   ```sh
+   docker compose --project-directory /opt/babacom-alpha/app -f /opt/babacom-alpha/app/compose.yaml --env-file /opt/babacom-alpha/alpha.env start
+   systemctl start babacom-alpha-backup.timer
+   ```
