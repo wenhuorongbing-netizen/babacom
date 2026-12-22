@@ -3,12 +3,15 @@ name: fluxer-trial
 services:
   fluxer:
     mem_limit: 1400m
+    logging: &log # 日志里有 IP，每个容器最多留 30 MB
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
     ports: !override
       - "172.18.0.1:8763:8080" # 只给本机 nginx 访问
       - "7881:7881"
       - "7882:7882/udp"
 
-  # 直连不通时的中继，同时给 2–4 人直连提供 STUN。
+  # 直连不通时的中继。
   coturn:
     image: coturn/coturn:4.19.2-r0
     restart: unless-stopped
@@ -20,6 +23,7 @@ services:
     read_only: true
     tmpfs: [/var/lib/coturn, /var/tmp, /tmp]
     mem_limit: 96m
+    logging: *log
     command: ["-c", "/etc/coturn/turnserver.conf"]
     volumes:
       - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
