@@ -8,6 +8,8 @@
 | `compose.override.yaml` | 我们和官方不同的设置，另加 coturn（通话连不通时用的中继） |
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
+| [`copy.md`](copy.md) | 建社区时要贴的文字和发给朋友的说明 |
+| [`theme/`](theme/README.md) | 图标、文字标志、主题色和登录页样式 |
 
 nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
 

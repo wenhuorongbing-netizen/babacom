@@ -1,0 +1,29 @@
+/* BabaCom: sign-in pages only. Admin panel > Public App Identity > Custom CSS. */
+/* 44px buttons (Fluxer: 36px) */
+.auth-page :is([class*="Button.module__button"], [class*="methodChoiceLink"]) {
+	min-height: 2.75rem;
+}
+/* 44px show-password button (Fluxer: 30px) */
+.auth-page [data-flx$="password-toggle.button"] {
+	display: grid;
+	place-items: center;
+	width: 2.75rem;
+	height: 2.75rem;
+	inset-inline-end: 0;
+}
+/* 44px text links without moving the layout (Fluxer: 19px) */
+.auth-page a:is([class*="bottomLinkAnchor"], [class*="module__link"]) {
+	padding: 0.75rem 0.5rem;
+	margin: -0.75rem -0.5rem;
+}
+/* Field outline at 3:1 or better (Fluxer: 1.4:1) */
+.auth-page input:where([type="text"], [type="password"], [type="email"]) {
+	border-color: color-mix(in srgb, var(--text-tertiary) 70%, transparent);
+}
+.auth-page input:is([type="text"], [type="password"], [type="email"]):focus {
+	border-color: var(--focus-primary);
+}
+/* Round the square app icon beside the form */
+.auth-page [data-flx="auth.components.auth-brand-panel.logo"] {
+	border-radius: 22%;
+}
