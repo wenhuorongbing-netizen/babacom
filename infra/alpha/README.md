@@ -1,5 +1,8 @@
 # Alpha 游戏夜服务器
 
+> [!WARNING]
+> 2026-12-22 起这套服务已停用，`app.beidi.games` 正在试用 Fluxer，见 [Fluxer 部署说明](../fluxer/README.md)。不要按本页启动旧服务，端口会和 Fluxer 冲突；要退回旧版，先看那边的“退回旧 BabaCom”。
+
 [#88](https://github.com/wenhuorongbing-netizen/babacom/issues/88) 的部署文件，负责人 Jack。
 
 一台主机 `tencent-server`（腾讯云首尔，43.133.79.126）运行五个容器，nginx 和证书沿用主机上已有的 `web-web-1` 与 certbot。
