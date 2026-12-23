@@ -69,7 +69,7 @@ function foot() {
   $('#acts').replaceChildren(...[
     h('button', { className: 'gold', disabled: !!busy || same(), onclick: save }, worn ? '穿着呢' : '换上'),
     text('随便来', () => { look = anything(); draw(); land(); }),
-    same() ? worn && h('small', {}, '别人刷新后看到') : text('不换了', () => { look = structuredClone(saved); draw(); }),
+    same() ? worn && h('small', {}, '别人五分钟内看到') : text('不换了', () => { look = structuredClone(saved); draw(); }),
   ].filter(Boolean));
 }
 const save = () => act(async () => { const now = clean(look); await mine('PUT', JSON.stringify(now)); saved = now; });

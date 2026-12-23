@@ -36,18 +36,19 @@ export function clean(x) {
   return out;
 }
 
-export function rules(id, look) {
+// base 是图片地址的开头。样式表里用相对地址就行，直接写进 Fluxer 的样式要用完整网址
+export function rules(id, look, base = '') {
   // 记号是 Fluxer 自己写在页面上的。语音列表那行没有用户号，只能认头像网址，所以用默认头像的人那行不变。
   const who = `[data-flx-user-id="${id}"]`;
   const row = `button[data-flx^="channel.member-list-item"]:has(${who})`, voice = `[data-flx="app.voice-participant-item.participant-row.click"]:has([src*="/${id}/"])`;
   const card = `[data-flx="user.profile.profile-card.profile-card-layout.profile-card"]:has([data-flx="user.profile.profile-card.profile-card-banner.header-section"] ${who})`;
   const { frame, name, plate, effect, card: tint } = look, out = [];
   // 图中间的圆占图宽的一半，比头像小一点点，正好盖住头像的边
-  if (frame) out.push(`${who}:not([data-flx-size="16"])::after{content:"";position:absolute;inset:-47%;background:url(f/${frame}.webp) center/contain no-repeat;pointer-events:none}`);
+  if (frame) out.push(`${who}:not([data-flx-size="16"])::after{content:"";position:absolute;inset:-47%;background:url(${base}f/${frame}.webp) center/contain no-repeat;pointer-events:none}`);
   if (name) out.push(`[data-user-id="${id}"][data-flx^="channel.message-username"],${row} [data-flx="channel.member-list-item.name"],${voice} [data-flx^="app.voice-participant-item.participant-name"],[data-flx$="cursor-pointer.tile-click"]:has(${who}) [data-flx$="participant-name-text"],${card} [data-flx$="name-button.display-name-click"]{${lettering(name)}}`);
-  if (plate) out.push(`html:not(.theme-light) :is(${row},${voice}){background:url(p/${plate}.webp) right center/cover no-repeat}`);
+  if (plate) out.push(`html:not(.theme-light) :is(${row},${voice}){background:url(${base}p/${plate}.webp) right center/cover no-repeat}`);
   if (tint) out.push(`${card}{border-color:${tint.a}!important;background:linear-gradient(${[tint.a, tint.b].map(c => `color-mix(in srgb,${c} 45%,var(--background-primary))`)})}`);
   if (foot[effect]) out.push(`${card}{padding-bottom:${foot[effect]}px!important}`);
-  if (effect) out.push(`${card}::after{content:"";position:absolute;inset:0;${effect === 'skewer' ? 'bottom:auto;height:148px;' : ''}border-radius:inherit;background:url(fx/${effect}.svg) 0 0/100% 100% no-repeat;pointer-events:none}`);
+  if (effect) out.push(`${card}::after{content:"";position:absolute;inset:0;${effect === 'skewer' ? 'bottom:auto;height:148px;' : ''}border-radius:inherit;background:url(${base}fx/${effect}.svg) 0 0/100% 100% no-repeat;pointer-events:none}`);
   return out.join('\n');
 }
