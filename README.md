@@ -1,6 +1,6 @@
 # BabaCom：我们自己的 Discord
 
-BabaCom 是给分布在中国大陆和欧洲的一群朋友用的 Discord 式聊天和语音应用：网页或 Windows 应用，任何人自己注册，建服务器，用身份组管权限，文字聊天、语音开黑、共享游戏画面。
+BabaCom 是给分布在中国大陆和欧洲的一群朋友用的 Discord 式聊天和语音应用：网页或 Windows 应用，朋友用链接注册，自己建服务器，用身份组管权限，文字聊天、语音开黑、共享游戏画面。
 本仓库放产品要求、决策、协作规则和服务器部署文件。客户端代码在 [Element fork 的 `babacom/main`](https://github.com/wenhuorongbing-netizen/babacom-element-web/tree/babacom/main)。
 
 ## 从这里读
