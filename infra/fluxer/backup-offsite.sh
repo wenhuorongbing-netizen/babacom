@@ -17,7 +17,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 name=$(basename "$src" .tar.zst)
 docker exec "$FLUXER" cat "$src" | age -R backup.pub -o "$tmp/$name.tar.zst.age"
-tar -cf - compose.yaml compose.override.yaml fluxer.env turnserver.conf backup.pub "$KEY_FILE" | age -R backup.pub -o "$tmp/$name.config.tar.age"
+tar -cf - compose.yaml compose.override.yaml fluxer.env turnserver.conf easy.conf looks-server.js looks backup.pub "$KEY_FILE" | age -R backup.pub -o "$tmp/$name.config.tar.age"
 
 # 密钥走标准输入，不出现在进程列表里
 r2() { local file=$1; shift; printf 'user = "%s"\n' "$(cat "$KEY_FILE")" | curl -fsS --max-time 600 --aws-sigv4 aws:amz:auto:s3 -K - "$@" "$endpoint/$BUCKET/$file"; }
