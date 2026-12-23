@@ -96,6 +96,17 @@ html.auth-page body,
 	border-color: transparent;
 	background: transparent;
 }
+/* Registration is closed, so the plain register link leads nowhere. Delete this rule if it opens again.
+   Links from the admin panel open the register page directly */
+.auth-page [class*="methodChoiceLink"][href*="/register?"] {
+	display: none;
+}
+.auth-page [data-flx$="auth-register-form-core.closed-notice"] {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	text-align: start;
+}
 /* The one gold button: 56px, full width */
 .auth-page [class*="Button.module__button"][type="submit"] {
 	flex: 1;
