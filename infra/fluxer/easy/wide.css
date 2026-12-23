@@ -1,0 +1,22 @@
+/* 今晚这桌和音效板共用的版式。颜色、字号和基本样式在 base.css。 */
+body { overflow: auto }
+main { max-width: 1120px; padding: calc(var(--top) + 40px) 24px calc(var(--bottom) + 32px) }
+#net:not([hidden]) + main { opacity: .4; pointer-events: none }
+small { font-size: 20px; color: var(--sub); font-variant-numeric: tabular-nums }
+
+.gold { min-height: 64px; padding: 0 32px; border-radius: var(--r); background: var(--gold); color: var(--on-gold); font-size: 24px; font-weight: 600 }
+.text { min-height: 56px; text-decoration: underline 2px var(--edge); text-underline-offset: 8px }
+button:disabled { opacity: .5; cursor: default }
+#acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; min-height: 64px; margin-top: 24px }
+#acts .text { font-size: 24px }
+
+#note { justify-content: center; align-items: flex-start; gap: 32px }
+dialog { margin: auto; width: min(400px, calc(100% - 32px)); padding: 32px; border: 0; border-radius: 24px; background: var(--paper); color: var(--ink) }
+dialog::backdrop { background: #1c1712b3 }
+form { display: flex; flex-direction: column; align-items: flex-start; gap: 16px }
+label { font-size: 32px; font-weight: 600 }
+input { width: 100%; min-height: 72px; border: 0; border-bottom: 2px solid var(--ink); background: none; color: inherit; font-family: inherit; font-size: 48px; font-weight: 600; line-height: 1 }
+form .gold { width: 100% }
+form .text { align-self: center; font-size: 24px }
+#toast { position: fixed; z-index: 2; inset: 0 0 auto; display: flex; justify-content: center; align-items: center; gap: 24px; padding: calc(var(--top) + 8px) 24px 8px; background: var(--ink); color: var(--paper) }
+#toast button { min-height: 56px; font-weight: 600; text-decoration: underline; text-underline-offset: 6px }

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#faf7f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1712" media="(prefers-color-scheme: dark)">
+<title>音效板</title>
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="../wide.css">
+<link rel="stylesheet" href="style.css">
+<body>
+<p id="net" role="status" hidden>网断了</p>
+<main>
+  <p id="room" role="status"></p>
+  <fieldset id="board" aria-label="我的声音"></fieldset>
+  <footer id="acts"></footer>
+</main>
+<main id="note" hidden><h1></h1><button class="gold"></button></main>
+<dialog id="more" aria-label="加声音">
+  <ul id="ready"></ul>
+  <footer><button id="file" class="text">选文件</button><button id="mic" class="text">录一句</button><button id="close" class="text">关掉</button></footer>
+  <input type="file" id="pick" accept="audio/*,video/*" hidden>
+</dialog>
+<dialog id="edit"><form method="dialog">
+  <label for="name">叫什么？</label>
+  <input id="name" maxlength="12" required autocomplete="off">
+  <p id="cut"><label for="from">从哪开始</label><input type="range" id="from" min="0" step="0.1"></p>
+  <button type="button" id="try" class="text">听一下</button>
+  <button class="gold" value="ok">好</button><button class="text" value="" formnovalidate>取消</button>
+</form></dialog>
+<div id="toast" role="alert" hidden><span>没成功</span><button>再试</button></div>
+<script src="../fluxer.js" defer></script>
+<script src="../wide.js" defer></script>
+<script src="starters.js" defer></script>
+<script src="app.js" defer></script>

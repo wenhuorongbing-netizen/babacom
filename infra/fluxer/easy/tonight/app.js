@@ -1,12 +1,10 @@
-// 今晚这桌：谁在开黑、谁说了几点来、还差几个。登录、接口和实时连接在 ../fluxer.js。
+// 今晚这桌：谁在开黑、谁说了几点来、还差几个。登录、接口和实时连接在 ../fluxer.js，提示和重试在 ../wide.js。
 // 报名就是“约游戏”里的一条普通消息，在客户端里也能看到。服务器不另外存东西。
 const PLAY = '约游戏', VOICE = '开黑'; // 频道名，改名时这里一起改
 const SEATS = 5, SIGN = /^我 <t:(\d{10}):t> 能来$/;
 const HOUR = 3600, now = () => Math.floor(Date.now() / 1000);
 const notes = new Map(); // 消息 ID → { id, who, at }
-let guild, play, voice, loaded, busy;
-
-page.presence = { status: 'idle', afk: true, since: Date.now(), mobile: false }; // 开着这页不算在线
+let guild, play, voice, loaded;
 
 // ---------- 谁坐在桌上 ----------
 function keepNote(m) {
@@ -34,7 +32,6 @@ const comes = at => `${new Date(at * 1000).getDate() === new Date().getDate() ? 
 const late = g => (g.at ? Math.max(0, Math.floor((now() - g.at) / 60)) : 0);
 const called = () => JSON.parse(localStorage.getItem('tonight.called') || '{}');
 const recent = g => now() - (called()[g.who] || 0) < 600; // 同一个人十分钟内只叫一次
-const text = (label, onclick, off) => h('button', { className: 'text', disabled: !!(busy || off), onclick }, label);
 
 function seat(g) {
   if (!g) return h('li', { className: 'free', ariaLabel: '空位' }, h('span', { className: 'face' }));
@@ -62,29 +59,8 @@ function draw() {
       : [text('半小时后', () => sit(soon(30))), text('一小时后', () => sit(soon(60))), text('选时间', pick)])]));
 }
 setInterval(draw, 5000);
-function note(words, label, onclick) {
-  $('#table').hidden = !!words;
-  $('#note').hidden = !words;
-  if (!words) return;
-  $('#note h1').textContent = words;
-  Object.assign($('#note button'), { textContent: label, onclick });
-}
-const broken = () => note('没读到', '再试', () => location.reload());
-
 // ---------- 报名 ----------
-// 出错时重试同一件事。nonce 不变，不会发出两条。
-async function act(job) {
-  if (busy || ws?.readyState !== 1) return;
-  busy = true;
-  $('#toast').hidden = true;
-  draw();
-  try { await job(); } catch {
-    $('#toast').hidden = false;
-    $('#toast button').onclick = () => act(job);
-  }
-  busy = false;
-  draw();
-}
+// nonce 不变，重试不会发出两条。
 const messages = () => `/channels/${play.id}/messages`;
 const soon = min => Math.ceil((now() / 60 + min) / 5) * 300; // 凑到整 5 分钟
 function sit(at) {
@@ -134,7 +110,6 @@ async function load() {
   await Promise.all(strangers.map(async id => guild.members.set(id, await api('GET', `/guilds/${guild.id}/members/${id}`))).map(p => p.catch(() => {})));
   draw();
 }
-const slow = setTimeout(broken, 20000);
 Object.assign(page, {
   signedOut: start,
   READY: d => d.guilds.some(g => g.unavailable) || load(),
