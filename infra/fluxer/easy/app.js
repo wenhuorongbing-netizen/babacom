@@ -204,10 +204,10 @@ function seen() {
 function drawCalls() {
   if (!open) return;
   const g = guilds.get(open.guild.id) || open.guild, busy = [...inCall(g)], free = channelsOf(g, 2)[0];
-  const bar = (id, title, hint) => h('div', { className: 'bar' }, h('p', {}, title, h('small', {}, hint)), h('button', { onclick: () => join(g, id) }, '加入'));
+  const bar = (id, title) => h('div', { className: 'bar' }, h('p', {}, title), h('button', { onclick: () => join(g, id) }, '加入'));
   $('#calls').replaceChildren(...(busy.length
-    ? busy.map(([id, who]) => bar(id, `${people(who, g)}在通话`, '点加入就能说话'))
-    : free ? [bar(free.id, '现在没有人通话', '点加入，等别人来')] : []));
+    ? busy.map(([id, who]) => bar(id, `${people(who, g)}在通话`))
+    : free ? [bar(free.id, '现在没有人通话')] : []));
   $('#calls').className = busy.length ? 'busy' : '';
 }
 const nearEnd = box => box.scrollHeight - box.scrollTop - box.clientHeight < 120;
@@ -501,7 +501,7 @@ $('#mute').onclick = () => {
   microphone();
 };
 addEventListener('pagehide', () => hangUp());
-const drawTime = () => { $('#status').textContent = call?.bad ? '网络不好，正在重新接通…' : call?.from ? `通话中 ${clock(Date.now() - call.from)}` : '正在接通…'; };
+const drawTime = () => { $('#status').textContent = call?.bad ? '网络不好，正在重新接通…' : call?.from ? clock(Date.now() - call.from) : '正在接通…'; };
 function drawCall() {
   if (!call) return;
   const { guild: g, channel, room, muted } = call;
@@ -511,8 +511,9 @@ function drawCall() {
   const here = new Map([[me.id, muted]]);
   for (const v of voices.values()) if (v.channel_id === channel && v.user_id !== me.id) here.set(v.user_id, v.self_mute || v.mute);
   $('#people').className = here.size > 6 ? 'many' : '';
-  $('#people').replaceChildren(...[...here].map(([id, quiet]) => h('div', { className: loud.has(id) && !quiet ? 'loud' : '' },
-    userFace(id, g), h('b', {}, id === me.id ? '我' : nameOf(id, g)), h('small', {}, quiet ? '静音' : loud.has(id) ? '在说话' : ''))));
+  $('#people').replaceChildren(...[...here].map(([id, quiet]) => h('div', {},
+    quiet ? marked(userFace(id, g), '静音', icon('mic-off')) : loud.has(id) ? marked(userFace(id, g), '在说话') : userFace(id, g),
+    h('b', {}, id === me.id ? '我' : nameOf(id, g)))));
   $('#mute').className = muted ? 'on' : '';
   $('#mute span').textContent = muted ? '打开麦克风' : '静音';
   $('#mute use').setAttribute('href', muted ? '#mic-off' : '#mic');

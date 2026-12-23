@@ -3,7 +3,7 @@
   --paper: #faf7f1; --ink: #1c1712; --sub: #5c544a; --mine: #f3e4c3;
   --gold: #ca8a04; --on-gold: #1c1712; --edge: #8c5d03; /* --edge：能点的字下面的线、金色按钮的边 */
   --go: #0f7a43; --stop: #c9302c;
-  --night: #1c1712; --day: #faf7f1; --speak: #1daf70; /* 通话页，深浅色都一样 */
+  --night: #1c1712; --day: #faf7f1; /* 通话页，深浅色都一样 */ --lit: #2fd98a; /* 亮点 */
   --hair: 1px solid #ddd5c7;
   --r: 16px;
   --top: env(safe-area-inset-top); --bottom: env(safe-area-inset-bottom);
@@ -29,4 +29,7 @@ b { font-weight: 600 }
 p { text-wrap: pretty }
 .mark { width: 48px; height: 56px; color: var(--gold) }
 .face { flex: none; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-size: 24px; color: #fff }
+.marked { flex: none; position: relative; display: grid }
+.marked i { position: absolute; right: -4px; bottom: -4px; width: 26px; height: 26px; display: grid; place-items: center; border: 4px solid var(--paper); border-radius: 50%; background: var(--paper) }
+.marked .lit { background: var(--lit) }
 #net { position: relative; z-index: 1; flex: none; padding: calc(var(--top) + 12px) 24px 12px; background: var(--ink); color: var(--paper) }

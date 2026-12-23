@@ -181,3 +181,5 @@ const userFace = (id, guild) => {
   const a = users.get(id)?.avatar;
   return face(id, nameOf(id, guild), a && `avatars/${id}/${a}`);
 };
+// 头像角上的记号：默认是亮点，也可以放图标。label 给读屏软件念。
+const marked = (picture, label, sign) => h('span', { className: 'marked' }, picture, h('i', { className: sign ? '' : 'lit', role: 'img', ariaLabel: label }, sign));

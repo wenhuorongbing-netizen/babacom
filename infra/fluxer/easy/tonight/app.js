@@ -37,9 +37,9 @@ const recent = g => now() - (called()[g.who] || 0) < 600; // 同一个人十分�
 const text = (label, onclick) => h('button', { className: 'text', disabled: !!busy, onclick }, label);
 
 function seat(g) {
-  if (!g) return h('li', { className: 'free' }, h('span', { className: 'face', ariaHidden: 'true' }), h('small', {}, '空位'));
-  return h('li', { className: g.at ? '' : 'here' }, userFace(g.who, guild), h('b', {}, nameOf(g.who, guild)),
-    h('small', {}, !g.at ? '在开黑' : late(g) ? `晚了 ${late(g)} 分钟` : `${comes(g.at)} 来`),
+  if (!g) return h('li', { className: 'free', ariaLabel: '空位' }, h('span', { className: 'face' }));
+  return h('li', { className: g.at ? '' : 'here' }, g.at ? userFace(g.who, guild) : marked(userFace(g.who, guild), '在开黑'), h('b', {}, nameOf(g.who, guild)),
+    g.at && h('small', {}, late(g) ? `晚了 ${late(g)} 分钟` : `${comes(g.at)} 来`),
     late(g) > 0 && g.who !== me.id && (recent(g) ? h('small', {}, '叫过了') : text('叫一声', () => call(g.who))));
 }
 let last;
@@ -52,9 +52,8 @@ function draw() {
   if (state === last) return;
   last = state;
   $('#lead').textContent = !all.length ? '还没人' : left > 0 ? `还差${'一两三四'[left - 1]}个` : '人齐了';
-  $('#hint').textContent = !all.length ? '你先坐，别人来了就看得到。' : '';
   $('#seats').replaceChildren(...Array.from({ length: SEATS }, (_, i) => seat(all[i])));
-  $('#spare').textContent = left < 0 ? '候补：' + all.slice(SEATS).map(g => `${nameOf(g.who, guild)} ${g.at ? comes(g.at) : '在开黑'}`).join('，') : '';
+  $('#spare').textContent = left < 0 ? '候补：' + all.slice(SEATS).map(g => nameOf(g.who, guild) + (g.at ? ' ' + comes(g.at) : '')).join('，') : '';
   $('#acts').replaceChildren(...(here ? [] : [
     h('button', { className: 'gold', onclick: () => (location.href = `/channels/${guild.id}/${voice.id}`) }, '现在就来'),
     ...(my.length ? [text('改时间', pick), text('不来了', leave)]
