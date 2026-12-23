@@ -2,13 +2,11 @@
 body { overflow: auto }
 main { max-width: 1120px; padding: calc(var(--top) + 40px) 24px calc(var(--bottom) + 32px) }
 #net:not([hidden]) ~ #table { opacity: .4; pointer-events: none }
-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px }
-h2 { font-size: 24px }
 #clocks { color: var(--sub); font-variant-numeric: tabular-nums }
-#lead { min-height: 1.15em; margin-top: 24px; font-size: clamp(80px, 13vw, 160px); letter-spacing: -.02em; line-height: 1.1 }
+#lead { min-height: 1.15em; margin-top: 8px; font-size: clamp(80px, 13vw, 160px); letter-spacing: -.02em; line-height: 1.1 }
 small { font-size: 20px; color: var(--sub); font-variant-numeric: tabular-nums }
 
-.gold { min-height: 64px; padding: 0 32px; border-radius: var(--r); background: var(--gold); color: var(--on-gold); box-shadow: inset 0 0 0 1px var(--edge); font-size: 24px; font-weight: 600 }
+.gold { min-height: 64px; padding: 0 32px; border-radius: var(--r); background: var(--gold); color: var(--on-gold); font-size: 24px; font-weight: 600 }
 .text { min-height: 56px; text-decoration: underline 2px var(--edge); text-underline-offset: 8px }
 button:disabled { opacity: .5; cursor: default }
 
@@ -28,16 +26,16 @@ dialog::backdrop { background: #1c1712b3 }
 form { display: flex; flex-direction: column; align-items: flex-start; gap: 16px }
 label { font-size: 32px; font-weight: 600 }
 input { width: 100%; min-height: 72px; border: 0; border-bottom: 2px solid var(--ink); background: none; color: inherit; font-family: inherit; font-size: 48px; font-weight: 600; line-height: 1 }
-form p { color: var(--sub) }
 form .gold { width: 100% }
 form .text { align-self: center; font-size: 24px }
 #toast { position: fixed; z-index: 2; inset: 0 0 auto; display: flex; justify-content: center; align-items: center; gap: 24px; padding: calc(var(--top) + 8px) 24px 8px; background: var(--ink); color: var(--paper) }
 #toast button { min-height: 56px; font-weight: 600; text-decoration: underline; text-underline-offset: 6px }
 
 @media (max-width: 700px) {
-  #seats { grid-template-columns: 1fr; gap: 0; margin: 24px 0 16px }
-  li { display: grid; grid-template-columns: 48px 1fr auto; align-content: center; align-items: center; column-gap: 16px; min-height: 88px; padding: 8px 0; border-bottom: var(--hair) }
-  li:last-child { border: 0 }
+  #seats { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 24px 0 16px }
+  li { flex: 0 0 100%; display: grid; grid-template-columns: 48px 1fr auto; align-content: center; align-items: center; column-gap: 16px; min-height: 88px; padding: 8px 0; border-bottom: var(--hair) }
+  li:last-child, .free { border: 0 }
+  .free { flex: none; display: block; min-height: 0; padding: 20px 0 }
   li .face { grid-column: 1; width: 48px; height: 48px; margin: 0; font-size: 24px }
   .marked { grid-column: 1; grid-row: 1 / 3 }
   .marked i { bottom: -4px }

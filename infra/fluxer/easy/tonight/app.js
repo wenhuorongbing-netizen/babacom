@@ -34,17 +34,19 @@ const comes = at => `${new Date(at * 1000).getDate() === new Date().getDate() ? 
 const late = g => (g.at ? Math.max(0, Math.floor((now() - g.at) / 60)) : 0);
 const called = () => JSON.parse(localStorage.getItem('tonight.called') || '{}');
 const recent = g => now() - (called()[g.who] || 0) < 600; // 同一个人十分钟内只叫一次
-const text = (label, onclick) => h('button', { className: 'text', disabled: !!busy, onclick }, label);
+const text = (label, onclick, off) => h('button', { className: 'text', disabled: !!(busy || off), onclick }, label);
 
 function seat(g) {
   if (!g) return h('li', { className: 'free', ariaLabel: '空位' }, h('span', { className: 'face' }));
   return h('li', { className: g.at ? '' : 'here' }, g.at ? userFace(g.who, guild) : marked(userFace(g.who, guild), '在开黑'), h('b', {}, nameOf(g.who, guild)),
-    g.at && h('small', {}, late(g) ? `晚了 ${late(g)} 分钟` : `${comes(g.at)} 来`),
-    late(g) > 0 && g.who !== me.id && (recent(g) ? h('small', {}, '叫过了') : text('叫一声', () => call(g.who))));
+    g.at && h('small', {}, late(g) ? `晚 ${late(g)} 分钟` : comes(g.at)),
+    late(g) > 0 && g.who !== me.id && text('叫一声', () => call(g.who), recent(g)));
 }
 let last;
 function draw() {
-  $('#clocks').textContent = `中国 ${clock(now(), 'Asia/Shanghai')}　德国 ${clock(now(), 'Europe/Berlin')}`;
+  // 只写对面的时间，自己这边的手机上有
+  $('#clocks').textContent = [['中国', 'Asia/Shanghai'], ['德国', 'Europe/Berlin']].map(([name, zone]) => [name, clock(now(), zone)])
+    .filter(([, time]) => time !== clock(now())).map(t => t.join(' ')).join('　');
   if (!loaded) return;
   const all = guests(), left = SEATS - all.length, my = mine(), here = all.some(g => !g.at && g.who === me.id);
   // 没有变化就不重画，免得按钮丢掉焦点
@@ -55,9 +57,9 @@ function draw() {
   $('#seats').replaceChildren(...Array.from({ length: SEATS }, (_, i) => seat(all[i])));
   $('#spare').textContent = left < 0 ? '候补：' + all.slice(SEATS).map(g => nameOf(g.who, guild) + (g.at ? ' ' + comes(g.at) : '')).join('，') : '';
   $('#acts').replaceChildren(...(here ? [] : [
-    h('button', { className: 'gold', onclick: () => (location.href = `/channels/${guild.id}/${voice.id}`) }, '现在就来'),
+    h('button', { className: 'gold', onclick: () => (location.href = `/channels/${guild.id}/${voice.id}`) }, '现在来'),
     ...(my.length ? [text('改时间', pick), text('不来了', leave)]
-      : [text('30 分钟后', () => sit(soon(30))), text('1 小时后', () => sit(soon(60))), text('选时间', pick)])]));
+      : [text('半小时后', () => sit(soon(30))), text('一小时后', () => sit(soon(60))), text('选时间', pick)])]));
 }
 setInterval(draw, 5000);
 function note(words, label, onclick) {
@@ -67,7 +69,7 @@ function note(words, label, onclick) {
   $('#note h1').textContent = words;
   Object.assign($('#note button'), { textContent: label, onclick });
 }
-const broken = () => note('没读到今晚的安排', '再试一次', () => location.reload());
+const broken = () => note('没读到', '再试', () => location.reload());
 
 // ---------- 报名 ----------
 // 出错时重试同一件事。nonce 不变，不会发出两条。
@@ -115,7 +117,7 @@ $('#clock').onclose = () => {
 async function load() {
   const named = (g, type, name) => [...g.channels.values()].find(c => c.type === type && c.name === name);
   guild = [...guilds.values()].find(g => named(g, 0, PLAY) && named(g, 2, VOICE));
-  if (!guild) return note(`你看不到“${PLAY}”频道，找管理员开一下`, '再试一次', () => location.reload());
+  if (!guild) return note(`你看不到“${PLAY}”`, '再试', () => location.reload());
   play = named(guild, 0, PLAY);
   voice = named(guild, 2, VOICE);
   try {
@@ -143,7 +145,7 @@ Object.assign(page, {
   VOICE_STATE_UPDATE: draw,
 });
 async function start(rejected) {
-  await signIn(rejected, () => { clearTimeout(slow); note('请先登录 BabaCom', '去登录', openLogin); });
+  await signIn(rejected, () => { clearTimeout(slow); note('今晚这桌', '登录', openLogin); });
   note();
   connect();
 }

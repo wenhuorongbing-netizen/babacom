@@ -39,9 +39,10 @@ function savedToken() {
 }
 // Fluxer 的登录页不能嵌进别的页面。浏览器里另开一页，登录好就自动关掉。
 // 从桌面图标打开时，另开的页面不共用登录，所以在原窗口里登录。
+const asApp = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 let loginTab;
 function openLogin() {
-  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) location.href = '/login';
+  if (asApp()) location.href = '/login';
   else if (!(loginTab = window.open('/login'))) location.href = '/login';
 }
 // 没登录就让页面显示登录提示，再等到登录好为止。

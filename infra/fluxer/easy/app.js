@@ -6,6 +6,8 @@ function icon(id) {
   return s;
 }
 
+const pic = (id, label) => h('i', { role: 'img', ariaLabel: label }, icon(id));
+
 let open, call, view = 'list';
 const read = new Map(), chats = new Map();
 
@@ -15,11 +17,9 @@ async function start(rejected) {
   // 微信里存不住登录，也放不到桌面，所以请人换到浏览器。
   if (/MicroMessenger/i.test(navigator.userAgent)) return show('wechat');
   await signIn(rejected, again => {
-    if (again) {
-      $('#login h1').textContent = '登录过期了，请再登录一次';
-      $('#pin').textContent = '';
-      $('#pin').nextElementSibling.textContent = '点“去登录”，再点您的名字，按提示输入密码。';
-    }
+    // 苹果手机上，桌面图标和浏览器不共用登录。从桌面打开时，登录完会停在完整版。
+    $('#login p').textContent = asApp() ? '登录好后，关掉再打开。' : again || matchMedia('(pointer: fine)').matches ? '' : '先把这页添加到主屏幕，再从桌面打开。';
+    if (again) $('#login h1').textContent = '请重新登录';
     show('login');
     $('#toast').hidden = true;
   });
@@ -47,7 +47,7 @@ Object.assign(page, {
     for (const r of d.read_states || []) read.set(r.id, r.last_message_id);
     ready();
     load();
-    if (call) hangUp('通话断了，请再点一次加入。');
+    if (call) hangUp('通话断了');
   },
   RESUMED: ready,
   GUILD_CREATE: () => load(),
@@ -125,10 +125,10 @@ const plain = (m, g) => m.content
   .replace(/<a?:(\w+):\d+>/g, '[$1]');
 const isNormal = m => m.type === 0 || m.type === 19;
 function preview(m, g) {
-  if (m.type === JOINED) return `${nameOf(m.author.id, g)}来了`;
-  const type = m.attachments?.[0]?.content_type || '';
-  const what = m.flags & VOICE ? '[语音]' : type.startsWith('image/') ? '[照片]' : type.startsWith('video/') ? '[视频]' : m.attachments?.length ? '[文件]' : m.content ? '' : '[表情]';
-  return `${m.author.id === me.id ? '我' : nameOf(m.author.id, g)}：${what}${plain(m, g).replace(/\s+/g, ' ')}`;
+  if (m.type === JOINED) return [`${nameOf(m.author.id, g)}来了`];
+  const file = m.attachments?.[0], type = file?.content_type || '';
+  const what = m.flags & VOICE ? pic('mic', '语音') : type.startsWith('image/') ? pic('photo', '照片') : type.startsWith('video/') ? pic('play', '视频') : file ? file.filename : m.content ? '' : '[表情]';
+  return [m.author.id !== me.id && `${nameOf(m.author.id, g)}：`, what, plain(m, g).replace(/\s+/g, ' ')];
 }
 
 // ---------- 页面 ----------
@@ -168,21 +168,20 @@ async function load() {
 
 const LOADING = Object.assign([], { loading: true });
 function drawList() {
-  $('#today').textContent = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
   const shown = visible(), rows = shown.map(c => {
     const list = chats.get(c.id) || LOADING, last = list.findLast(m => isNormal(m) || m.type === JOINED);
     const unread = list.filter(m => isNormal(m) && m.author.id !== me.id && later(m.id, read.get(c.id))).length;
     const busy = new Set(c === shown.find(o => o.guild === c.guild) ? [...inCall(c.guild).values()].flatMap(s => [...s]) : []);
     return { at: last?.id, row: h('button', { className: 'row', onclick: () => openChat(c) },
-      chatFace(c),
+      busy.size ? marked(chatFace(c), '在通话') : chatFace(c),
       h('span', { className: 'text' },
         h('span', { className: 'line' }, h('b', {}, c.name), last && h('time', {}, when(last.timestamp))),
         h('span', { className: 'line' },
-          busy.size ? h('span', { className: 'live' }, icon('wave'), `${people(busy, c.guild)}在通话`) : h('span', { className: 'last' }, last ? preview(last, c.guild) : list.loading ? '正在取消息…' : '还没有消息'),
+          busy.size ? h('span', { className: 'live' }, people(busy, c.guild)) : h('span', { className: 'last' }, ...(last ? preview(last, c.guild) : [list.loading && '…'])),
           unread > 0 && h('span', { className: 'badge', ariaLabel: `${unread} 条没看` }, unread > 49 ? '50+' : unread)))) };
   });
   rows.sort((a, b) => (later(b.at, a.at) ? 1 : later(a.at, b.at) ? -1 : 0));
-  $('#rows').replaceChildren(...(rows.length ? rows.map(r => r.row) : [h('p', { className: 'empty' }, '还没有聊天，请先加入一个社区。')]));
+  $('#rows').replaceChildren(...(rows.length ? rows.map(r => r.row) : [h('p', { className: 'empty' }, '还没有聊天')]));
 }
 
 function openChat(c) {
@@ -204,11 +203,10 @@ function seen() {
 function drawCalls() {
   if (!open) return;
   const g = guilds.get(open.guild.id) || open.guild, busy = [...inCall(g)], free = channelsOf(g, 2)[0];
-  const bar = (id, title) => h('div', { className: 'bar' }, h('p', {}, title), h('button', { onclick: () => join(g, id) }, '加入'));
-  $('#calls').replaceChildren(...(busy.length
-    ? busy.map(([id, who]) => bar(id, `${people(who, g)}在通话`))
-    : free ? [bar(free.id, '现在没有人通话')] : []));
-  $('#calls').className = busy.length ? 'busy' : '';
+  $('#calls').replaceChildren(...busy.map(([id, who]) => h('div', { className: 'bar' },
+    h('i', { className: 'lit', role: 'img', ariaLabel: '在通话' }), h('p', {}, people(who, g)), h('button', { onclick: () => join(g, id) }, '加入'))));
+  $('#dial').hidden = busy.length || !free;
+  $('#dial').onclick = () => join(g, free.id);
 }
 const nearEnd = box => box.scrollHeight - box.scrollTop - box.clientHeight < 120;
 function drawChat() {
@@ -216,7 +214,7 @@ function drawChat() {
   const low = !box.childElementCount || nearEnd(box), fromEnd = box.scrollHeight - box.scrollTop;
   $('#chat h1').textContent = open.name;
   drawCalls();
-  box.replaceChildren(...(list.length ? list.flatMap((m, i) => message(m, list[i - 1])) : [h('p', { className: 'note' }, list.loading ? '正在取消息…' : '还没有消息，您来说第一句吧。')]));
+  box.replaceChildren(...(list.length ? list.flatMap((m, i) => message(m, list[i - 1])) : list.loading ? [h('p', { className: 'note' }, '…')] : []));
   box.scrollTop = box.scrollHeight - (low ? 0 : fromEnd);
 }
 function addMessage(m, before) {
@@ -253,15 +251,15 @@ function message(m, before) {
   if (m.content) parts.push(h('div', { className: 'bubble' }, ...links(plain(m, g))));
   for (const a of m.attachments || []) parts.push(attachment(a, m));
   for (const s of m.stickers || []) parts.push(h('div', { className: 'bubble' }, `[${s.name}]`));
-  if (!parts.length) parts.push(h('div', { className: 'bubble' }, '[这条内容要在完整版里看]'));
+  if (!parts.length) parts.push(h('a', { className: 'bubble', href: `/channels/${g.id}/${m.channel_id}` }, '在完整版里看'));
   return [...out, h('article', { className: (mine ? 'mine' : '') + (more ? ' more' : '') }, userFace(m.author.id, g), h('div', {}, !mine && h('small', {}, nameOf(m.author.id, g)), ...parts))];
 }
 const links = text => text.split(/(https?:\/\/[^\s<>，。！？、）]+)/).map((s, i) => (i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener noreferrer' }, s) : s));
 function attachment(a, m) {
   const type = a.content_type || '';
-  if (!a.url) return h('div', { className: 'bubble' }, '[已经过期]');
+  if (!a.url) return h('div', { className: 'bubble' }, '已过期');
   if (m.flags & VOICE || type.startsWith('audio/')) {
-    const b = h('button', { className: 'bubble voice', onclick: () => play(a.url, b) }, icon('play'), a.duration ? `${a.duration} 秒` : '播放');
+    const b = h('button', { className: 'bubble voice', ariaLabel: `语音 ${a.duration || ''} 秒`, onclick: () => play(a.url, b) }, icon('play'), a.duration ? `${a.duration}″` : '');
     b.style.minWidth = `${Math.min(130 + (a.duration || 0) * 3, 250)}px`;
     return b;
   }
@@ -286,7 +284,7 @@ function play(url, button) {
   if (playing === button) return player.pause();
   still();
   player.src = url;
-  player.play().then(() => { playing = button; button.classList.add('on'); }, e => e.name !== 'AbortError' && toast('这条语音放不出来，请再点一次试试。'));
+  player.play().then(() => { playing = button; button.classList.add('on'); }, e => e.name !== 'AbortError' && toast('放不出来，再点一次'));
 }
 
 // ---------- 发送 ----------
@@ -303,7 +301,7 @@ function toast(text, again, stay) {
 }
 // 收起提示。还有没发出去的，就一直提醒。
 function settle() {
-  if (failed.length) toast(failed.length > 1 ? `有 ${failed.length} 条没有发出去。` : '没有发出去。', resend);
+  if (failed.length) toast(failed.length > 1 ? `${failed.length} 条没发出去` : '没发出去', resend);
   else $('#toast').hidden = true;
 }
 async function resend() { for (const f of failed.splice(0)) await send(...f); }
@@ -315,13 +313,13 @@ async function send(channel, body, file, nonce = crypto.randomUUID().slice(0, 32
     data.append('payload_json', JSON.stringify({ nonce, flags: body.flags, attachments }));
     data.append('files[0]', file);
   }
-  const slow = setTimeout(() => toast('正在发送…', null, true), 400);
+  const slow = setTimeout(() => toast('发送中…', null, true), 400);
   try {
     page.MESSAGE_CREATE(await api('POST', `/channels/${channel}/messages`, data));
     settle();
   } catch (e) {
-    if (e.code === 'FILE_SIZE_TOO_LARGE') toast('这个文件太大了，发不出去。请换一张照片，或者发短一点的视频。');
-    else if (e.code === 'MISSING_PERMISSIONS' || e.code === 'MISSING_ACCESS') toast('这个聊天只能看，不能发。请点左上角返回，换一个聊天。');
+    if (e.code === 'FILE_SIZE_TOO_LARGE') toast('文件太大，发不了');
+    else if (e.code === 'MISSING_PERMISSIONS' || e.code === 'MISSING_ACCESS') toast('这里只能看，不能发');
     else { failed.push([channel, body, file, nonce]); settle(); }
   } finally { clearTimeout(slow); }
 }
@@ -349,9 +347,9 @@ $('#file').onchange = async e => {
 
 // ---------- 按住说话 ----------
 function micHelp(e) {
-  $('#mic-help p').textContent = e.name === 'NotFoundError' ? '这台设备上找不到麦克风。您可以先听别人说话，或者打字。'
-    : e.name === 'NotReadableError' ? '别的软件正在用麦克风，比如微信通话。请先关掉它，再点“再试一次”。'
-    : '别人现在听不到您。请点“再试一次”，手机问能不能用麦克风时，点“允许”。如果手机没有问，请在手机的“设置”里找到浏览器，把麦克风改成“允许”。';
+  $('#mic-help p').textContent = e.name === 'NotFoundError' ? '这台设备上没有麦克风。'
+    : e.name === 'NotReadableError' ? '先挂掉别的通话，比如微信。'
+    : '点“再试一次”，再点“允许”。手机没问的话，在手机“设置”里找到浏览器，打开麦克风。';
   if (!$('#mic-help').open) $('#mic-help').showModal();
 }
 $('#mic-help .no').onclick = () => $('#mic-help').close();
@@ -362,30 +360,30 @@ $('#mic-help .yes').onclick = async () => {
     // iPhone 上拒绝过一次后，要重新打开页面才会再问
     if (!call || /iPhone|iPad|Macintosh/.test(navigator.userAgent)) return location.reload();
     $('#mic-help').close();
-    return toast('麦克风还是没有打开。您可以先听别人说话。');
+    return toast('麦克风还没开');
   }
   $('#mic-help').close();
-  if (!call) return toast('可以说话了，请按住下面的按钮说。');
+  if (!call) return toast('可以说了');
   call.muted = false;
   microphone();
 };
-const talk = $('#talk'), label = $('#talk span');
+const talk = $('#talk');
 let rec;
-const rest = () => { rec = null; talk.className = ''; label.textContent = '按住说话'; };
+const rest = () => { rec = null; talk.className = ''; talk.textContent = '按住说话'; };
 talk.oncontextmenu = e => e.preventDefault();
 talk.onpointerdown = async e => {
   if (rec || e.button) return;
   talk.setPointerCapture(e.pointerId);
   player.pause();
   const r = rec = { to: open.id, held: true };
-  label.textContent = '请稍等…';
+  talk.textContent = '…';
   talk.className = 'on';
   try { r.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { rest(); return micHelp(e); }
   const quiet = () => r.stream.getTracks().forEach(t => t.stop());
   if (!r.held) { // 第一次按会弹出授权，这时手指已经松开
     quiet();
     rest();
-    return toast('可以说话了，请再按住一次。');
+    return toast('再按住说');
   }
   const mimeType = ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t));
   const chunks = [];
@@ -396,13 +394,13 @@ talk.onpointerdown = async e => {
     clearInterval(r.clock);
     rest();
     const ms = Date.now() - r.from;
-    if (r.cancel) return toast('这句没有发。想发的话，请再按住说一次。');
-    if (ms < 700) return toast('按住不要松开，说完再松开。');
+    if (r.cancel) return;
+    if (ms < 700) return toast('说完再松开');
     sendVoice(r.to, new Blob(chunks, { type: r.media.mimeType }), ms);
   };
   r.media.start();
   r.from = Date.now();
-  r.tick = () => { label.textContent = r.cancel ? '松开就不发' : `松开发送 ${clock(Date.now() - r.from)}`; };
+  r.tick = () => { talk.textContent = r.cancel ? '松开不发' : clock(Date.now() - r.from); };
   r.tick();
   r.clock = setInterval(r.tick, 250);
 };
@@ -432,19 +430,19 @@ const stayAwake = async () => { try { lock = await navigator.wakeLock?.request('
 const voiceState = extra => ({ guild_id: call.guild.id, channel_id: call.channel, connection_id: call.id, self_mute: call.muted, self_deaf: false, self_video: false, self_stream: false, is_mobile: innerWidth < 700, ...extra });
 function join(guild, channel) {
   if (call) return;
-  if (ws?.readyState !== 1) return toast('网络还没连上，请等一下再点。');
+  if (ws?.readyState !== 1) return toast('网还没连上');
   player.pause();
   call = { guild, channel, muted: false };
   tell(4, voiceState());
   stayAwake();
   go('call');
   drawCall();
-  call.slow = setTimeout(() => leave('没有接通，请再点一次加入。'), 20000);
+  call.slow = setTimeout(() => leave('没接通'), 20000);
 }
 async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
   const c = call;
   c.id = connection_id;
-  if (!pass || e2ee_key) return leave('这个通话要在完整版里打开。');
+  if (!pass || e2ee_key) return leave('这个通话要在完整版里打开');
   c.room?.removeAllListeners();
   c.room?.disconnect();
   const { Room, RoomEvent: E } = LivekitClient, room = c.room = new Room();
@@ -458,10 +456,10 @@ async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
     .on(E.ActiveSpeakersChanged, drawCall)
     .on(E.AudioPlaybackStatusChanged, () => ($('#sound').hidden = room.canPlaybackAudio))
     .on(E.Reconnecting, shaky(true)).on(E.SignalReconnecting, shaky(true)).on(E.Reconnected, shaky(false))
-    .on(E.Disconnected, () => current() && leave('通话断了，请再点一次加入。'));
+    .on(E.Disconnected, () => current() && leave('通话断了'));
   try {
     await room.connect(endpoint, pass, { autoSubscribe: false });
-  } catch { if (current()) leave('没有接通，请再点一次加入。'); return; }
+  } catch { if (current()) leave('没接通'); return; }
   if (!current()) return room.disconnect();
   listenAll();
   clearTimeout(c.slow);
@@ -501,30 +499,31 @@ $('#mute').onclick = () => {
   microphone();
 };
 addEventListener('pagehide', () => hangUp());
-const drawTime = () => { $('#status').textContent = call?.bad ? '网络不好，正在重新接通…' : call?.from ? clock(Date.now() - call.from) : '正在接通…'; };
+const drawTime = () => { $('#status').textContent = call?.bad ? '网不好' : !call?.from ? '接通中…' : call.alone ? '等人来' : clock(Date.now() - call.from); };
 function drawCall() {
   if (!call) return;
   const { guild: g, channel, room, muted } = call;
   $('#call h1').textContent = g.name;
-  drawTime();
   const loud = new Set((room?.activeSpeakers || []).map(p => p.identity.split('_')[1]));
   const here = new Map([[me.id, muted]]);
   for (const v of voices.values()) if (v.channel_id === channel && v.user_id !== me.id) here.set(v.user_id, v.self_mute || v.mute);
+  call.alone = here.size === 1;
+  drawTime();
   $('#people').className = here.size > 6 ? 'many' : '';
   $('#people').replaceChildren(...[...here].map(([id, quiet]) => h('div', {},
     quiet ? marked(userFace(id, g), '静音', icon('mic-off')) : loud.has(id) ? marked(userFace(id, g), '在说话') : userFace(id, g),
     h('b', {}, id === me.id ? '我' : nameOf(id, g)))));
   $('#mute').className = muted ? 'on' : '';
-  $('#mute span').textContent = muted ? '打开麦克风' : '静音';
+  $('#mute').ariaPressed = muted;
   $('#mute use').setAttribute('href', muted ? '#mic-off' : '#mic');
 }
 
 // ---------- 设置 ----------
 $('#open-settings').onclick = () => {
-  if (!guilds.size) return toast('聊天还没有取到，请等一下再点。');
   const now = new Set(visible().map(c => c.id));
-  $('#settings div').replaceChildren(...[...guilds.values()].flatMap(g => channelsOf(g, 0).map(c =>
-    h('label', {}, h('input', { type: 'checkbox', value: c.id, checked: now.has(c.id) }), guilds.size > 1 ? `${g.name}：${c.name}` : c.name))));
+  const all = [...guilds.values()].flatMap(g => channelsOf(g, 0).map(c =>
+    h('label', {}, h('input', { type: 'checkbox', value: c.id, checked: now.has(c.id) }), guilds.size > 1 ? `${g.name}：${c.name}` : c.name)));
+  $('#settings div').replaceChildren(...(all.length > 1 ? all : [])); // 只有一个聊天就不用选
   $('#settings').showModal();
 };
 $('#settings button').onclick = () => {

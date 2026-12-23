@@ -11,9 +11,9 @@
 <link rel="stylesheet" href="../base.css">
 <link rel="stylesheet" href="style.css">
 <body>
-<p id="net" role="status" hidden>网断了，正在重连。</p>
-<main id="table">
-  <header><h2>今晚这桌</h2><p id="clocks"></p></header>
+<p id="net" role="status" hidden>网断了</p>
+<main id="table" aria-label="今晚这桌">
+  <p id="clocks"></p>
   <h1 id="lead" role="status"></h1>
   <ol id="seats"></ol>
   <p id="spare"></p>
@@ -23,9 +23,8 @@
 <dialog id="clock"><form method="dialog">
   <label for="at">几点来？</label>
   <input type="time" id="at" required>
-  <p>填你当地的时间。已经过去的钟点算明天。</p>
-  <button class="gold" value="ok">就这个点</button><button class="text" value="" formnovalidate>算了</button>
+  <button class="gold" value="ok">好</button><button class="text" value="" formnovalidate>取消</button>
 </form></dialog>
-<div id="toast" role="alert" hidden><span>没发出去。</span><button>再试一次</button></div>
+<div id="toast" role="alert" hidden><span>没成功</span><button>再试</button></div>
 <script src="../fluxer.js" defer></script>
 <script src="app.js" defer></script>
