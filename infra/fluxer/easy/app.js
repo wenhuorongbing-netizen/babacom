@@ -214,7 +214,7 @@ const nameOf = (id, guild) => {
   const u = users.get(id);
   return guild?.members.get(id)?.nick || u?.global_name || u?.username || '朋友';
 };
-const colors = ['#8a5d00', '#2f6b4f', '#3f73a6', '#9c4a2f', '#a83e5c', '#5d4c8f', '#1f6573'];
+const colors = ['#7d5a1c', '#4f6b4a', '#4d6b80', '#94503a', '#8c4a59', '#675a80', '#3d696a'];
 function face(id, name, path) {
   const tile = () => {
     const e = h('span', { className: 'face', ariaHidden: 'true' }, [...name.trim()][0] || '？');
@@ -264,7 +264,7 @@ function when(iso, full) {
   const d = new Date(iso), ago = Math.round((day(new Date()) - day(d)) / 864e5);
   const time = d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
   if (ago === 0) return time;
-  const label = ago === 1 ? '昨天' : ago < 7 ? d.toLocaleDateString('zh-CN', { weekday: 'long' }) : d.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' });
+  const label = ago === 1 ? '昨天' : Math.abs(ago) < 7 ? d.toLocaleDateString('zh-CN', { weekday: 'long' }) : d.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' });
   return full ? `${label} ${time}` : label;
 }
 const JOINED = 7, VOICE = 1 << 13;
@@ -272,6 +272,7 @@ const plain = (m, g) => m.content
   .replace(/<@!?(\d+)>/g, (_, id) => '@' + nameOf(id, g))
   .replace(/<#(\d+)>/g, (_, id) => '#' + ([...guilds.values()].map(g => g.channels.get(id)?.name).find(Boolean) || '聊天'))
   .replace(/<@&\d+>/g, '@大家')
+  .replace(/<t:(\d{1,11})(:\w)?>/g, (_, s) => when(s * 1000, true))
   .replace(/<a?:(\w+):\d+>/g, '[$1]');
 const isNormal = m => m.type === 0 || m.type === 19;
 function preview(m, g) {
@@ -399,11 +400,12 @@ function message(m, before) {
   if (m.type === JOINED) return [...out, h('p', { className: 'note' }, `${nameOf(m.author.id, g)}来了`)];
   if (!isNormal(m)) return out;
   const mine = m.author.id === me.id, parts = [];
+  const more = !out.length && isNormal(before) && before.author.id === m.author.id; // 同一个人接着说，不重复头像和名字
   if (m.content) parts.push(h('div', { className: 'bubble' }, ...links(plain(m, g))));
   for (const a of m.attachments || []) parts.push(attachment(a, m));
   for (const s of m.stickers || []) parts.push(h('div', { className: 'bubble' }, `[${s.name}]`));
   if (!parts.length) parts.push(h('div', { className: 'bubble' }, '[这条内容要在完整版里看]'));
-  return [...out, h('article', { className: mine ? 'mine' : '' }, userFace(m.author.id, g), h('div', {}, !mine && h('small', {}, nameOf(m.author.id, g)), ...parts))];
+  return [...out, h('article', { className: (mine ? 'mine' : '') + (more ? ' more' : '') }, userFace(m.author.id, g), h('div', {}, !mine && h('small', {}, nameOf(m.author.id, g)), ...parts))];
 }
 const links = text => text.split(/(https?:\/\/[^\s<>，。！？、）]+)/).map((s, i) => (i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener noreferrer' }, s) : s));
 function attachment(a, m) {

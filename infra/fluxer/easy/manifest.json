@@ -6,7 +6,7 @@
   "start_url": "/easy/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#faf7f1",
+  "theme_color": "#faf7f1",
   "icons": [{ "src": "icon.png", "sizes": "any", "type": "image/png" }]
 }
