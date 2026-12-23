@@ -2,9 +2,9 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="same-origin">
-<meta name="theme-color" content="#1c1712">
+<meta name="theme-color" content="#ff432b">
 <title>打扮</title>
 <link rel="icon" href="../icon.png">
 <link rel="stylesheet" href="../base.css">
@@ -13,11 +13,14 @@
 <link rel="stylesheet" href="style.css">
 <body>
 <p id="net" role="status" hidden>网断了</p>
-<section id="look" aria-label="别人看到的你"></section>
+<header id="stage">
+  <a class="back" href="/" aria-label="回 BabaCom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12H4m7-8-8 8 8 8"/></svg></a>
+  <h1><img src="../t/title-looks.webp" alt="打扮" width="900" height="461"></h1>
+  <section id="look" aria-label="别人看到的你"><img class="cat" src="../t/cat.webp" alt=""></section>
+</header>
 <main>
   <nav id="parts"></nav>
   <div id="choices"></div>
-  <p id="paints"><label><input type="color" id="a">颜色</label><label id="second"><input type="color" id="b">第二种</label></p>
   <footer id="acts"></footer>
 </main>
 <main id="note" hidden><h1></h1><button class="gold"></button></main>

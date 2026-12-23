@@ -42,7 +42,8 @@ async function play(s, button) {
     send().catch(() => failed(send));
   }
   try { hear(await fetched(s)); } catch { return failed(async () => hear(await fetched(s))); }
-  button.animate({ backgroundSize: ['0 6px', '100% 6px'] }, s.duration_ms);
+  button.animate({ backgroundSize: ['0 100%', '100% 100%'] }, s.duration_ms);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('#art').animate({ rotate: ['0deg', '-6deg', '4deg', '0deg'], scale: [1, 1.08, 1] }, { duration: 260, iterations: Math.ceil(s.duration_ms / 260) }); // 鹅跟着叫
 }
 
 // ---------- 画面 ----------
@@ -59,7 +60,7 @@ function draw() {
   last = state;
   $('#board').className = editing ? 'editing' : '';
   $('#board').replaceChildren(...sounds.map(s => {
-    const word = h('button', { className: 'word' }, s.name);
+    const word = h('button', { className: 'word own' }, s.name);
     word.onclick = () => (editing ? fetched(s).then(b => hear(b), () => failed(async () => hear(await fetched(s)))) : play(s, word));
     return h('div', {}, word, ...(editing ? [
       text(join === s.id ? '进场不放了' : '进场时放', () => choose(join === s.id ? null : s)),
@@ -175,7 +176,7 @@ async function load() {
 }
 Object.assign(page, { signedOut: start, READY: load, GUILD_CREATE: draw, VOICE_STATE_UPDATE() { hint = ''; draw(); } });
 async function start(rejected) {
-  await signIn(rejected, () => { clearTimeout(slow); note('音效板', '登录', openLogin); });
+  await signIn(rejected, () => { clearTimeout(slow); note('你是谁？', '登录', openLogin); });
   note();
   connect();
 }

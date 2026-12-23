@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+<style>
+.rim{stroke:#FFF4D8;stroke-width:8}
+.shine{stroke:none;fill:#FFF4D8}
+.pot{animation:swell 9s infinite}
+.pod{transform-origin:209px 91px;animation:bob 9s infinite}
+.eyes{animation:peek 9s infinite}
+.balls{animation:boil 9s var(--t,0s) infinite both}
+.drops{animation:pop 9s var(--t,0s) infinite both}
+.flash{animation:zap 9s infinite}
+@keyframes swell{
+0%,100%{transform:translateY(4px)}
+6%,23%{transform:translateY(-5px)}
+10%,18%,53%,87%{transform:translateY(1px)}
+14%{transform:translateY(-7px)}
+30%,63%{transform:translateY(6px)}}
+@keyframes bob{
+0%,5%,29%,100%{transform:translateY(80px)}
+8%{transform:translateY(11px) scale(1.14,.72)}
+11%{transform:translateY(-6px) rotate(-8deg) scale(.93,1.12)}
+13%{transform:translateY(3px) rotate(4deg) scale(1.05,.95)}
+16%,22%{transform:rotate(-3deg)}
+24%{transform:translateY(-3px) rotate(5deg)}
+27%{transform:translateY(34px) rotate(-12deg)}}
+@keyframes peek{
+0%,14%,26%,100%{transform:translate(-3px,-1px)}
+16%,20%{transform:translate(3px)}
+22%,23%{transform:translate(-1px,1px)}}
+@keyframes boil{
+0%,5.5%,55%,60.5%,100%{transform:scale(0)}
+2%,57%{transform:scale(.88,.7)}
+4%,59%{transform:scale(.93,1.24)}
+5%,60%{transform:scale(1.12,.96)}}
+@keyframes pop{
+0%,5%,55%,60%,100%{transform:translateY(-9px) scale(.1);opacity:0}
+5.4%,60.4%{opacity:1}
+7%,62%{transform:translateY(-15px) scale(1);opacity:1}
+10%,65%{transform:translateY(18px) scale(1.48,.65);opacity:0}}
+@keyframes zap{
+0%,9%,16%,100%{opacity:0}
+10%,14%{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+*{animation:none!important}
+.drops,.flash,.small .balls{opacity:0}}
+</style>
+<svg viewBox="0 0 300 108" preserveAspectRatio="xMidYMax meet" overflow="visible">
+<defs>
+<path id="sea" d="M-12 89Q4 77 19 84T54 85Q71 77 93 86T133 85T171 87T216 84T256 83T311 80V127H-12Z"/>
+<path id="b" d="M-10-6a10 10 0 1 1 20 0a10 10 0 1 1-20 0M13-3a6 6 0 1 1 12 0a6 6 0 1 1-12 0"/>
+<path id="d" d="M-9-7Q-21-9-19-15C-16-21-10-14-9-7ZM5-14Q-3-26 4-28T5-14ZM18-7Q24-23 29-17T18-7Z"/>
+<g id="pair">
+<g class="balls">
+<use href="#b" class="rim"/><use href="#b"/>
+<path class="shine" d="M-6-5Q-7-13 2-12Q-3-10-6-5M16-3Q16-7 20-6Z"/>
+</g>
+<g class="drops"><use href="#d" class="rim"/><use href="#d"/></g>
+</g>
+<path id="p" d="M154 81C185 91 187 53 214 47C244 39 256 73 227 91C209 103 170 107 153 85Q150 81 154 81Z"/>
+<path id="s" d="M219 45Q227 44 231 48Q235 31 246 32Q254 34 250 39Q241 39 238 53Q245 56 243 65Q238 58 232 60Q230 51 219 45Z"/>
+<path id="z" d="M179 54L164 46L169 40ZM184 46L179 33L185 32Z"/>
+</defs>
+<g class="pot" fill="#FFCC24" stroke="#101522" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+<use href="#sea" class="rim"/><use href="#sea" fill="#FF432B"/>
+<path stroke="none" d="M-7 88C9 78 21 91 29 90C13 94 6 86-7 94M50 90Q68 78 92 88Q73 84 67 90T50 90M252 85Q267 82 275 91Q261 86 252 85"/>
+<use href="#pair" x="27" y="90"/>
+<g class="small" transform="translate(128 92) scale(-.83 .83)" style="--t:.54s"><use href="#pair"/></g>
+<g transform="translate(276 92) scale(-.87 .87)" style="--t:.9s"><use href="#pair"/></g>
+<g class="pod" stroke-width="3.7">
+<use href="#p" class="rim"/><use href="#s" class="rim"/>
+<use href="#p" fill="#FF432B"/><use href="#s"/>
+<path class="shine" d="M164 86Q180 91 192 73Q185 91 164 86M235 71Q235 78 224 87Q236 81 235 71"/>
+<g fill="#FFF4D8" stroke-width="3">
+<path d="M193 65A8 8 0 1 0 209 65L207 59ZM213 59A8 8 0 1 0 229 59L215 54Z"/>
+</g>
+<g class="eyes" stroke="none" fill="#101522"><circle cx="201" cy="65" r="2.6"/><circle cx="221" cy="59" r="2.6"/></g>
+<path d="M191 65L209 58M213 54L231 59M206 78L212 77"/>
+<g class="flash"><use href="#z" class="rim"/><use href="#z"/></g>
+</g>
+<path fill="#FF432B" d="M-8 94Q1 90 14 95T43 95T78 96T108 95T147 95T181 94Q197 90 213 96T247 95T278 94T308 93V125H-8"/>
+<path stroke="none" d="M-6 97Q6 93 18 100T56 97Q43 107 19 106T-6 97M70 97Q81 100 94 101Q74 105 70 97M114 98C135 87 154 110 181 98C152 115 131 93 114 98M187 96C202 92 218 106 233 102Q215 108 201 99ZM259 95Q272 92 286 100T310 96V105Q288 110 274 99Z"/>
+<path d="M55 100l6-2M98 101l5-1M241 101l8-3" stroke="#FFF4D8" stroke-width="2.6"/>
+</g>
+</svg>
+</svg>

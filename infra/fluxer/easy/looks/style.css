@@ -1,42 +1,68 @@
-/* 打扮。颜色和字号在 ../base.css，版式在 ../wide.css。 */
-/* 上面这条是 Fluxer 默认的深色，看到什么样，聊天里就什么样。 */
-#look { --background-primary: #1a1a1e; flex: none; position: sticky; z-index: 1; top: 0; display: flex; justify-content: center; align-items: center; gap: 24px 72px; padding: calc(var(--top) + 32px) 24px 32px; background: var(--background-primary); color: #f2f2f4 }
-.pic { position: relative; flex: none; display: block; width: 56px; height: 56px }
-.pic .face { width: 100%; height: 100% }
-.said { display: flex; gap: 20px }
-.said b, .row b { font-size: 24px }
-.row { display: flex; align-items: center; gap: 20px; width: 340px; padding: 12px 20px; border-radius: 8px }
-#look .card { position: relative; width: 240px; padding: 24px; border: 2px solid transparent; border-radius: 6px }
-#look .card .pic { width: 96px; height: 96px; margin-bottom: 16px }
-#look .card .face { font-size: 48px }
-#look .card b { display: inline-block; font-size: 32px; line-height: 1.2; overflow-wrap: anywhere }
+/* 打扮。颜色、舞台和按钮在 ../wide.css。 */
+#look { --background-primary: #1a1a1e; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5.5vh }
+#look b { max-width: 100%; overflow-wrap: anywhere; font-size: clamp(32px, 4vw, 64px); line-height: 1.2 }
+.cat { max-height: 60vh }
+.pic { position: relative; flex: none; display: block }
+.pic .face { width: 100%; height: 100%; font-size: 1em }
+.frame > .pic { width: min(24vw, 40vh); height: min(24vw, 40vh); font-size: min(12vw, 20vh); filter: drop-shadow(8px 8px 0 #10152266) }
+.frame > b { margin-top: 2vh }
+.strip { width: 120%; padding: 40px 12%; background: #101522; text-align: center; transform: rotate(-4deg) }
+.strip b { display: inline-block; font-size: clamp(56px, 8vw, 136px) !important }
+.row { display: flex; align-items: center; gap: 5%; width: 100%; aspect-ratio: 5.3; padding: 0 5%; background-color: #1a1a1e; color: #f2f2f4; text-align: left; pointer-events: none; rotate: -4deg; box-shadow: 10px 10px 0 #101522 }
+.row .pic { width: 14%; aspect-ratio: 1; font-size: 2vw }
+.row b { font-size: clamp(22px, 2.4vw, 40px) !important; white-space: nowrap }
+#look .card { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 32px; width: min(78%, 340px); height: min(54vh, 460px); padding: 32px; background: #1a1a1e; color: #f2f2f4; border: 3px solid transparent; border-radius: 8px; rotate: 2deg }
+#look .card .pic { width: 128px; height: 128px; margin: 16px; font-size: 56px }
+#look .card b { font-size: 36px }
 
-main { flex: 1 0 auto }
-nav, #choices > div { display: flex; flex-wrap: wrap; gap: 8px 32px }
-.pick { min-height: 56px; font-size: 24px; color: var(--sub); border-bottom: 3px solid transparent }
-.pick[aria-pressed=true] { color: var(--ink); font-weight: 600; border-color: var(--gold) }
-#parts { gap: 8px clamp(12px, 4.5vw, 32px) }
-nav .pick { font-size: clamp(22px, 7vw, 32px) }
-#choices { display: grid; gap: 16px; margin-top: 24px; min-height: 140px; align-content: start }
-.pick img { display: block; margin: 0 auto 8px }
-.frame img { width: 88px; height: 88px }
-.plate img { width: 208px; height: 39px; border-radius: 4px }
-.frame .pick, .plate .pick { align-self: end }
-#paints { display: flex; flex-wrap: wrap; gap: 16px 40px; margin-top: 24px }
-#paints label { display: flex; align-items: center; gap: 16px; font-size: 24px; font-weight: 400; cursor: pointer }
-[type=color] { flex: none; width: 56px; min-height: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; overflow: hidden; cursor: pointer }
+#parts { flex: none; display: flex; flex-wrap: wrap; gap: 0 clamp(4px, 1.5vw, 24px); margin-left: -20px }
+.tab { min-height: 72px; padding: 0 20px; font-size: clamp(24px, 2.4vw, 36px); font-weight: 900; background: url(../t/swipe.webp) 0 50% / 0 80% no-repeat }
+.tab[aria-pressed=true] { color: #101522; background-size: 100% 80% }
+#choices { flex: 1; display: flex; flex-direction: column; gap: 32px; padding: 32px 0 }
+.goods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 16px; margin: auto 0 }
+.pick { min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 22px; font-weight: 900 }
+.pick span { padding: 0 14px }
+.pick[aria-pressed=true] span { color: #101522; background: url(../t/swipe.webp) center / 100% 100% no-repeat }
+.pick[aria-pressed=true] span::after { content: " ×" }
+.frame .pick img { width: 132%; max-width: none; margin: -14% }
+.plate .goods, .name .goods { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 32px }
+.plate .pick { align-items: flex-start }
+.plate .pick img { width: 100%; background: #262d42; border-radius: 6px }
+.name .pick b { max-width: 100%; padding: 4px 16px; font-size: clamp(40px, 4vw, 64px); line-height: 1.2; white-space: nowrap; overflow: hidden }
+.card .goods { grid-template-columns: repeat(5, minmax(0, 1fr)) }
+.card .pick img { width: 100%; height: 190px; background: #262d42; border-radius: 6px }
+.mix { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px }
+.mix .pick { justify-content: center; font-size: 28px }
+.mix .pick[aria-pressed=true] span::after { content: none }
+.serif { font-family: "Songti SC", "Noto Serif SC", "Noto Serif CJK SC", SimSun, serif }
+.kai { font-family: "Kaiti SC", STKaiti, KaiTi, serif }
+[type=color] { flex: none; width: 64px; min-height: 64px; height: 64px; padding: 0; border: 3px solid var(--ink); border-radius: 46% 54% 58% 42% / 52% 44% 56% 48%; overflow: hidden; cursor: pointer }
 [type=color]::-webkit-color-swatch-wrapper { padding: 0 }
-[type=color]::-webkit-color-swatch { border: 0 }
-[type=color]::-moz-color-swatch { border: 0 }
+[type=color]::-webkit-color-swatch, [type=color]::-moz-color-swatch { border: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  .tab { transition: background-size .14s }
+  .pick > :first-child:not(span) { transition: transform .12s }
+  .pick:hover > :first-child:not(span) { transform: translateY(-5px) rotate(3deg) }
+  .pick[aria-pressed=true] > :first-child:not(span) { transform: rotate(-3deg) scale(1.05) }
+}
 @media (max-width: 900px) {
-  #look { gap: 24px; justify-content: space-between }
-  .row { display: none }
-  #look .card { width: auto; min-width: 0; padding: 12px }
-  #look .card .pic { width: 64px; height: 64px; margin-bottom: 8px }
-  #look .card b { font-size: 24px }
-  body:has(#choices.plate) .row { display: flex; flex: 1 }
-  body:has(#choices.plate) :is(.said, #look .card) { display: none }
-  #choices.plate > div { display: grid; grid-template-columns: 1fr 1fr; gap: 16px }
-  .plate .pick:first-child { grid-column: 1 / -1; justify-self: start }
-  .plate img { width: 100%; height: auto }
+  #look { height: 330px; flex: none; gap: 40px }
+  .cat { max-height: 300px }
+  .frame > .pic { width: 184px; height: 184px; font-size: 92px; margin-top: 24px }
+  .strip { padding: 32px 12% }
+  .row { width: 96%; }
+  .row .pic { font-size: 24px }
+  #look .card { width: 240px; height: 300px; padding: 20px; gap: 16px }
+  #look .card .pic { width: 88px; height: 88px; font-size: 40px }
+  #look .card b { font-size: 28px }
+  #parts { justify-content: space-between; margin: 0 -12px }
+  .tab { min-height: 56px; padding: 0 10px; font-size: clamp(20px, 6vw, 26px) }
+  #choices { padding: 20px 0 32px }
+  .frame .goods, .card .goods { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px }
+  .plate .goods, .name .goods { gap: 24px 16px }
+  .name .pick b { font-size: 28px }
+  .card .pick img { width: 100%; height: 150px }
+  .pick { font-size: 18px }
+  .pick span { padding: 0 8px }
+  #acts { position: sticky; bottom: 0; z-index: 1; margin: 0 -20px; padding: 12px 20px calc(var(--bottom) + 12px); background: var(--paper) }
 }

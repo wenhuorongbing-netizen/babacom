@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" stroke="#101522" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" fill="#FFF4D8">
+<style>
+.body,.crimp,.look,.tear,.fall,.soup,.pool,.spray,.shock,.wink{animation:strain 9s ease-in-out infinite}
+.body{transform-origin:278px 5px}
+.crimp{animation-name:tug;transform-origin:273px 14px}
+.look{animation-name:look}
+.wink{animation-name:wink;transform-origin:0 40px}
+.tear,.fall,.pool,.spray,.shock{opacity:0}
+.tear{animation-name:rip;transform-origin:274px 58px}
+.shock{animation-name:shock;transform-origin:212px 31px}
+.fall{animation-name:fall;transform-box:view-box;animation-timing-function:cubic-bezier(.44,0,.81,.56)}
+.soup{animation-name:drip;transform-origin:275px 58px}
+.pool,.spray{transform-origin:275px 99px;animation-name:splat}
+.spray{animation-name:scatter}
+@keyframes strain{
+0%,23%,74%,100%{transform:none}
+4%{transform:scale(.92,1.12)}
+6%{transform:scale(1.05,.93)}
+10%{transform:scale(.89,1.18)}
+12%{transform:scale(1.06,.87) rotate(4deg)}
+15%{transform:scale(.98,1.04) rotate(-2deg)}
+19%{transform:rotate(1deg)}
+40%,85%{transform:scale(1.02,.96)}
+}
+@keyframes tug{
+0%,6%,17%,100%{transform:none}
+4%,10%{transform:skewX(-11deg) scale(1.08,.87)}
+12%{transform:skewX(8deg)}
+}
+@keyframes wink{0%,8%,11%,23%,26%,74%,77%,100%{transform:none}9%,10%,24%,25%,75%,76%{transform:scaleY(.09)}}
+@keyframes look{
+0%,6%,84%,100%{transform:none}
+12%,23%{transform:translate(6px,4px)}
+26%{transform:translate(-11px,-3px)}
+29%,73%{transform:translate(-8px,-2px)}
+}
+@keyframes rip{0%,8%,20%,100%{transform:scale(0);opacity:0}10%,15%{transform:none;opacity:1}}
+@keyframes shock{0%,9%,16%,100%{opacity:0;transform:scale(.3)}11%,14%{opacity:1;transform:scale(1.1)}}
+@keyframes fall{
+0%,9%,23%,100%{opacity:0}
+10%,21.9%{opacity:1}
+0%,14%{transform:none}
+22%,100%{transform:translateY(calc(100% - 89px))}
+}
+@keyframes drip{
+0%,9%{transform:translateY(7px) scale(.3,.03)}
+12%{transform:translateY(-13px) scale(.94,.48)}
+16%{transform:translateY(-4px) scale(.85,1.35)}
+21%,100%{transform:translateY(-22px) scale(1,1)}
+}
+@keyframes splat{
+0%,21%,31%,100%{opacity:0;transform:scale(.1,0)}
+22.5%{opacity:1;transform:scale(1,.7)}
+24%{opacity:1;transform:scale(.91,1.1)}
+27%{opacity:1;transform:scale(1.16,.22)}
+}
+@keyframes scatter{
+0%,21%,100%{opacity:0;transform:scale(.15)}
+23%{opacity:1;transform:scale(.85)}
+26%{opacity:1;transform:translate(-3px,-8px)}
+30%{opacity:0;transform:translate(-12px,36px)}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}.look{transform:translate(-6px,-2px)}.tear,.fall{opacity:1}.soup{transform:translateY(-3px) scale(1,.48)}}
+</style>
+<defs>
+<path id="skin" d="M206 50Q202 43 213 36Q207 23 222 22Q221 9 235 12Q239 0 250 8Q258-2 268 6Q287-3 287 14C298 25 297 45 287 56Q281 64 267 65C246 68 214 66 206 50Z"/>
+<path id="syrup" d="M275 52C272 87 261 88 265 101C268 112 283 110 285 100C287 90 280 90 279 73Z"/>
+<path id="crown" d="M234 103Q232 96 249 94C254 90 235 79 246 77S263 95 265 84S258 58 268 61S274 83 280 85S289 71 295 77S285 94 295 96L301 105Z"/>
+<path id="drops" d="M241 69Q225 65 230 58T241 69ZM281 64Q280 43 288 48T281 64Z"/>
+</defs>
+<svg width="100%" height="100%" viewBox="0 0 300 130" preserveAspectRatio="xMidYMin meet" overflow="visible">
+<g class="body">
+<use href="#skin" stroke="#FFF4D8" stroke-width="9"/>
+<use href="#skin"/>
+<g class="crimp">
+<path fill="#FFCC24" d="M213 36Q207 23 222 22Q221 9 235 12Q239 0 250 8Q258-2 268 6Q287-3 287 14L282 19Q260 12 243 22T214 46Z"/>
+<path d="M213 36q5 0 10 5m-1-19q7 2 10 9m3-19q7 4 9 9m6-13 6 9m12-11 1 11" fill="none"/>
+</g>
+<path d="M218 47Q240 10 275 19Q285 21 290 33" fill="none"/>
+<path d="M224 48l-2 4m7-3-2 4m57-9-2 4m6-3-2 4" stroke="#FF432B"/>
+<g class="look">
+<g class="wink" fill="#101522" stroke="none">
+<ellipse cx="245" cy="41" rx="3.6" ry="5"/>
+<ellipse cx="272" cy="39" rx="3.6" ry="5"/>
+</g>
+<path d="M253 48l9-1"/>
+</g>
+<g class="tear">
+<path d="M262 65l9-6-3-4 9-5-3 8 8 4-5 5" fill="#101522"/>
+<path d="M269 64l5-4 5 4-2 4-6-1Z" stroke="none" fill="#FFCC24"/>
+</g>
+</g>
+<g class="shock" fill="#FF432B" stroke-width="2">
+<path id="marks" d="M200 25l-16-3 3-8Zm6-9L194 6l8-3Z" stroke="#FFF4D8" stroke-width="6"/>
+<path d="M200 25l-16-3 3-8Zm6-9L194 6l8-3Z"/>
+</g>
+</svg>
+<g class="fall">
+<svg width="100%" height="100%" viewBox="0 0 300 130" preserveAspectRatio="xMidYMin meet" overflow="visible">
+<g class="soup" fill="#FFCC24">
+<use href="#syrup" stroke="#FFF4D8" stroke-width="7"/>
+<use href="#syrup"/>
+<path d="M270 96q-1 4 2 6" stroke="#FFF4D8" fill="none"/>
+</g>
+</svg></g>
+<svg width="100%" height="100%" viewBox="0 0 300 100" preserveAspectRatio="xMidYMax meet" overflow="visible" fill="#FFCC24">
+<g class="pool">
+<use href="#crown" stroke="#FFF4D8" stroke-width="8"/>
+<use href="#crown"/>
+<path d="M257 97q7-4 13-2m-5-25 2 6" fill="none" stroke="#FFF4D8"/>
+</g>
+<g class="spray">
+<use href="#drops" stroke="#FFF4D8" stroke-width="7"/>
+<use href="#drops" stroke-width="2.5"/>
+</g>
+</svg></svg>
