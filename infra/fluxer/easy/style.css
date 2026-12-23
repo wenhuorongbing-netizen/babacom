@@ -34,7 +34,7 @@ a { color: #1a4fa3 }
 .live svg { width: 24px; height: 24px; margin-right: 6px; vertical-align: -5px }
 .badge { min-width: 30px; padding: 0 9px; border-radius: 15px; background: var(--stop); color: #fff; font-weight: 600; line-height: 30px; text-align: center }
 .empty { padding: 40px 24px; color: var(--sub) }
-#family { align-self: center; min-height: 56px; padding: 0 24px; color: var(--sub) }
+#open-settings { align-self: center; min-height: 56px; padding: 0 24px; color: var(--sub) }
 
 /* 聊天 */
 #calls { flex: none; max-height: 45%; overflow: auto }

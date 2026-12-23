@@ -54,7 +54,7 @@ async function start(rejected) {
   token = await savedToken();
   if (!token || token === rejected) {
     if (rejected || expired) {
-      $('#login h1').textContent = '登录过期了，请家人帮忙再登录一次';
+      $('#login h1').textContent = '登录过期了，请再登录一次';
       $('#pin').textContent = '';
       $('#pin').nextElementSibling.textContent = '点“去登录”，再点您的名字，按提示输入密码。';
     }
@@ -332,7 +332,7 @@ function drawList() {
           unread > 0 && h('span', { className: 'badge', ariaLabel: `${unread} 条没看` }, unread > 49 ? '50+' : unread)))) };
   });
   rows.sort((a, b) => (later(b.at, a.at) ? 1 : later(a.at, b.at) ? -1 : 0));
-  $('#rows').replaceChildren(...(rows.length ? rows.map(r => r.row) : [h('p', { className: 'empty' }, '还没有聊天，请家人帮忙加入一个社区。')]));
+  $('#rows').replaceChildren(...(rows.length ? rows.map(r => r.row) : [h('p', { className: 'empty' }, '还没有聊天，请先加入一个社区。')]));
 }
 
 function openChat(c) {
@@ -357,7 +357,7 @@ function drawCalls() {
   const bar = (id, title, hint) => h('div', { className: 'bar' }, h('p', {}, title, h('small', {}, hint)), h('button', { onclick: () => join(g, id) }, '加入'));
   $('#calls').replaceChildren(...(busy.length
     ? busy.map(([id, who]) => bar(id, `${people(who, g)}在通话`, '点加入就能说话'))
-    : free ? [bar(free.id, '现在没有人通话', '点加入，等家人来')] : []));
+    : free ? [bar(free.id, '现在没有人通话', '点加入，等别人来')] : []));
   $('#calls').className = busy.length ? 'busy' : '';
 }
 const nearEnd = box => box.scrollHeight - box.scrollTop - box.clientHeight < 120;
@@ -500,7 +500,7 @@ $('#file').onchange = async e => {
 function micHelp(e) {
   $('#mic-help p').textContent = e.name === 'NotFoundError' ? '这台设备上找不到麦克风。您可以先听别人说话，或者打字。'
     : e.name === 'NotReadableError' ? '别的软件正在用麦克风，比如微信通话。请先关掉它，再点“再试一次”。'
-    : '别人现在听不到您。请点“再试一次”，手机问能不能用麦克风时，点“允许”。如果手机没有问，请家人在手机的“设置”里找到浏览器，把麦克风改成“允许”。';
+    : '别人现在听不到您。请点“再试一次”，手机问能不能用麦克风时，点“允许”。如果手机没有问，请在手机的“设置”里找到浏览器，把麦克风改成“允许”。';
   if (!$('#mic-help').open) $('#mic-help').showModal();
 }
 $('#mic-help .no').onclick = () => $('#mic-help').close();
@@ -667,8 +667,8 @@ function drawCall() {
   $('#mute use').setAttribute('href', muted ? '#mic-off' : '#mic');
 }
 
-// ---------- 家人设置 ----------
-$('#family').onclick = () => {
+// ---------- 设置 ----------
+$('#open-settings').onclick = () => {
   if (!guilds.size) return toast('聊天还没有取到，请等一下再点。');
   const now = new Set(visible().map(c => c.id));
   $('#settings div').replaceChildren(...[...guilds.values()].flatMap(g => channelsOf(g, 0).map(c =>

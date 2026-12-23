@@ -26,7 +26,7 @@
 <main id="list" hidden>
   <header><h1>聊天</h1><p id="today"></p></header>
   <div id="rows"></div>
-  <button id="family">家人设置</button>
+  <button id="open-settings">设置</button>
 </main>
 <main id="chat" hidden>
   <header><button class="back"><svg><use href="#back"/></svg>返回</button><h1></h1></header>
@@ -53,9 +53,9 @@
     <button id="leave"><b><svg><use href="#hang"/></svg></b><span>挂断</span></button>
   </footer>
 </main>
-<main id="login" hidden><h1>请家人帮忙登录一次</h1><p id="pin">请先在浏览器菜单里点“添加到主屏幕”，再从桌面图标打开，在那里登录。</p><p>以后打开就能直接用。登录好以后如果没有自动回来，请关掉页面再打开。</p><button>去登录</button></main>
+<main id="login" hidden><h1>第一次用，请先登录</h1><p id="pin">请先在浏览器菜单里点“添加到主屏幕”，再从桌面图标打开，在那里登录。</p><p>以后打开就能直接用。登录好以后如果没有自动回来，请关掉页面再打开。</p><button>去登录</button></main>
 <main id="wechat" hidden><p>点这里 ↗</p><h1>请换到浏览器里打开</h1><p>1. 点右上角的三个点。</p><p>2. 点带“浏览器”三个字的那一项。</p></main>
-<dialog id="settings"><h2>家人设置</h2><p>选好这位老人能看到的聊天。</p><div></div><a href="/app">打开完整版</a><button>完成</button></dialog>
+<dialog id="settings"><h2>设置</h2><p>选好要显示的聊天。</p><div></div><a href="/app">打开完整版</a><button>完成</button></dialog>
 <dialog id="mic-help"><h2>麦克风没有打开</h2><p></p><button class="yes">再试一次</button><button class="no">先不说话</button></dialog>
 <dialog id="viewer"><img alt=""><button>关闭</button></dialog>
 <div id="toast" role="alert" hidden><span></span><button>再发一次</button></div>
