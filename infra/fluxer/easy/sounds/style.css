@@ -1,15 +1,10 @@
-/* 音效板。颜色、舞台和按钮在 ../wide.css。 */
-#stage h1 { width: min(34vw, 56vh) }
-#art { flex: 0 1 auto; width: 92%; margin: auto 0 }
+/* 音效板。颜色和字号在 ../base.css，版式在 ../wide.css。 */
 #room { color: var(--sub); min-height: 1.45em }
-fieldset { min-width: 0; margin: auto 0 auto -20px; padding: 32px 0; border: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 24px 48px }
+fieldset { min-width: 0; margin: 40px 0 24px; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 24px 56px }
 fieldset > div { max-width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 24px }
-/* 声音的名字就是按钮。放的时候一刷子红漆从左刷到右 */
-.word { max-width: 100%; padding: 4px 20px; font-size: clamp(52px, 6.5vw, 120px); line-height: 1.15; text-align: left; overflow-wrap: anywhere; background: linear-gradient(#ff432b, #ff432b) 0 0 / 0 100% no-repeat }
-fieldset > div:nth-child(3n+1) { rotate: -2deg }
-fieldset > div:nth-child(3n) { rotate: 1.5deg }
+/* 声音的名字就是按钮。放的时候下面走一条金线 */
+.word { max-width: 100%; padding: 4px 0 12px; font-size: clamp(48px, 9vw, 112px); font-weight: 600; line-height: 1.1; letter-spacing: -.02em; text-align: left; overflow-wrap: anywhere; background: linear-gradient(var(--gold), var(--gold)) 0 100% / 0 6px no-repeat }
 fieldset .text { font-size: 24px }
-.editing > div { rotate: none !important }
 .editing { flex-direction: column; gap: 0 }
 .editing > div { width: 100%; padding: 8px 0; border-bottom: var(--hair) }
 .editing > div:last-child { border: 0 }
@@ -23,17 +18,5 @@ ul { margin: 0; padding: 0; list-style: none }
 #cut { width: 100% }
 #cut label { font-size: 20px; font-weight: 400; color: var(--sub) }
 [type=range] { min-height: 48px; border: 0; accent-color: var(--gold) }
-@media (prefers-reduced-motion: no-preference) {
-  .word { transition: transform .12s }
-  .word:hover:not(:disabled) { transform: translateY(-4px) rotate(-1deg) }
-  .word:active:not(:disabled) { transform: scale(.94) }
-}
-@media (max-width: 900px) {
-  #stage { flex-direction: row; align-items: center; justify-content: space-between; padding-right: 8px }
-  #stage h1 { width: 46vw; margin-left: 40px }
-  #art { flex: none; width: 36vw; margin: 0 }
-  fieldset { margin: 0 0 0 -20px; gap: 8px 32px }
-  .word { font-size: 15vw }
-  .editing .word { flex-basis: 100% }
-  .word + * { margin-left: 20px }
-}
+@media (prefers-reduced-motion: no-preference) { .word:active:not(:disabled) { transform: translateY(2px) } }
+@media (max-width: 700px) { fieldset { flex-direction: column; gap: 8px } .editing .word { flex-basis: 100% } }

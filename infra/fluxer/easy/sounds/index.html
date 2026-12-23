@@ -2,9 +2,10 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#ff432b">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#faf7f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1712" media="(prefers-color-scheme: dark)">
 <title>音效板</title>
 <link rel="icon" href="../icon.png">
 <link rel="stylesheet" href="../base.css">
@@ -12,11 +13,6 @@
 <link rel="stylesheet" href="style.css">
 <body>
 <p id="net" role="status" hidden>网断了</p>
-<header id="stage">
-  <a class="back" href="/" aria-label="回 BabaCom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12H4m7-8-8 8 8 8"/></svg></a>
-  <h1><img src="../t/title-sounds.webp" alt="音效板" width="900" height="363"></h1>
-  <img id="art" src="../t/goose.webp" alt="" width="720" height="535">
-</header>
 <main>
   <p id="room" role="status"></p>
   <fieldset id="board" aria-label="我的声音"></fieldset>

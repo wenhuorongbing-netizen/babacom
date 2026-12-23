@@ -33,13 +33,9 @@ const late = g => (g.at ? Math.max(0, Math.floor((now() - g.at) / 60)) : 0);
 const called = () => JSON.parse(localStorage.getItem('tonight.called') || '{}');
 const recent = g => now() - (called()[g.who] || 0) < 600; // 同一个人十分钟内只叫一次
 
-// 带上“打扮”里的头像框和名字样式，记号和 Fluxer 里一样
-const dressed = (e, data) => (Object.assign(e.dataset, data), e);
-const photo = id => dressed(h('span', { className: 'pic' }, userFace(id, guild)), { flxUserId: id });
 function seat(g) {
   if (!g) return h('li', { className: 'free', ariaLabel: '空位' }, h('span', { className: 'face' }));
-  return h('li', { className: g.at ? '' : 'here' }, g.at ? photo(g.who) : marked(photo(g.who), '在开黑'),
-    dressed(h('b', { className: 'own' }, nameOf(g.who, guild)), { userId: g.who, flx: 'channel.message-username.seat' }),
+  return h('li', { className: g.at ? '' : 'here' }, g.at ? userFace(g.who, guild) : marked(userFace(g.who, guild), '在开黑'), h('b', {}, nameOf(g.who, guild)),
     g.at && h('small', {}, late(g) ? `晚 ${late(g)} 分钟` : comes(g.at)),
     late(g) > 0 && g.who !== me.id && text('叫一声', () => call(g.who), recent(g)));
 }
@@ -124,7 +120,7 @@ Object.assign(page, {
   VOICE_STATE_UPDATE: draw,
 });
 async function start(rejected) {
-  await signIn(rejected, () => { clearTimeout(slow); note('你是谁？', '登录', openLogin); });
+  await signIn(rejected, () => { clearTimeout(slow); note('今晚这桌', '登录', openLogin); });
   note();
   connect();
 }
