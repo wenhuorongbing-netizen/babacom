@@ -29,7 +29,7 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，配置见 [`nginx.conf.ex
 flowchart LR
   U[网页或 Windows 应用] -->|网页、消息| N[nginx] --> F[Fluxer]
   U -->|语音、画面| F
-  U -->|直连不通时| T[coturn 中继] --> F
+  U -->|直接连不上时| T[coturn 中继] --> F
   F --> D[(数据卷和每日备份)]
   F -->|图片、文件| S[(Cloudflare R2)]
 ```
@@ -46,7 +46,7 @@ flowchart LR
 | `max_attachment_file_size` | `52428800`（50 MiB） | 默认 500 MiB；上传要经过服务器，太大会占满带宽，也会很快用完 R2 每月 10 GB 的免费额度。2026-12-22 已改 |
 | `feature_higher_video_quality` | 关 | 关掉后共享最高 720p、30 帧；开着时 9 人观看可能占满带宽 |
 | `max_screen_share_bitrate` | `1500000`（1.5 Mbps） | 服务器上传只有约 20–30 Mbps，9 人看一路已经占掉大半。1.5 Mbps 的画质还没试过，看不清就调回 `2000000` |
-| 直连（peer-to-peer） | 不要开 | 官方默认就是关。直连频道最多 4 人，第 5 个人进不来，还会互相看到 IP |
+| 直连（Peer-to-Peer Voice） | 打开，rollout 10000，最多 2 人 | 两个人的私信通话不占服务器带宽。双方会看到对方的 IP。直连不走 coturn，连不通要手动切换为标准通话。社区语音频道不要用，第 3 个人进不来 |
 | 附件保留（Media Expiry） | 最短、最长都填 `90` 天，两个续期项都填 `1` 天 | [PRD](../../docs/PRD.md) 的要求。官方默认小文件留 3 年，而且快到期时有人看就再留 30 天 |
 
 建好 BabaCom 社区后，把一个永久邀请码写进 `fluxer.env` 的 `FLUXER_AUTO_JOIN_INVITE_CODE`，新用户注册后就会自动加入。频道顺序把“闲聊”放第一，新人进来就能说话。
