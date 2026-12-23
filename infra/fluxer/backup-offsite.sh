@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 把最新的 Fluxer 备份加密后传到 R2，再核对大小。用 root 执行；输出里没有密钥。
+# 把最新的 Fluxer 备份和服务器上的配置文件加密后传到 R2，再核对大小。用 root 执行；输出里没有密钥。
 set -euo pipefail
 umask 077
 cd /opt/fluxer-trial
@@ -15,13 +15,16 @@ src=$(docker exec "$FLUXER" sh -c 'ls -t /var/lib/fluxer/backups/*.tar.zst | hea
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-name=$(basename "$src").age
-docker exec "$FLUXER" cat "$src" | age -R backup.pub -o "$tmp/$name"
+name=$(basename "$src" .tar.zst)
+docker exec "$FLUXER" cat "$src" | age -R backup.pub -o "$tmp/$name.tar.zst.age"
+tar -cf - compose.yaml compose.override.yaml fluxer.env turnserver.conf backup.pub "$KEY_FILE" | age -R backup.pub -o "$tmp/$name.config.tar.age"
 
 # 密钥走标准输入，不出现在进程列表里
-r2() { printf 'user = "%s"\n' "$(cat "$KEY_FILE")" | curl -fsS --max-time 600 --aws-sigv4 aws:amz:auto:s3 -K - "$@" "$endpoint/$BUCKET/$name"; }
-r2 -T "$tmp/$name"
-size=$(stat -c %s "$tmp/$name")
-remote=$(r2 -I | tr -d '\r' | awk 'tolower($1) == "content-length:" { print $2 }')
-[ "$size" = "$remote" ] || { echo "大小不一致：本地 $size，R2 ${remote:-查不到}" >&2; exit 1; }
-echo "已上传 $name，$size 字节"
+r2() { local file=$1; shift; printf 'user = "%s"\n' "$(cat "$KEY_FILE")" | curl -fsS --max-time 600 --aws-sigv4 aws:amz:auto:s3 -K - "$@" "$endpoint/$BUCKET/$file"; }
+for file in "$name.tar.zst.age" "$name.config.tar.age"; do
+  r2 "$file" -T "$tmp/$file"
+  size=$(stat -c %s "$tmp/$file")
+  remote=$(r2 "$file" -I | tr -d '\r' | awk 'tolower($1) == "content-length:" { print $2 }')
+  [ "$size" = "$remote" ] || { echo "$file 大小不一致：本地 $size，R2 ${remote:-查不到}" >&2; exit 1; }
+  echo "已上传 $file，$size 字节"
+done
