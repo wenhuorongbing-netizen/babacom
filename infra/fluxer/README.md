@@ -48,14 +48,23 @@ flowchart LR
 
 ## 检查
 
-`check.sh` 每小时检查一次容器、网址、硬盘、内存、备份、注册数量和证书，只读。硬盘剩余低于 4 GB 就先清理，再继续用。
+`check.sh` 每小时检查一次容器、网址、硬盘、内存、备份、注册数量和证书，结果写到公开的 <https://app.beidi.games/easy/status.txt>，只有 ok 或 bad 和时间。硬盘剩余低于 4 GB 就先清理，再继续用。
 
 ```sh
 /opt/fluxer-trial/check.sh            # 立即检查，有 WARN 时退出码是 1
 journalctl -u fluxer-check -n 20      # 看上次结果
 ```
 
-`check.sh` 装到 `/opt/fluxer-trial/`，权限 755；`fluxer-check.service` 和 `fluxer-check.timer` 装到 `/etc/systemd/system/`，再执行 `systemctl daemon-reload` 和 `systemctl enable --now fluxer-check.timer`。**现在有问题只会记在服务器上，还不会通知人。**
+`check.sh` 装到 `/opt/fluxer-trial/`，权限 755；`fluxer-check.service` 和 `fluxer-check.timer` 装到 `/etc/systemd/system/`，再执行 `systemctl daemon-reload` 和 `systemctl enable --now fluxer-check.timer`。
+
+GitHub 上的 [`monitor`](../../.github/workflows/monitor.yml) 每 3 小时看一次网站和这个结果，有问题就失败，GitHub 发邮件。问题没解决时每次都会再发，一天最多 8 封。收到邮件后：
+
+1. 点开邮件里的运行记录，看红色那一行。
+2. “网站打不开”：先自己打开网站试；打不开就到腾讯云控制台看服务器是否在运行。
+3. 其他情况：在服务器上执行 `journalctl -u fluxer-check -n 20`，看 WARN 那几行。
+4. 修好后执行 `systemctl start fluxer-check`，再执行 `gh workflow run monitor.yml --repo wenhuorongbing-netizen/babacom` 确认变绿。
+
+邮件只发给最后改 cron 那一行的人；停用后重新启用的，发给启用的人。仓库 60 天没有活动，GitHub 会停掉它，要在 Actions 页面手动启用。[官方说明](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)
 
 ## 常用命令
 

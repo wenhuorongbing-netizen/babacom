@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fluxer 健康检查：每项打印一行 OK 或 WARN，某项失败也会继续查完。只读；输出里没有密钥、用户名和 IP。
+# Fluxer 健康检查：每项打印一行 OK 或 WARN，某项失败也会继续查完。只写 STATUS_FILE 一个文件；输出里没有密钥、用户名和 IP。
 # 退出码：0 全部正常；1 有 WARN（systemd 单元标红）；2 参数或阈值写错。
 # 用法：check.sh [-h|--help]，用 root 执行。下面的大写变量都可以用同名环境变量覆盖。
 
@@ -13,6 +13,7 @@ MAX_SIGNUPS_HOUR=${MAX_SIGNUPS_HOUR:-10}
 MAX_SIGNUPS_DAY=${MAX_SIGNUPS_DAY:-40}
 MIN_CERT_DAYS=${MIN_CERT_DAYS:-14}
 CERT_FILE=${CERT_FILE:-/etc/letsencrypt/live/rtc.beidi.games/fullchain.pem}
+STATUS_FILE=${STATUS_FILE:-/opt/fluxer-trial/easy/status.txt}
 
 FLUXER=fluxer-trial-fluxer-1
 COTURN=fluxer-trial-coturn-1
@@ -28,6 +29,17 @@ case "${1:-}" in
     exit 2
     ;;
 esac
+
+# 给 GitHub 上的 monitor 工作流看的结果。任何人都能读，所以只写 ok 或 bad 和时间。
+# 查完且全部正常才写 ok，中途退出写 bad；写不了就删掉旧文件，免得旧的 ok 留着。
+result=bad
+publish() {
+    local tmp="$STATUS_FILE.tmp"
+    echo "$result $(date +%s)" >"$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$STATUS_FILE" && return
+    rm -f "$tmp" "$STATUS_FILE"
+    echo "WARN 写不了 $STATUS_FILE"
+}
+trap publish EXIT
 
 is_number() { [[ $1 =~ ^(0|[1-9][0-9]*)$ ]]; }
 for name in MIN_DISK_MB MIN_MEM_MB MAX_BACKUP_HOURS MAX_SIGNUPS_HOUR MAX_SIGNUPS_DAY MIN_CERT_DAYS; do
@@ -48,7 +60,7 @@ if [ "$state" = running ]; then ok "通话中继容器在运行"; else warn "通
 
 # 2. 网址
 for url in https://app.beidi.games/_health https://app.beidi.games/api/v1/_health; do
-    code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 15 "$url")
+    code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 15 --retry 2 --retry-delay 5 --retry-all-errors "$url")
     if [ "$code" = 200 ]; then ok "$url 返回 200"; else warn "$url 没有返回 200：${code:-无结果}"; fi
 done
 
@@ -105,4 +117,5 @@ if [ ! -r "$CERT_FILE" ]; then warn "读不到通话中继的证书"
 elif openssl x509 -checkend $((MIN_CERT_DAYS * 86400)) -noout -in "$CERT_FILE" >/dev/null 2>&1; then ok "通话中继的证书 ${MIN_CERT_DAYS} 天内不会到期"
 else warn "通话中继的证书 ${MIN_CERT_DAYS} 天内到期，或文件损坏"; fi
 
+[ "$failed" -eq 0 ] && result=ok
 exit "$failed"
