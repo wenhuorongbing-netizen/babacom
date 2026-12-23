@@ -29,7 +29,7 @@ services:
       - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
 
-  # 老人版网页，只有静态文件。
+  # 我们自己的网页。除了“打扮”的读和存（looks-server.js），都是静态文件。
   easy:
     image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
     restart: unless-stopped
@@ -43,3 +43,6 @@ services:
     ports: ["172.18.0.1:8764:80"] # 只给本机 nginx 访问
     volumes:
       - ./easy:/usr/share/nginx/html/easy:ro
+      - ./easy.conf:/etc/nginx/nginx.conf:ro
+      - ./looks-server.js:/etc/nginx/looks-server.js:ro
+      - ./looks:/looks # 每人一个小文件，目录归 101（容器里的 nginx 用户）

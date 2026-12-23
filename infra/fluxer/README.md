@@ -7,7 +7,8 @@
 | `compose.yaml`（不入仓） | [官方发布页](https://github.com/fluxerapp/fluxer/releases)下载的原文件，版本号就在里面 |
 | `compose.override.yaml` | 我们和官方不同的设置，另加 coturn（通话连不通时用的中继） |
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
-| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `tonight/` 是“今晚这桌”，地址 <https://app.beidi.games/easy/tonight/>；`sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>。需求见 [PRD](../../docs/PRD.md) |
+| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `tonight/` 是“今晚这桌”，地址 <https://app.beidi.games/easy/tonight/>；`sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>。需求见 [PRD](../../docs/PRD.md) |
+| `easy.conf`、`looks-server.js` | 上面这些网页的 nginx 设置，和“打扮”的读和存 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 
 nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `172.18.0.1:8764`，配置见 [`nginx.conf.example`](nginx.conf.example)。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
@@ -75,10 +76,29 @@ flowchart LR
 
 - 用手机的浏览器（不是微信）打开网址，加到主屏幕，再从图标进去登录一次。
 - “设置”里可以选显示哪些聊天，选择只存在这台手机上。
-- `fluxer.js` 和 `base.css` 是三个网页共用的：登录、接口、实时连接、颜色和字号。`wide.js` 和 `wide.css` 只给今晚这桌和音效板用：版式、提示和出错重试。
+- `fluxer.js` 和 `base.css` 是四个网页共用的：登录、接口、实时连接、颜色和字号。`wide.js` 和 `wide.css` 给今晚这桌、音效板和打扮用：版式、提示和出错重试。
 - “今晚这桌”靠频道名找地方：文字频道“约游戏”和语音频道“开黑”。改频道名时，把 `tonight/app.js` 开头的两个名字一起改。报名是“约游戏”里的一条普通消息，不另外存数据。
 - “音效板”用的是 Fluxer 的“入场音效”，声音存在每个人自己的账号里。每人最多 8 个，每个最长 5 秒，每人每个频道 30 秒放 3 次，这些是 Fluxer 的限制。
-- 改完把 `easy/` 传到服务器的 `/opt/fluxer-trial/easy`，不用重启。
+- 改完把 `easy/` 传到服务器的 `/opt/fluxer-trial/easy`，不用重启。改了 `looks/looks.js`、`looks-server.js` 或 `easy.conf` 要重启 `easy` 容器。
+
+## 打扮
+
+头像框、名字样式、底纹、资料卡配色和特效，每个人在网页上自己选。Fluxer 没有这些功能，我们用样式做：
+
+1. 选项存成 `/opt/fluxer-trial/looks/<用户号>.json`，只收 `looks.js` 里列出的选项和六位颜色。
+2. `/easy/looks/all.css` 把所有人的选择变成一份样式。
+3. 后台“自定义 CSS”的第一行 `@import url("/easy/looks/all.css");` 让大家的 Fluxer 都加载它。删掉这一行，全部打扮就关掉了。
+
+存之前，服务器拿登录令牌问 Fluxer“这是谁”，所以只能改自己的。令牌不保存，也不写日志。
+
+已知限制：
+
+- Windows 应用会去掉 `@import`，所以在应用里看不到打扮。网页版和手机浏览器可以。
+- 别人刷新一次才看到新的打扮。
+- 语音频道列表那一行没有用户号，只能认头像网址。没传过头像的人，那一行不变。
+- 底纹只在深色主题显示。
+- 样式靠 Fluxer 写在页面上的 `data-flx` 记号找位置，升级 Fluxer 后要看一眼还在不在。
+- 发 🎆 作回应，那条消息的回应会放大发光。
 
 ## 检查
 

@@ -1,0 +1,15 @@
+/* 所有打扮共用的部分。每个人自己的规则由 looks.js 生成。 */
+@keyframes bb-flow { to { background-position: -200% 0 } }
+@keyframes bb-fall { to { background-position: 0 400px } }
+@keyframes bb-rise { to { background-position: 0 -400px } }
+@keyframes bb-twinkle { 50% { opacity: .25 } }
+@keyframes bb-super { 50% { transform: scale(1.2) rotate(-6deg) } }
+/* 在线状态的圆点压在头像框上面 */
+[data-flx-user-id] > [class*="statusContainer"] { z-index: 1 }
+/* 超级回应：有人点了 🎆，这条消息的回应全部放大、发光、会动 */
+[data-flx="channel.message-reactions.reactions-grid"]:has(img[alt="fireworks"]) [data-flx$="reaction-button.click"] { border-color: #ca8a04; box-shadow: 0 0 12px #ca8a0480 }
+[data-flx="channel.message-reactions.reactions-grid"]:has(img[alt="fireworks"]) img[data-flx$="message-reaction-item.emoji"] { width: 2.25rem; height: 2.25rem; animation: bb-super 1.2s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { [data-flx], [data-flx]::after { animation: none !important } }
+html.reduced-motion [data-flx], html.reduced-motion [data-flx]::after { animation: none !important }
+/* 霓虹字的芯：深色主题里发白，浅色主题里发黑。 */
+.theme-light { --bb-lit: #000 }

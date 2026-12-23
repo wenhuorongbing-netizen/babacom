@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#1c1712">
+<title>打扮</title>
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="../wide.css">
+<link rel="stylesheet" href="looks.css">
+<link rel="stylesheet" href="style.css">
+<body>
+<p id="net" role="status" hidden>网断了</p>
+<section id="look" aria-label="别人看到的你"></section>
+<main>
+  <nav id="parts"></nav>
+  <div id="choices"></div>
+  <p id="paints"><label><input type="color" id="a">颜色</label><label id="second"><input type="color" id="b">第二种</label></p>
+  <footer id="acts"></footer>
+</main>
+<main id="note" hidden><h1></h1><button class="gold"></button></main>
+<div id="toast" role="alert" hidden><span>没成功</span><button>再试</button></div>
+<script src="../fluxer.js" defer></script>
+<script src="../wide.js" defer></script>
+<script src="app.js" type="module"></script>
