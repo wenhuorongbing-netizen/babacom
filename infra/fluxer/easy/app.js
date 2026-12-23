@@ -20,6 +20,7 @@ const guilds = new Map(), users = new Map(), read = new Map(), chats = new Map()
 
 // ---------- 登录 ----------
 // Fluxer 把登录存在 IndexedDB。这里只读，数据库还不存在时不创建它。
+let expired;
 function savedToken() {
   return new Promise(done => {
     const r = indexedDB.open('FluxerAccounts');
@@ -33,7 +34,9 @@ function savedToken() {
       q.onsuccess = () => {
         db.close();
         const here = a => !a.instance?.apiEndpoint || new URL(a.instance.apiEndpoint, location.href).origin === location.origin;
-        done(q.result.filter(a => a.token && a.isValid !== false && here(a)).sort((a, b) => b.lastActive - a.lastActive)[0]?.token);
+        const good = q.result.filter(a => a.token && a.isValid !== false && here(a)).sort((a, b) => b.lastActive - a.lastActive)[0];
+        expired = !good && q.result.some(here);
+        done(good?.token);
       };
     };
   });
@@ -43,18 +46,27 @@ function savedToken() {
 let loginTab;
 $('#login button').onclick = () => {
   if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) location.href = '/login';
-  else loginTab = window.open('/login');
+  else if (!(loginTab = window.open('/login'))) location.href = '/login';
 };
 async function start(rejected) {
+  // 微信里存不住登录，也放不到桌面，所以请人换到浏览器。
+  if (/MicroMessenger/i.test(navigator.userAgent)) return show('wechat');
   token = await savedToken();
   if (!token || token === rejected) {
+    if (rejected || expired) {
+      $('#login h1').textContent = '登录过期了，请家人帮忙再登录一次';
+      $('#pin').textContent = '';
+      $('#pin').nextElementSibling.textContent = '点“去登录”，再点您的名字，按提示输入密码。';
+    }
     show('login');
+    $('#toast').hidden = true;
     while (!token || token === rejected) {
       await new Promise(r => setTimeout(r, 700));
       token = await savedToken();
     }
     loginTab?.close();
   }
+  navigator.storage?.persist?.().catch(() => {}); // 请浏览器别清掉登录
   history.replaceState('list', '');
   show('list');
   connect();
@@ -67,8 +79,9 @@ async function api(method, path, body) {
     method,
     headers: { Authorization: token, ...(body && !form && { 'Content-Type': 'application/json' }) },
     body: form ? body : body && JSON.stringify(body),
+    signal: AbortSignal.timeout?.(form ? 180000 : 20000),
   });
-  if (!r.ok) throw Object.assign(new Error(path + ' ' + r.status), { code: (await r.json().catch(() => ({}))).code });
+  if (!r.ok) throw Object.assign(new Error(path + ' ' + r.status), { status: r.status, code: (await r.json().catch(() => ({}))).code });
   return r.status === 204 ? null : r.json();
 }
 
@@ -90,29 +103,43 @@ function connect() {
     else if (op === 1) tell(1, seq);
     else if (op === 7) s.close(4000);
     else if (op === 9) { session = null; identify(); }
-    else if (op === 11) alive = true;
+    else if (op === 11) { alive = true; $('#net').hidden = true; }
     else if (op === 10) {
       alive = true;
       clearInterval(beat);
       beat = setInterval(() => {
-        if (!alive) return s.close(4000);
+        if (!alive) return lost();
         alive = false;
         tell(1, seq);
       }, d.heartbeat_interval);
       session ? tell(6, { token, session_id: session, seq }) : identify();
     }
   };
-  s.onclose = e => {
-    if (s !== ws) return;
-    clearInterval(beat);
-    if (e.code === 4004) { session = null; return start(token); }
-    $('#net').hidden = false;
-    retry = setTimeout(connect, wait);
-    wait = Math.min(wait * 2, 20000);
-  };
+  s.onclose = e => s === ws && lost(e.code);
+  setTimeout(() => s === ws && s.readyState === 0 && lost(), 15000);
 }
-const wake = () => { if (ws && ws.readyState > 1) { wait = 1000; connect(); } };
+function lost(code) {
+  ws.onclose = null;
+  ws.close();
+  clearInterval(beat);
+  if (code === 4004) { session = null; hangUp(); return start(token); }
+  $('#net').hidden = false;
+  clearTimeout(retry);
+  retry = setTimeout(connect, wait);
+  wait = Math.min(wait * 2, 20000);
+}
+function wake() {
+  if (!ws || view === 'login') return;
+  if (ws.readyState > 1) { wait = 1000; return connect(); }
+  // 手机睡醒或换了网络后，旧连接可能已经断了，问一声，没回应就重连
+  const s = ws;
+  alive = false;
+  tell(1, seq);
+  setTimeout(() => s === ws && s.readyState === 1 && !alive && lost(), 5000);
+}
 addEventListener('online', wake);
+addEventListener('offline', () => ($('#net').hidden = !ws));
+addEventListener('pageshow', e => e.persisted && location.reload());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   wake();
@@ -133,7 +160,13 @@ function keepVoice(v) {
   if (v.member) { keepUser(v.member.user); guilds.get(v.guild_id)?.members.set(v.user_id, v.member); }
   v.channel_id ? voices.set(v.connection_id, v) : voices.delete(v.connection_id);
 }
-const ready = () => { $('#net').hidden = true; wait = 1000; };
+function ready() {
+  $('#net').hidden = true;
+  wait = 1000;
+  if (left && voices.has(left.connection_id)) tell(4, left); // 断网时挂断的，现在补告诉服务器
+  left = null;
+  if (failed.length) resend();
+}
 const on = {
   READY(d) {
     session = d.session_id;
@@ -204,23 +237,24 @@ function channelsOf(g, type) {
 }
 let picked = JSON.parse(localStorage.getItem('easy.chats') || 'null');
 function visible() {
-  const out = [];
+  const all = [];
   for (const g of guilds.values()) {
     // 社区的第一个聊天用社区的名字和图标，其余用频道名。
     channelsOf(g, 0).forEach((c, i) => {
-      if (picked ? picked.includes(c.id) : i === 0) out.push({ id: c.id, guild: g, first: i === 0, name: i ? c.name : g.name });
+      all.push({ id: c.id, guild: g, first: i === 0, name: i ? c.name : g.name });
     });
   }
-  return out;
+  const out = all.filter(c => picked?.includes(c.id));
+  return out.length ? out : all.filter(c => c.first); // 没选过，或选的频道都不在了
 }
 const chatFace = c => face(c.id, c.name, c.first && c.guild.icon && `icons/${c.guild.id}/${c.guild.icon}`);
 function inCall(g) {
   const rooms = new Map();
-  for (const v of voices.values()) if (v.guild_id === g.id) rooms.set(v.channel_id, new Set(rooms.get(v.channel_id)).add(v.user_id));
+  for (const v of voices.values()) if (v.guild_id === g.id && v.user_id !== me.id) rooms.set(v.channel_id, new Set(rooms.get(v.channel_id)).add(v.user_id));
   return rooms;
 }
 const people = (ids, g) => {
-  const n = [...ids].map(id => (id === me.id ? '我' : nameOf(id, g)));
+  const n = [...ids].map(id => nameOf(id, g));
   return n.length > 3 ? `${n.slice(0, 2).join('、')}等 ${n.length} 人` : n.join('、');
 };
 
@@ -250,41 +284,51 @@ function preview(m, g) {
 // ---------- 页面 ----------
 function show(v) {
   view = v;
-  for (const id of ['list', 'chat', 'call', 'login']) $('#' + id).hidden = id !== v;
+  if (v !== 'call') $('#mic-help').close();
+  for (const id of ['list', 'chat', 'call', 'login', 'wechat']) $('#' + id).hidden = id !== v;
 }
 function go(v) { history.pushState(v, ''); show(v); }
 addEventListener('popstate', e => {
+  if (view === 'login' || view === 'wechat') return;
   if (call) hangUp();
   show(e.state === 'chat' && open ? 'chat' : 'list');
   draw();
 });
 function draw() { drawList(); if (view === 'chat') drawChat(); }
 
+let reload;
 async function load() {
-  await Promise.all(visible().filter(c => !chats.has(c.id)).map(async c => {
-    chats.set(c.id, []);
+  clearTimeout(reload);
+  const failures = await Promise.all(visible().filter(c => !chats.has(c.id)).map(async c => {
+    chats.set(c.id, Object.assign([], { loading: true }));
     try {
       const got = await api('GET', `/channels/${c.id}/messages?limit=50`);
       const have = new Set(got.map(m => m.id));
       got.forEach(m => keepUser(m.author));
       chats.set(c.id, [...got.reverse(), ...(chats.get(c.id) || []).filter(m => !have.has(m.id))]);
-    } catch { chats.delete(c.id); }
+    } catch (e) {
+      if (e.status < 500 && e.status !== 429) chats.set(c.id, []); // 没有权限看，再试也没用
+      else return chats.delete(c.id);
+    }
   }));
   draw();
+  if (view === 'chat') seen();
+  if (failures.includes(true)) reload = setTimeout(load, 5000);
 }
 
+const LOADING = Object.assign([], { loading: true });
 function drawList() {
   $('#today').textContent = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
-  const rows = visible().map(c => {
-    const list = chats.get(c.id) || [], last = list.findLast(m => isNormal(m) || m.type === JOINED);
+  const shown = visible(), rows = shown.map(c => {
+    const list = chats.get(c.id) || LOADING, last = list.findLast(m => isNormal(m) || m.type === JOINED);
     const unread = list.filter(m => isNormal(m) && m.author.id !== me.id && later(m.id, read.get(c.id))).length;
-    const busy = new Set(c.first ? [...inCall(c.guild).values()].flatMap(s => [...s]) : []);
+    const busy = new Set(c === shown.find(o => o.guild === c.guild) ? [...inCall(c.guild).values()].flatMap(s => [...s]) : []);
     return { at: last?.id, row: h('button', { className: 'row', onclick: () => openChat(c) },
       chatFace(c),
       h('span', { className: 'text' },
         h('span', { className: 'line' }, h('b', {}, c.name), last && h('time', {}, when(last.timestamp))),
         h('span', { className: 'line' },
-          busy.size ? h('span', { className: 'live' }, icon('wave'), `${people(busy, c.guild)}在通话`) : h('span', { className: 'last' }, last ? preview(last, c.guild) : '还没有消息'),
+          busy.size ? h('span', { className: 'live' }, icon('wave'), `${people(busy, c.guild)}在通话`) : h('span', { className: 'last' }, last ? preview(last, c.guild) : list.loading ? '正在取消息…' : '还没有消息'),
           unread > 0 && h('span', { className: 'badge', ariaLabel: `${unread} 条没看` }, unread > 49 ? '50+' : unread)))) };
   });
   rows.sort((a, b) => (later(b.at, a.at) ? 1 : later(a.at, b.at) ? -1 : 0));
@@ -292,6 +336,7 @@ function drawList() {
 }
 
 function openChat(c) {
+  if (open?.id !== c.id) $('textarea').value = ''; // 没写完的话不带到别的聊天
   open = c;
   typing(false);
   go('chat');
@@ -317,20 +362,24 @@ function drawCalls() {
 }
 const nearEnd = box => box.scrollHeight - box.scrollTop - box.clientHeight < 120;
 function drawChat() {
-  const box = $('#messages'), list = chats.get(open.id) || [];
+  const box = $('#messages'), list = chats.get(open.id) || LOADING;
   const low = !box.childElementCount || nearEnd(box), fromEnd = box.scrollHeight - box.scrollTop;
   $('#chat h1').textContent = open.name;
   drawCalls();
-  box.replaceChildren(...list.flatMap((m, i) => message(m, list[i - 1])));
+  box.replaceChildren(...(list.length ? list.flatMap((m, i) => message(m, list[i - 1])) : [h('p', { className: 'note' }, list.loading ? '正在取消息…' : '还没有消息，您来说第一句吧。')]));
   box.scrollTop = box.scrollHeight - (low ? 0 : fromEnd);
 }
 function addMessage(m, before) {
+  if (!before) return drawChat();
   const box = $('#messages'), low = nearEnd(box) || m.author.id === me.id;
   box.append(...message(m, before));
   if (low) box.scrollTop = box.scrollHeight;
 }
-let older = false;
+let older = false, atEnd = true;
+// 键盘弹出、横屏或通话条变高时，最新的消息还留在眼前
+new ResizeObserver(([e]) => { if (atEnd) e.target.scrollTop = e.target.scrollHeight; }).observe($('#messages'));
 $('#messages').onscroll = async e => {
+  atEnd = nearEnd(e.target);
   const id = open?.id, list = chats.get(id);
   if (older || e.target.scrollTop > 200 || !list?.length || list.done) return;
   older = true;
@@ -386,20 +435,27 @@ function play(url, button) {
   if (playing === button) return player.pause();
   still();
   player.src = url;
-  player.play().then(() => { playing = button; button.classList.add('on'); }, () => toast('这条语音放不出来。'));
+  player.play().then(() => { playing = button; button.classList.add('on'); }, e => e.name !== 'AbortError' && toast('这条语音放不出来，请再点一次试试。'));
 }
 
 // ---------- 发送 ----------
 let hide;
-function toast(text, again) {
+const failed = [];
+function toast(text, again, stay) {
   clearTimeout(hide);
   const box = $('#toast'), b = $('#toast button');
   $('#toast span').textContent = text;
   b.hidden = !again;
   b.onclick = () => { box.hidden = true; again(); };
   box.hidden = false;
-  if (!again) hide = setTimeout(() => (box.hidden = true), 6000);
+  if (!again && !stay) hide = setTimeout(settle, 6000);
 }
+// 收起提示。还有没发出去的，就一直提醒。
+function settle() {
+  if (failed.length) toast(failed.length > 1 ? `有 ${failed.length} 条没有发出去。` : '没有发出去。', resend);
+  else $('#toast').hidden = true;
+}
+async function resend() { for (const f of failed.splice(0)) await send(...f); }
 async function send(channel, body, file, nonce = crypto.randomUUID().slice(0, 32)) {
   let data = { ...body, nonce };
   if (file) {
@@ -408,13 +464,15 @@ async function send(channel, body, file, nonce = crypto.randomUUID().slice(0, 32
     data.append('payload_json', JSON.stringify({ nonce, flags: body.flags, attachments }));
     data.append('files[0]', file);
   }
+  const slow = setTimeout(() => toast('正在发送…', null, true), 400);
   try {
     on.MESSAGE_CREATE(await api('POST', `/channels/${channel}/messages`, data));
-    $('#toast').hidden = true;
+    settle();
   } catch (e) {
-    if (e.code === 'FILE_SIZE_TOO_LARGE') toast('这个文件太大了，发不出去。');
-    else toast('没有发出去。', () => send(channel, body, file, nonce));
-  }
+    if (e.code === 'FILE_SIZE_TOO_LARGE') toast('这个文件太大了，发不出去。请换一张照片，或者发短一点的视频。');
+    else if (e.code === 'MISSING_PERMISSIONS' || e.code === 'MISSING_ACCESS') toast('这个聊天只能看，不能发。请点左上角返回，换一个聊天。');
+    else { failed.push([channel, body, file, nonce]); settle(); }
+  } finally { clearTimeout(slow); }
 }
 function typing(yes) { $('#say').hidden = yes; $('#write').hidden = !yes; if (yes) $('textarea').focus(); }
 $('#type').onclick = () => typing(true);
@@ -424,7 +482,10 @@ $('#write').onsubmit = e => {
   const content = $('textarea').value.trim();
   if (content) send(open.id, { content });
   $('textarea').value = '';
+  grow();
 };
+const grow = () => { const t = $('textarea'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+$('textarea').oninput = grow;
 $('textarea').onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#write').requestSubmit(); }
 };
@@ -432,11 +493,31 @@ $('#pick').onclick = () => $('#file').click();
 $('#file').onchange = async e => {
   const files = [...e.target.files], to = open.id;
   e.target.value = '';
-  for (const f of files) { toast('正在发送…'); await send(to, {}, f); }
+  for (const f of files) await send(to, {}, f);
 };
 
 // ---------- 按住说话 ----------
-const MIC = '麦克风没有打开。请在弹出的提示里点“允许”。如果您在微信里，请点右上角，选择用浏览器打开。';
+function micHelp(e) {
+  $('#mic-help p').textContent = e.name === 'NotFoundError' ? '这台设备上找不到麦克风。您可以先听别人说话，或者打字。'
+    : e.name === 'NotReadableError' ? '别的软件正在用麦克风，比如微信通话。请先关掉它，再点“再试一次”。'
+    : '别人现在听不到您。请点“再试一次”，手机问能不能用麦克风时，点“允许”。如果手机没有问，请家人在手机的“设置”里找到浏览器，把麦克风改成“允许”。';
+  if (!$('#mic-help').open) $('#mic-help').showModal();
+}
+$('#mic-help .no').onclick = () => $('#mic-help').close();
+$('#mic-help .yes').onclick = async () => {
+  try {
+    (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop());
+  } catch (e) {
+    // iPhone 上拒绝过一次后，要重新打开页面才会再问
+    if (!call || /iPhone|iPad|Macintosh/.test(navigator.userAgent)) return location.reload();
+    $('#mic-help').close();
+    return toast('麦克风还是没有打开。您可以先听别人说话。');
+  }
+  $('#mic-help').close();
+  if (!call) return toast('可以说话了，请按住下面的按钮说。');
+  call.muted = false;
+  microphone();
+};
 const talk = $('#talk'), label = $('#talk span');
 let rec;
 const rest = () => { rec = null; talk.className = ''; label.textContent = '按住说话'; };
@@ -448,7 +529,7 @@ talk.onpointerdown = async e => {
   const r = rec = { to: open.id, held: true };
   label.textContent = '请稍等…';
   talk.className = 'on';
-  try { r.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { rest(); return toast(MIC); }
+  try { r.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { rest(); return micHelp(e); }
   const quiet = () => r.stream.getTracks().forEach(t => t.stop());
   if (!r.held) { // 第一次按会弹出授权，这时手指已经松开
     quiet();
@@ -464,7 +545,7 @@ talk.onpointerdown = async e => {
     clearInterval(r.clock);
     rest();
     const ms = Date.now() - r.from;
-    if (r.cancel) return;
+    if (r.cancel) return toast('这句没有发。想发的话，请再按住说一次。');
     if (ms < 700) return toast('按住不要松开，说完再松开。');
     sendVoice(r.to, new Blob(chunks, { type: r.media.mimeType }), ms);
   };
@@ -495,15 +576,15 @@ async function sendVoice(to, blob, ms) {
 }
 
 // ---------- 通话 ----------
-let lock;
+let lock, left;
 const stayAwake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
-const voiceState = extra => tell(4, { guild_id: call.guild.id, channel_id: call.channel, connection_id: call.id, self_mute: call.muted, self_deaf: false, self_video: false, self_stream: false, is_mobile: innerWidth < 700, ...extra });
+const voiceState = extra => ({ guild_id: call.guild.id, channel_id: call.channel, connection_id: call.id, self_mute: call.muted, self_deaf: false, self_video: false, self_stream: false, is_mobile: innerWidth < 700, ...extra });
 function join(guild, channel) {
   if (call) return;
   if (ws?.readyState !== 1) return toast('网络还没连上，请等一下再点。');
   player.pause();
   call = { guild, channel, muted: false };
-  voiceState();
+  tell(4, voiceState());
   stayAwake();
   go('call');
   drawCall();
@@ -518,17 +599,20 @@ async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
   const { Room, RoomEvent: E } = LivekitClient, room = c.room = new Room();
   const current = () => call === c && c.room === room;
   const listen = p => { if (p.kind === 'audio') p.setSubscribed(true); }; // 只收声音，不收画面，省流量
+  const listenAll = () => { for (const p of room.remoteParticipants.values()) p.trackPublications.forEach(listen); };
+  const shaky = bad => () => { c.bad = bad; drawTime(); if (!bad) listenAll(); };
   room.on(E.TrackPublished, listen)
     .on(E.TrackSubscribed, t => $('#call').append(t.attach()))
     .on(E.TrackUnsubscribed, t => t.detach().forEach(e => e.remove()))
     .on(E.ActiveSpeakersChanged, drawCall)
     .on(E.AudioPlaybackStatusChanged, () => ($('#sound').hidden = room.canPlaybackAudio))
+    .on(E.Reconnecting, shaky(true)).on(E.SignalReconnecting, shaky(true)).on(E.Reconnected, shaky(false))
     .on(E.Disconnected, () => current() && leave('通话断了，请再点一次加入。'));
   try {
     await room.connect(endpoint, pass, { autoSubscribe: false });
   } catch { if (current()) leave('没有接通，请再点一次加入。'); return; }
   if (!current()) return room.disconnect();
-  for (const p of room.remoteParticipants.values()) p.trackPublications.forEach(listen);
+  listenAll();
   clearTimeout(c.slow);
   c.from ??= Date.now();
   c.timer ??= setInterval(drawTime, 1000);
@@ -537,15 +621,16 @@ async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
 }
 async function microphone() {
   const c = call;
-  try { await c.room.localParticipant.setMicrophoneEnabled(!c.muted); } catch { c.muted = true; toast(MIC); }
+  try { await c.room.localParticipant.setMicrophoneEnabled(!c.muted); } catch (e) { if (call !== c) return; c.muted = true; micHelp(e); }
   if (call !== c) return;
-  voiceState();
+  tell(4, voiceState());
   drawCall();
 }
 function hangUp(why) {
   const c = call;
   if (!c) return;
-  voiceState({ channel_id: null });
+  left = voiceState({ channel_id: null });
+  tell(4, left);
   call = null;
   clearTimeout(c.slow);
   clearInterval(c.timer);
@@ -565,7 +650,7 @@ $('#mute').onclick = () => {
   microphone();
 };
 addEventListener('pagehide', () => hangUp());
-const drawTime = () => { $('#status').textContent = call?.from ? `通话中 ${clock(Date.now() - call.from)}` : '正在接通…'; };
+const drawTime = () => { $('#status').textContent = call?.bad ? '网络不好，正在重新接通…' : call?.from ? `通话中 ${clock(Date.now() - call.from)}` : '正在接通…'; };
 function drawCall() {
   if (!call) return;
   const { guild: g, channel, room, muted } = call;
@@ -578,12 +663,13 @@ function drawCall() {
   $('#people').replaceChildren(...[...here].map(([id, quiet]) => h('div', { className: loud.has(id) && !quiet ? 'loud' : '' },
     userFace(id, g), h('b', {}, id === me.id ? '我' : nameOf(id, g)), h('small', {}, quiet ? '静音' : loud.has(id) ? '在说话' : ''))));
   $('#mute').className = muted ? 'on' : '';
-  $('#mute span').textContent = muted ? '打开声音' : '静音';
+  $('#mute span').textContent = muted ? '打开麦克风' : '静音';
   $('#mute use').setAttribute('href', muted ? '#mic-off' : '#mic');
 }
 
 // ---------- 家人设置 ----------
 $('#family').onclick = () => {
+  if (!guilds.size) return toast('聊天还没有取到，请等一下再点。');
   const now = new Set(visible().map(c => c.id));
   $('#settings div').replaceChildren(...[...guilds.values()].flatMap(g => channelsOf(g, 0).map(c =>
     h('label', {}, h('input', { type: 'checkbox', value: c.id, checked: now.has(c.id) }), guilds.size > 1 ? `${g.name}：${c.name}` : c.name))));

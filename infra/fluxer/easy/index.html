@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="same-origin">
 <meta name="theme-color" content="#ffffff">
@@ -22,7 +22,7 @@
   <symbol id="keys" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round"><rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></g></symbol>
   <symbol id="hang" viewBox="0 0 24 24"><path fill="currentColor" d="M12 9c-3.700 0-7 1.100-9.300 3-.7.6-.8 1.500-.3 2.200l1.400 2c.4.6 1.200.8 1.900.5l2.600-1.100c.6-.3 1-.8 1-1.500v-1.600a12 12 0 0 1 5.400 0v1.600c0 .7.4 1.200 1 1.500l2.600 1.100c.7.3 1.500.1 1.900-.5l1.400-2c.5-.7.4-1.600-.3-2.200C19 10.100 15.700 9 12 9z"/></symbol>
 </svg>
-<p id="net" role="status" hidden>正在连接…</p>
+<p id="net" role="status" hidden>网络断了，正在重新连接。请看看手机有没有网。</p>
 <main id="list" hidden>
   <header><h1>聊天</h1><p id="today"></p></header>
   <div id="rows"></div>
@@ -53,8 +53,10 @@
     <button id="leave"><b><svg><use href="#hang"/></svg></b><span>挂断</span></button>
   </footer>
 </main>
-<main id="login" hidden><h1>请家人帮忙登录一次</h1><p>以后打开就能直接用。登录好以后如果没有自动回来，请重新打开这个页面。</p><button>去登录</button></main>
+<main id="login" hidden><h1>请家人帮忙登录一次</h1><p id="pin">请先在浏览器菜单里点“添加到主屏幕”，再从桌面图标打开，在那里登录。</p><p>以后打开就能直接用。登录好以后如果没有自动回来，请关掉页面再打开。</p><button>去登录</button></main>
+<main id="wechat" hidden><p>点这里 ↗</p><h1>请换到浏览器里打开</h1><p>1. 点右上角的三个点。</p><p>2. 点带“浏览器”三个字的那一项。</p></main>
 <dialog id="settings"><h2>家人设置</h2><p>选好这位老人能看到的聊天。</p><div></div><a href="/app">打开完整版</a><button>完成</button></dialog>
+<dialog id="mic-help"><h2>麦克风没有打开</h2><p></p><button class="yes">再试一次</button><button class="no">先不说话</button></dialog>
 <dialog id="viewer"><img alt=""><button>关闭</button></dialog>
 <div id="toast" role="alert" hidden><span></span><button>再发一次</button></div>
 <script src="app.js" defer></script>
