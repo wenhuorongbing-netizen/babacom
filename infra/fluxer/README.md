@@ -42,12 +42,16 @@ flowchart LR
 |---|---|---|
 | 登录方式 | 用户名 | 不收集邮箱。有了第一个账号就不能再改 |
 | 社区数量 | 多个社区 | 每个人都能建自己的社区 |
-| 注册 | 任何人 | Jack 2026-12-22 |
+| 注册 | Closed，保留 Admin registration URLs | 防垃圾账号，Jack 2026-12-23。没有链接就不能注册 |
 | `max_attachment_file_size` | `52428800`（50 MiB） | 默认 500 MiB；上传要经过服务器，太大会占满带宽，也会很快用完 R2 每月 10 GB 的免费额度。2026-12-22 已改 |
 | `feature_higher_video_quality` | 关 | 关掉后共享最高 720p、30 帧；开着时 9 人观看可能占满带宽 |
 | `max_screen_share_bitrate` | `1500000`（1.5 Mbps） | 服务器上传只有约 20–30 Mbps，9 人看一路已经占掉大半。1.5 Mbps 的画质还没试过，看不清就调回 `2000000` |
 | 直连（Peer-to-Peer Voice） | 打开，rollout 10000，最多 2 人 | 两个人的私信通话不占服务器带宽。双方会看到对方的 IP。直连不走 coturn，连不通要手动切换为标准通话。社区语音频道不要用，第 3 个人进不来 |
 | 附件保留（Media Expiry） | 最短、最长都填 `90` 天，两个续期项都填 `1` 天 | [PRD](../../docs/PRD.md) 的要求。官方默认小文件留 3 年，而且快到期时有人看就再留 30 天 |
+
+### 发注册链接
+
+管理后台 → Instance Config → Registration Controls → Create Admin-Issued Registration URL。每人发一条：Label 写给谁，Expires In Days 填 `7`，Max Uses 填 `1`。链接谁拿到都能用，只私下发。
 
 建好 BabaCom 社区后，把一个永久邀请码写进 `fluxer.env` 的 `FLUXER_AUTO_JOIN_INVITE_CODE`，新用户注册后就会自动加入。频道顺序把“闲聊”放第一，新人进来就能说话。
 
