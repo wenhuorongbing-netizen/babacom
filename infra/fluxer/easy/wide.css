@@ -1,4 +1,4 @@
-/* 今晚这桌和音效板共用的版式。颜色、字号和基本样式在 base.css。 */
+/* 音效板和打扮共用的版式。颜色、字号和基本样式在 base.css。 */
 body { overflow: auto }
 main { max-width: 1120px; padding: calc(var(--top) + 40px) 24px calc(var(--bottom) + 32px) }
 #net:not([hidden]) + main { opacity: .4; pointer-events: none }

@@ -24,7 +24,7 @@ function show() {
   const name = nameOf(me.id), said = hook(h('b', {}, name), 'channel.message-username.preview');
   said.dataset.userId = me.id;
   $('#look').replaceChildren(
-    h('div', { className: 'said' }, picture(), h('p', {}, said, h('br'), '今晚几点开？')),
+    h('div', { className: 'said' }, picture(), h('p', {}, said, h('br'), '这张拍得真好')),
     hook(h('button', { className: 'row', tabIndex: -1 }, picture(), hook(h('b', {}, name), 'channel.member-list-item.name')), 'channel.member-list-item.button.context-menu'),
     hook(h('div', { className: 'card' },
       hook(h('div', { className: 'head' }, picture()), 'user.profile.profile-card.profile-card-banner.header-section'),
