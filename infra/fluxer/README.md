@@ -7,9 +7,10 @@
 | `compose.yaml`（不入仓） | [官方发布页](https://github.com/fluxerapp/fluxer/releases)下载的原文件，版本号就在里面 |
 | `compose.override.yaml` | 我们和官方不同的设置，另加 coturn（通话连不通时用的中继） |
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
+| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。需求见 [PRD](../../docs/PRD.md) |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 
-nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，配置见 [`nginx.conf.example`](nginx.conf.example)。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
+nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `172.18.0.1:8764`，配置见 [`nginx.conf.example`](nginx.conf.example)。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
 
 ## 架构
 
@@ -65,6 +66,14 @@ flowchart LR
 | `babacom-backups` | 留给异地备份，还没启用 |
 
 密钥 `babacom-fluxer-files` 只能读写前四个桶，不能碰备份桶。朋友上传和下载都经过我们的服务器，不直接连 R2。
+
+## 老人版
+
+`easy/` 是几个静态文件，没有构建步骤，也不改 Fluxer。它用 Fluxer 网页版的登录，直接调用同一套接口，所以每次升级 Fluxer 后要打开它试一次收发消息和通话。`vendor/` 里是 LiveKit 官方的通话库 2.22.3，只去掉了末尾的 sourcemap 注释。
+
+- 家人先在老人的手机上打开网址，点“去登录”登录一次，再把页面加到主屏幕。
+- “家人设置”里可以选老人能看到哪些聊天，选择只存在这台手机上。
+- 改完把 `easy/` 传到服务器的 `/opt/fluxer-trial/easy`，不用重启。
 
 ## 检查
 

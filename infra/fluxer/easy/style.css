@@ -1,0 +1,113 @@
+:root {
+  --ink: #16181b; --sub: #5b6067; --line: #ececee; --page: #f5f4f1; --mine: #fbe6ab;
+  --gold: #f0b429; --on-gold: #2b1d00; --go: #0f7a43; --go-soft: #e8f5ee; --stop: #c9302c;
+  --top: env(safe-area-inset-top); --bottom: env(safe-area-inset-bottom);
+}
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html { background: #e9e7e2; -webkit-text-size-adjust: 100% }
+body { height: 100dvh; overflow: hidden; color: var(--ink); font: 20px/1.45 system-ui, -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; -webkit-tap-highlight-color: transparent }
+button, textarea { font: inherit; color: inherit; border: 0; background: none }
+button { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px }
+svg { width: 28px; height: 28px; flex: none }
+main { height: 100%; max-width: 560px; margin: 0 auto; background: #fff; display: flex; flex-direction: column }
+a { color: #1a4fa3 }
+.face { flex: none; width: 64px; height: 64px; border-radius: 16px; object-fit: cover; display: grid; place-items: center; font-size: 30px; font-weight: 600; color: #fff }
+#net { position: fixed; z-index: 2; inset: var(--top) 0 auto; padding: 4px; text-align: center; background: #fff3d1; color: #5c3f00 }
+
+/* 聊天列表 */
+#list { overflow: auto; padding: calc(var(--top) + 28px) 0 calc(var(--bottom) + 16px) }
+#list header { padding: 0 24px 16px }
+#list h1 { font-size: 36px; line-height: 1.2 }
+#today { margin-top: 4px; color: var(--sub) }
+#rows { flex: 1 }
+.row { display: flex; gap: 16px; align-items: center; width: 100%; padding: 0 24px; text-align: left }
+.row:active { background: var(--page) }
+.text { flex: 1; min-width: 0; min-height: 104px; display: flex; flex-direction: column; justify-content: center; gap: 4px; border-bottom: 1px solid var(--line) }
+.row:last-child .text { border: 0 }
+.line { display: flex; align-items: center; gap: 10px }
+.line b { font-size: 24px; font-weight: 600 }
+.line b, .last, .live { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.line time, .last { color: var(--sub) }
+.live { color: var(--go); font-weight: 600 }
+.live svg { width: 24px; height: 24px; margin-right: 6px; vertical-align: -5px }
+.badge { min-width: 30px; padding: 0 9px; border-radius: 15px; background: var(--stop); color: #fff; font-weight: 600; line-height: 30px; text-align: center }
+.empty { padding: 40px 24px; color: var(--sub) }
+#family { align-self: center; min-height: 56px; padding: 0 24px; color: var(--sub) }
+
+/* 聊天 */
+#chat header { display: flex; align-items: center; padding: calc(var(--top) + 6px) 8px 6px }
+.back { display: flex; align-items: center; width: 96px; height: 56px; padding: 0 }
+#chat h1 { flex: 1; margin-right: 96px; text-align: center; font-size: 24px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+@media (max-width: 359px) { #chat h1 { margin-right: 8px } }
+.bar { display: flex; align-items: center; gap: 12px; margin: 0 12px 10px; padding: 10px 10px 10px 18px; border-radius: 20px; background: var(--page) }
+.bar p { flex: 1; min-width: 0; font-weight: 600; line-height: 1.35 }
+.bar small { display: block; font-size: 20px; font-weight: 400; color: var(--sub) }
+.bar button { flex: none; height: 60px; padding: 0 24px; border-radius: 30px; background: #fff; color: var(--go); font-size: 22px; font-weight: 600; box-shadow: inset 0 0 0 2px var(--go) }
+.busy .bar { background: var(--go-soft) }
+.busy .bar small { color: #33584a }
+.busy .bar button { background: var(--go); color: #fff }
+#messages { flex: 1; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 20px; padding: 20px 14px; background: var(--page) }
+#messages > * { flex: none }
+#messages > :first-child { margin-top: auto }
+#messages > time, .note { align-self: center; color: var(--sub) }
+article { display: flex; gap: 12px }
+article.mine { flex-direction: row-reverse }
+article .face { width: 48px; height: 48px; border-radius: 12px; font-size: 24px }
+article > div { flex: 1; min-width: 0; max-width: calc(100% - 100px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px }
+.mine > div { align-items: flex-end }
+article small { font-size: 20px; line-height: 1.2; color: var(--sub) }
+.bubble { max-width: 100%; padding: 12px 16px; border-radius: 6px 20px 20px 20px; background: #fff; font-size: 22px; white-space: pre-wrap; overflow-wrap: anywhere }
+.mine .bubble { border-radius: 20px 6px 20px 20px; background: var(--mine) }
+.voice { display: flex; align-items: center; gap: 10px; min-height: 60px; text-align: left }
+.voice.on { box-shadow: inset 0 0 0 3px var(--gold) }
+.photo { padding: 0 }
+.photo img, article video { display: block; max-width: 100%; height: auto; max-height: 340px; border-radius: 18px; background: #e3e1db }
+#say, #write { display: flex; align-items: center; gap: 8px; padding: 10px 10px calc(var(--bottom) + 12px) }
+.tool { flex: none; width: 64px; height: 64px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.3 }
+#talk { flex: 1; height: 68px; border-radius: 34px; background: var(--gold); color: var(--on-gold); font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px; touch-action: none }
+#talk.on { background: var(--go); color: #fff }
+#talk.off { background: var(--stop) }
+textarea { flex: 1; min-width: 0; min-height: 60px; max-height: 160px; padding: 14px 16px; border-radius: 20px; background: var(--page); font-size: 22px; line-height: 32px; resize: none; field-sizing: content }
+#send { flex: none; height: 60px; padding: 0 18px; border-radius: 30px; background: var(--gold); color: var(--on-gold); font-size: 22px; font-weight: 600 }
+
+/* 通话 */
+#call { padding: calc(var(--top) + 48px) 20px calc(var(--bottom) + 32px); background: #12251c; color: #fff; text-align: center }
+#call h1 { font-size: 32px }
+#status { margin-top: 6px; font-size: 22px; color: #b9d3c5; font-variant-numeric: tabular-nums }
+#people { flex: 1; overflow: auto; display: flex; flex-wrap: wrap; align-content: safe center; justify-content: center; gap: 24px 20px; padding: 24px 0 }
+#people div { width: 124px; display: flex; flex-direction: column; align-items: center }
+#people .face { width: 96px; height: 96px; margin: 10px; border-radius: 32px; font-size: 42px }
+#people .loud .face { box-shadow: 0 0 0 4px #12251c, 0 0 0 9px #5fd08f }
+#people b { max-width: 100%; font-size: 22px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#people small { height: 29px; font-size: 20px; color: #b9d3c5 }
+#people .loud small { color: #8ee6b3 }
+#people.many { gap: 8px }
+#people.many .face { width: 72px; height: 72px; border-radius: 24px; font-size: 32px }
+#sound { align-self: center; height: 64px; padding: 0 28px; margin-bottom: 24px; border-radius: 32px; background: var(--gold); color: var(--on-gold); font-size: 22px; font-weight: 600 }
+#call footer { display: flex; justify-content: center; gap: 48px }
+#call footer button { width: 112px; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; font-size: 22px }
+#call footer b { width: 92px; height: 92px; border-radius: 46px; display: grid; place-items: center; background: #2c4236 }
+#call footer svg { width: 42px; height: 42px }
+#call #mute.on b { background: #fff; color: #12251c }
+#call #leave b { background: var(--stop) }
+
+/* 登录、设置、看照片、提示 */
+#login { justify-content: center; gap: 20px; padding: 24px }
+#login h1 { font-size: 32px; line-height: 1.25 }
+#login p { font-size: 22px; color: var(--sub) }
+dialog { margin: auto; border: 0; border-radius: 24px; padding: 24px; width: min(440px, calc(100% - 32px)); max-height: 85dvh; color: inherit }
+dialog::backdrop { background: rgb(20 20 18 / .55) }
+#settings div { margin: 12px 0 }
+label { display: flex; align-items: center; gap: 14px; min-height: 60px; font-size: 22px }
+input[type=checkbox] { flex: none; width: 30px; height: 30px; accent-color: var(--go) }
+#settings a { display: flex; align-items: center; min-height: 56px }
+dialog button, #login button { width: 100%; height: 60px; border-radius: 30px; background: var(--gold); color: var(--on-gold); font-size: 22px; font-weight: 600 }
+#viewer { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; padding: calc(var(--top) + 12px) 12px calc(var(--bottom) + 16px); background: #111 }
+#viewer[open] { display: flex; flex-direction: column; gap: 16px }
+#viewer img { flex: 1; min-height: 0; object-fit: contain }
+#viewer button { flex: none; max-width: 440px; margin: 0 auto }
+#toast { position: fixed; z-index: 3; left: 16px; right: 16px; bottom: calc(var(--bottom) + 110px); max-width: 480px; margin: 0 auto; padding: 14px 18px; border-radius: 20px; background: #26282c; color: #fff; display: flex; align-items: center; gap: 12px }
+#toast span { flex: 1 }
+#toast button { flex: none; min-height: 56px; padding: 0 18px; border-radius: 28px; background: var(--gold); color: var(--on-gold); font-weight: 600 }

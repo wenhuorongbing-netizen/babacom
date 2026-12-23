@@ -17,6 +17,12 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header Content-Security-Policy "frame-ancestors 'self'" always;
 
+    # 老人版。每次都检查有没有新文件，改完马上生效。
+    location /easy/ {
+        proxy_pass http://172.18.0.1:8764;
+        expires -1;
+    }
+
     location / {
         proxy_pass http://172.18.0.1:8763;
         proxy_http_version 1.1;
