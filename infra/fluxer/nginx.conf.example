@@ -21,6 +21,8 @@ server {
     location /easy/ {
         proxy_pass http://172.18.0.1:8764;
         expires -1;
+        gzip on;
+        gzip_types text/css application/javascript;
     }
 
     location / {
