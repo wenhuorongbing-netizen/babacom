@@ -27,6 +27,15 @@ b { font-weight: 500; }
 .pick small { font-size: 12px; color: var(--text-secondary); }
 #frame .pick { flex-direction: column; justify-content: flex-start; gap: 4px; padding: 20px 4px 14px; }
 #frame .ava { --s: 40px; margin-bottom: 14px; }
+/* 资料卡：和 Fluxer 里的小卡同样的比例。鼠标放上去，或刚选中时，动一次给人看 */
+#effect .pick { flex-direction: column; justify-content: flex-start; gap: 4px; padding: 12px 12px 14px; }
+.card { --background-primary: var(--bg-canvas); --g: 2.5px !important; position: relative; display: block; overflow: hidden; width: 100%; max-width: 160px; margin-bottom: 14px; aspect-ratio: 3 / 2; border: 1px solid var(--border-hairline); border-radius: 6px; background: var(--background-primary); text-align: left; }
+.card header { display: block; height: auto; margin: 0; padding: 0; }
+.banner { position: relative; display: block; overflow: hidden; aspect-ratio: 20 / 7; background: var(--bg-surface-hover); }
+.banner img { width: 100%; height: 100%; object-fit: cover; }
+.card .pic { position: absolute; z-index: 1; left: 17.7%; top: 49%; width: 28.5%; aspect-ratio: 1; height: auto; --s: 44px; border-radius: 50%; box-shadow: 0 0 0 2px var(--background-primary); transform: translate(-50%, -50%); }
+.card i { position: absolute; left: 5.5%; right: 5.5%; bottom: 5%; overflow: hidden; font-size: 12px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+#effect .pick:not(:hover, :focus) :is(.card, .banner)::before, #effect .pick:not(:hover, :focus) .banner::after { animation-name: none; }
 #acts { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
 #acts small { font-size: 13px; }
 @media (max-width: 860px) {
@@ -34,4 +43,5 @@ b { font-weight: 500; }
   #small { gap: 16px 20px; }
   .choices { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 0; }
   .choices > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .choices > #effect { grid-template-columns: 1fr 1fr; }
 }

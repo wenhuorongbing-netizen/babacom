@@ -1,8 +1,9 @@
-// 打扮：头像框、铭牌、徽章。上面试声音，下面挑。登录在 ../fluxer.js，提示和重试在 ../wide.js，头像框和试声台在 ../style/。
+// 打扮：头像框、铭牌、徽章、资料卡特效。上面试声音，下面挑。登录在 ../fluxer.js，提示和重试在 ../wide.js，头像框和试声台在 ../style/。
 // 选项和 Fluxer 里的样式规则在 looks.js，服务器用同一份给所有人生成样式。
-import { plates, clean, rules } from './looks.js';
+import { plates, effects, clean, css } from './looks.js';
 
 const marks = { wave: '声波', star: '星标', half: '半圆', slash: '斜线' }, tints = { titanium: '钛金', grey: '冷灰' };
+const lights = { dawn: ['晨线', '光沿着地平线走'], vinyl: ['唱片', '光扫过唱片纹'], window: ['窗光', '光斜着落下来'] };
 let look, saved;
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [sheet];
@@ -40,6 +41,14 @@ function chat() {
 }
 live.push(() => { for (const e of document.querySelectorAll('.pic')) e.classList.toggle('isSpeaking', voice.level > .05); });
 
+// 小资料卡。每款用一个假的用户号，四张才能各穿各的
+function card(kind) {
+  const top = hook(h('span', { className: 'banner' }), 'preview.banner-wrapper.'), who = h('span', { className: 'pic' }, userFace(me.id));
+  who.dataset.flxUserId = kind || 'none';
+  if (me.banner) { const img = h('img', { alt: '', src: `/media/banners/${me.id}/${me.banner}.webp?size=300` }); img.onerror = () => img.remove(); top.append(img); }
+  return hook(h('span', { className: 'card' }, h('header', {}, top, who), h('i', {}, nameOf(me.id))), 'preview.profile-card-layout.profile-card');
+}
+
 // ---------- 下面：挑 ----------
 function pick(k, v, ...inside) {
   return h('button', { type: 'button', className: 'pick', ariaPressed: String(look[k] === v), onclick() { look[k] = v; draw(); $(`#${k} [aria-pressed=true]`).focus({ preventScroll: true }); } }, ...inside);
@@ -49,12 +58,13 @@ function choices() {
   $('#frame').replaceChildren(none('frame', ava(null, 40)), ...Object.entries(frameNames).map(([k, [name, what]]) => pick('frame', k, ava(k, 40), h('b', {}, name), h('small', {}, what))));
   $('#plate').replaceChildren(none('plate'), ...Object.entries(tints).map(([k, name]) => { const b = pick('plate', k, h('b', {}, name)); b.classList.add('plate'); b.style.setProperty('--c', `rgb(${plates[k]})`); return b; }));
   $('#badge').replaceChildren(none('badge'), ...Object.entries(marks).map(([k, name]) => { const b = pick('badge', k); b.innerHTML = badge(name); b.append(h('b', {}, name)); return b; }));
+  $('#effect').replaceChildren(none('effect', card()), ...Object.entries(lights).map(([k, [name, what]]) => pick('effect', k, card(k), h('b', {}, name), h('small', {}, what))));
 }
 const same = () => JSON.stringify(clean(look)) === JSON.stringify(saved);
 const worn = () => Object.keys(saved).length > 0;
 function draw() {
   if (!look) return;
-  sheet.replaceSync(rules(me.id, clean(look)));
+  sheet.replaceSync(css([[me.id, { ...clean(look), effect: undefined }], ...Object.keys(effects).map(k => [k, { effect: k }])]));
   show();
   choices();
   $('#acts').replaceChildren(
@@ -74,7 +84,7 @@ async function load() {
   chat();
   draw();
 }
-Object.assign(page, { signedOut: start, READY: load });
+Object.assign(page, { signedOut(rejected) { look = undefined; start(rejected); }, READY: load }); // 换了账号就重新读
 async function start(rejected) {
   $('#look').hidden = true;
   await signIn(rejected, () => { clearTimeout(slow); note('打扮', '登录', openLogin); });

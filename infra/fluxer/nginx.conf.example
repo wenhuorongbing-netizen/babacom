@@ -20,6 +20,7 @@ server {
     # 老人版。每次都检查有没有新文件，改完马上生效。
     location /easy/ {
         proxy_pass http://172.18.0.1:8764;
+        proxy_set_header X-Forwarded-For $remote_addr;
         expires -1;
         gzip on;
         gzip_types text/css application/javascript;

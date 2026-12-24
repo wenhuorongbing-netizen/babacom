@@ -1,5 +1,5 @@
 // 音效板：点一下名字，同一个语音频道里的人都听到。登录和接口在 ../fluxer.js，提示和重试在 ../wide.js，图标和声纹在 ../style/。
-// 用的是 Fluxer 的“进场音效”：声音存在自己的账号里，官方设置页里也看得到，别人用官方客户端就能听见。
+// 用的是 Fluxer 的“入场音效”：声音存在自己的账号里，官方设置页里也看得到，别人用官方客户端就能听见。
 const MOST = 8, SECONDS = 5, TIMES = 3, PER = 30000; // Fluxer 的限制：每人 8 个，每个约 5 秒，30 秒放 3 次
 const HEAVY = 30e6, LOUD = .6;
 let sounds = [], joins = {}, sent = [], loaded, editing, sure, hint = '';
@@ -60,7 +60,7 @@ async function play(s, button) {
 }
 
 // ---------- 画面 ----------
-// 进场音效可以只给一个社区设，也可以给全部。越具体的越优先，和官方一样。
+// 入场音效可以只给一个社区设，也可以给全部。越具体的越优先，和官方一样。
 const scope = () => [...[...guilds.keys()].map(id => 'guild:' + id), 'guilds', 'global'].find(s => joins[s]) || 'global';
 let last;
 function draw() {
@@ -112,7 +112,7 @@ const choose = s => act(async () => {
   s ? (joins[where] = s.id) : delete joins[where];
   hint = 'BabaCom 开着的话，刷新一次才换'; // 官方客户端只在打开时读一次
 });
-const drop = s => act(async () => { await api('DELETE', '/users/@me/entrance-sounds/' + s.id); sure = undefined; await read(); });
+const drop = s => act(async () => { await api('DELETE', '/users/@me/entrance-sounds/' + s.id); sure = undefined; await read().catch(broken); });
 async function rename(s) {
   const name = await ask(s.name);
   if (name && name !== s.name) act(async () => Object.assign(s, await api('PATCH', '/users/@me/entrance-sounds/' + s.id, { name })));
@@ -136,7 +136,8 @@ let recorder;
 $('#mic').onclick = async () => {
   if (recorder) return recorder.stop();
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return void ($('#mic').textContent = '麦克风没开'); }
+  $('#mic').disabled = true; // 等授权时再点一下，会录两份
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return void ($('#mic').textContent = '麦克风没开'); } finally { $('#mic').disabled = false; }
   const parts = [];
   recorder = new MediaRecorder(stream);
   recorder.ondataavailable = e => parts.push(e.data);
@@ -177,7 +178,7 @@ function ask(name, buffer) {
 }
 const add = (name, buffer, from = 0) => act(async () => {
   await api('POST', '/users/@me/entrance-sounds', { name, audio: await wav(buffer, from) });
-  await read();
+  await read().catch(broken); // 已经存好了，只重读，不重存
 });
 // 剪到 5 秒，单声道，音量调到差不多大，存成 WAV
 async function wav(buffer, from) {

@@ -86,12 +86,14 @@ flowchart LR
 
 ## 打扮
 
-头像框、铭牌和徽章，每个人在网页上自己选。Fluxer 没有这些功能，我们用样式做：
+头像框、铭牌、徽章和资料卡特效，每个人在网页上自己选。Fluxer 没有这些功能，我们用样式做：
 
 1. 选项存成 `/opt/fluxer-trial/looks/<用户号>.json`，只收 `looks.js` 里列出的选项。
 2. `/easy/looks/all.css` 把所有人的选择变成一份样式。
 3. 后台“自定义 CSS”的第一行 `@import url("/easy/looks/all.css");` 让大家的 Fluxer 都加载它。删掉这一行，全部打扮就关掉了。
 4. Windows 应用会去掉 `@import`。所以 nginx 把 `/.well-known/fluxer`（Fluxer 的公开信息，里面有自定义 CSS）也转给 `easy` 容器，由它把第 3 步那一行换成样式本身。那一行要一字不差才换得掉。容器出错或超过 2 秒没回应时，nginx 直接用 Fluxer 的原文。
+
+新机器第一次启动前，先在 `/opt/fluxer-trial` 里执行 `install -d -m 700 -o 101 -g 101 looks`。这个目录要归 nginx 用户，否则谁都存不了。
 
 存之前，服务器拿登录令牌问 Fluxer“这是谁”，所以只能改自己的。令牌不保存，也不写日志。
 
@@ -102,6 +104,7 @@ flowchart LR
 - Fluxer 里只有 CSS，拿不到音量。所以聊天里的头像框是静止的淡光，说话时变亮。跟着音量动的只在打扮网页和老人版的通话里。
 - 语音频道列表那一行没有用户号，只能认头像网址。没传过头像的人，那一行不变。
 - 样式靠 Fluxer 写在页面上的 `data-flx` 记号找位置，升级 Fluxer 后要看一眼还在不在。
+- 资料卡特效在卡片打开时放一次，约 1 秒，然后停住。系统里开了“减少动态效果”的人只看到停住的样子。
 - 发 🎆 作回应，那条消息的回应会放大，描一圈钛金。
 
 ## 检查
@@ -124,13 +127,13 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 
 恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
 
-升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。[升级说明](https://docs.fluxer.com/operator/upgrades/)
+升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面和 `data-flx` 记号还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
 
 ## 退回旧 BabaCom
 
-1. 停掉本目录的服务：`docker compose -f compose.yaml -f compose.override.yaml stop`。
-2. 用 `cat` 把 `/opt/nch/Web/deploy/nginx.conf.before-fluxer-trial-20261222` 写回 `nginx.conf`。不要用 `mv`，否则容器看不到改动。再执行 `docker exec web-web-1 nginx -t` 和 `docker exec web-web-1 nginx -s reload`。如果 nginx 之后还改过别的，只改回 `app.beidi.games` 那一段。
-3. 删掉续期脚本 `restart-coturn-on-renew.sh`，放回 `restart-livekit-on-renew.sh.before-fluxer-20261222`（去掉后缀）。
+1. 停掉本目录的服务：`docker compose -f compose.yaml -f compose.override.yaml stop`，再执行 `systemctl disable --now fluxer-check.timer fluxer-backup-offsite.timer`，否则它们会一直报错。GitHub 上的 monitor 工作流也要停用。
+2. 在 `/opt/nch/Web/deploy/nginx.conf` 里，只把 `app.beidi.games` 的 443 那一段换成 `nginx.conf.before-fluxer-trial-20261222` 里的同一段。**不要整份写回**：2026-12-24 核对时两份已经差 374 行，旧的那份没有 `cinema.beidi.games`，写回去会弄坏别的网站。先备份，用 `cat` 写回，不要用 `mv`，否则容器看不到改动。再执行 `docker exec web-web-1 nginx -t`，通过后才执行 `docker exec web-web-1 nginx -s reload`。
+3. 在 `/etc/letsencrypt/renewal-hooks/deploy/` 里删掉 `restart-coturn-on-renew.sh`，再放回旧的：`cp -p /opt/fluxer-trial/restart-livekit-on-renew.sh.before-fluxer-20261222 /etc/letsencrypt/renewal-hooks/deploy/restart-livekit-on-renew.sh`。
 4. 启动旧服务和它的备份：
 
    ```sh
