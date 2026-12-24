@@ -1,6 +1,6 @@
 /* 老人版。颜色、字号和基本样式在 base.css。 */
-/* 能点的字：下面一条深金色的线 */
-#settings a, #mic-help .no { font-size: 24px; color: var(--ink); text-decoration: underline 2px var(--edge); text-underline-offset: 8px }
+/* 能点的字：下面一条钛金的线 */
+#settings a, #mic-help .no { font-size: 24px; color: var(--ink); text-decoration: underline 2px var(--gold); text-underline-offset: 8px }
 /* 一屏只有一个金色按钮 */
 #talk, #send, #sound, #login button, #settings button, #mic-help .yes, #toast button { flex: none; min-height: 64px; padding: 0 24px; border-radius: var(--r); background: var(--gold); color: var(--on-gold); font-size: 24px; font-weight: 600 }
 /* 只有图的按钮 */
@@ -18,7 +18,7 @@
 .line b { font-size: 24px }
 .line b, .last, .live { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .line time, .last { color: var(--sub) }
-.live, .bar p { color: var(--go); font-weight: 600 }
+.live, .bar p { color: var(--gold); font-weight: 600 }
 .last svg { width: 24px; height: 24px; vertical-align: -5px }
 .badge { min-width: 30px; padding: 0 9px; border-radius: 15px; background: var(--stop); color: #fff; font-weight: 600; line-height: 30px; text-align: center }
 .empty { padding: 0 24px; font-size: 32px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere }
@@ -29,9 +29,9 @@
 #calls { flex: none; max-height: 45%; overflow: auto; margin: 0 24px; border-bottom: var(--hair) }
 #calls:empty { display: none }
 .bar { display: flex; align-items: center; gap: 12px; padding: 0 0 12px }
-.bar .lit { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--lit) }
+.bar .lit { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--gold) }
 .bar p { flex: 1; min-width: 0; line-height: 1.4 }
-.bar button { flex: none; min-height: 60px; padding: 0 24px; border-radius: var(--r); background: var(--go); color: var(--paper); font-size: 24px; font-weight: 600 }
+.bar button { flex: none; min-height: 60px; padding: 0 24px; border-radius: var(--r); background: var(--ink); color: var(--paper); font-size: 24px; font-weight: 600 }
 #messages { flex: 1; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; padding: 24px }
 #messages > * { flex: none }
 #messages > :first-child { margin-top: auto }
@@ -45,7 +45,7 @@ article small { font-size: 20px; line-height: 1.2; color: var(--sub) }
 .more .face { height: 0; visibility: hidden }
 .more small { position: absolute; clip-path: inset(50%) }
 .bubble { max-width: 100%; font-size: 24px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere }
-.bubble a, a.bubble { display: inline-block; max-width: 100%; padding: 12px 0; color: inherit; text-decoration: underline 2px var(--edge); text-underline-offset: 6px }
+.bubble a, a.bubble { display: inline-block; max-width: 100%; padding: 12px 0; color: inherit; text-decoration: underline 2px var(--gold); text-underline-offset: 6px }
 .mine .face { display: none }
 .mine > div { align-items: flex-end; padding-left: 60px }
 .mine .bubble { padding: 10px 16px; border-radius: var(--r); background: var(--mine) }
@@ -58,32 +58,34 @@ article small { font-size: 20px; line-height: 1.2; color: var(--sub) }
 .tool { flex: none; min-width: 64px; min-height: 64px; display: grid; place-items: center }
 .tool svg { width: 36px; height: 36px }
 #talk { flex: 1; min-height: 72px; padding: 0; font-variant-numeric: tabular-nums; touch-action: none }
-#talk.on { background: #0f7a43; color: #fff }
-#talk.off { background: var(--stop) }
+#talk.on { background: var(--ink) }
+#talk.off { background: var(--stop); color: #fff }
 textarea { flex: 1; min-width: 0; min-height: 60px; max-height: 160px; padding: 13px 0; border-bottom: 2px solid; font-size: 24px; line-height: 32px; resize: none; field-sizing: content }
-textarea:focus { outline: 0; border-color: var(--edge) }
+textarea:focus { outline: 0; border-color: var(--gold) }
 #send { padding: 0 16px }
 
 /* 通话 */
-#call { padding: calc(var(--top) + 40px) 24px calc(var(--bottom) + 24px); background: var(--night); color: var(--day); box-shadow: 0 0 0 100vmax var(--night) }
-#status { margin-top: 8px; font-size: 24px; color: #cfc5b6; font-variant-numeric: tabular-nums }
+#call { padding: calc(var(--top) + 40px) 24px calc(var(--bottom) + 24px); background: var(--paper); color: var(--ink); box-shadow: 0 0 0 100vmax var(--paper) }
+#status { margin-top: 8px; font-size: 24px; color: var(--sub); font-variant-numeric: tabular-nums }
 #people { flex: 1; overflow: auto; margin: 32px -24px 0; padding: 0 24px }
 #people div { display: flex; align-items: center; gap: 20px; min-height: 84px }
 #people .face { width: 60px; height: 60px }
+#people .ava { --s: 60px }
 #people b { flex: 1; min-width: 0; font-size: 32px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-#people .marked i { border-color: var(--night) }
-#people .marked i:not(.lit) { width: 28px; height: 28px; border-width: 3px; background: var(--night) }
-#people .marked svg { width: 20px; height: 20px }
+#people .marked > i { border-color: var(--paper) }
+#people .marked > i:not(.lit) { width: 28px; height: 28px; border-width: 3px; background: var(--paper) }
+#people .marked > i svg { width: 20px; height: 20px }
 #people.many { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: max-content; align-content: start; gap: 20px 12px; padding-top: 8px }
 #people.many div { flex-direction: column; gap: 6px; min-width: 0 }
 #people.many .face { width: 64px; height: 64px }
+#people.many .ava { --s: 64px }
 #people.many b { flex: none; max-width: 100%; font-size: 20px }
 #sound { margin: 16px 0 }
 #call footer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 16px }
-#call footer button { min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 22px; background: #72675b; font-size: 24px; font-weight: 600 }
+#call footer button { min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 22px; background: var(--mine); font-size: 24px; font-weight: 600 }
 #call footer b { display: contents }
 #call footer svg { width: 40px; height: 40px }
-#call #mute.on { background: var(--day); color: var(--night) }
+#call #mute.on { background: var(--status-danger-glow); color: var(--stop) }
 #call #leave { background: var(--stop); color: #fff }
 
 /* 登录、微信、设置、麦克风：都是整页，不是浮在上面的卡片 */
@@ -106,11 +108,11 @@ input:checked::before { content: ""; width: 8px; height: 14px; margin-top: -4px;
 #mic-help p { margin-top: 32px; margin-bottom: 32px; font-size: 24px; line-height: 1.5 }
 #mic-help .yes { margin-top: auto }
 #mic-help .no { min-height: 64px; margin-top: 8px }
-#viewer { gap: 8px; padding: calc(var(--top) + 8px) 10px calc(var(--bottom) + 24px); background: var(--night); color: var(--day) }
+#viewer { gap: 8px; padding: calc(var(--top) + 8px) 10px calc(var(--bottom) + 24px); background: var(--paper); color: var(--ink) }
 #viewer .back { width: 56px; margin-left: 0 }
 #viewer img { flex: 1; min-height: 0; max-width: none; object-fit: contain }
-#toast { position: fixed; z-index: 3; left: 16px; right: 16px; bottom: calc(var(--bottom) + 116px); max-width: 528px; min-height: 64px; margin: 0 auto; padding: 12px 12px 12px 20px; border-radius: var(--r); background: var(--ink); color: var(--paper); display: flex; align-items: center; gap: 12px }
-#call:not([hidden]) ~ #toast { top: calc(var(--top) + 150px); bottom: auto; background: var(--day); color: var(--night) }
+#toast { position: fixed; z-index: 3; left: 16px; right: 16px; bottom: calc(var(--bottom) + 116px); max-width: 528px; min-height: 64px; margin: 0 auto; padding: 12px 12px 12px 20px; border-radius: var(--r); background: var(--mine); color: var(--ink); display: flex; align-items: center; gap: 12px }
+#call:not([hidden]) ~ #toast { top: calc(var(--top) + 150px); bottom: auto }
 #toast span { flex: 1 }
 #toast button { min-height: 56px; padding: 0 16px; border-radius: 12px }
 

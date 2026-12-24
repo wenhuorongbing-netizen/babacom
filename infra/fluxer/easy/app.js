@@ -278,11 +278,11 @@ function attachment(a, m) {
 $('#viewer').onclick = () => $('#viewer').close();
 const player = new Audio();
 let playing;
-const still = () => { playing?.classList.remove('on'); playing = null; };
-player.onended = player.onpause = still;
+const hush = () => { playing?.classList.remove('on'); playing = null; };
+player.onended = player.onpause = hush;
 function play(url, button) {
   if (playing === button) return player.pause();
-  still();
+  hush();
   player.src = url;
   player.play().then(() => { playing = button; button.classList.add('on'); }, e => e.name !== 'AbortError' && toast('放不出来，再点一次'));
 }
@@ -437,6 +437,7 @@ function join(guild, channel) {
   stayAwake();
   go('call');
   drawCall();
+  requestAnimationFrame(sway);
   call.slow = setTimeout(() => leave('没接通'), 20000);
 }
 async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
@@ -451,7 +452,7 @@ async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
   const listenAll = () => { for (const p of room.remoteParticipants.values()) p.trackPublications.forEach(listen); };
   const shaky = bad => () => { c.bad = bad; drawTime(); if (!bad) listenAll(); };
   room.on(E.TrackPublished, listen)
-    .on(E.TrackSubscribed, t => $('#call').append(t.attach()))
+    .on(E.TrackSubscribed, t => { $('#call').append(t.attach()); drawCall(); })
     .on(E.TrackUnsubscribed, t => t.detach().forEach(e => e.remove()))
     .on(E.ActiveSpeakersChanged, drawCall)
     .on(E.AudioPlaybackStatusChanged, () => ($('#sound').hidden = room.canPlaybackAudio))
@@ -484,6 +485,9 @@ function hangUp(why) {
   clearTimeout(c.slow);
   clearInterval(c.timer);
   c.room?.disconnect();
+  worn.clear();
+  ears?.close();
+  ears = null;
   document.querySelectorAll('#call audio').forEach(e => e.remove());
   $('#sound').hidden = true;
   lock?.release().catch(() => {});
@@ -509,13 +513,54 @@ function drawCall() {
   for (const v of voices.values()) if (v.channel_id === channel && v.user_id !== me.id) here.set(v.user_id, v.self_mute || v.mute);
   call.alone = here.size === 1;
   drawTime();
+  for (const id of worn.keys()) if (!here.has(id)) worn.delete(id);
+  const people = room ? [room.localParticipant, ...room.remoteParticipants.values()] : [];
+  const faceOf = id => wear(id, userFace(id, g), people.find(p => p.identity.split('_')[1] === id));
   $('#people').className = here.size > 6 ? 'many' : '';
   $('#people').replaceChildren(...[...here].map(([id, quiet]) => h('div', {},
-    quiet ? marked(userFace(id, g), '静音', icon('mic-off')) : loud.has(id) ? marked(userFace(id, g), '在说话') : userFace(id, g),
+    quiet ? marked(faceOf(id), '静音', icon('mic-off')) : loud.has(id) ? marked(faceOf(id), '在说话') : faceOf(id),
     h('b', {}, id === me.id ? '我' : nameOf(id, g)))));
   $('#mute').className = muted ? 'on' : '';
   $('#mute').ariaPressed = muted;
   $('#mute use').setAttribute('href', muted ? '#mic-off' : '#mic');
+}
+
+// 戴了头像框的人，框跟着他在通话里的声音动。框的画法在 style/voice.js
+const worn = new Map();
+let ears, last = 0;
+function wear(id, face, person) {
+  let w = worn.get(id);
+  if (!w) {
+    const probe = document.body.appendChild(h('i', { hidden: true })); // 每个人戴的框写在 looks/all.css 里
+    probe.setAttribute('data-flx-user-id', id);
+    probe.setAttribute('data-flx-size', 16);
+    const kind = getComputedStyle(probe).getPropertyValue('--bb-frame').trim();
+    probe.remove();
+    worn.set(id, w = {});
+    if (frames[kind]) {
+      w.ear = Object.assign(Object.create(voice), { bands: new Float32Array(16), wave: new Float32Array(2048), freq: new Float32Array(1024) });
+      w.face = frame(h('span', { className: 'ava' }, face), kind, 60, w.ear);
+    }
+  }
+  if (!w.face) return face;
+  const track = person?.getTrackPublication('microphone')?.track?.mediaStreamTrack;
+  if (track && track !== w.track) try {
+    w.track = track;
+    w.source?.disconnect();
+    w.ear.ctx = ears ??= new AudioContext();
+    if (!w.ear.meter) (w.ear.meter = new AnalyserNode(ears, { fftSize: 2048, smoothingTimeConstant: .55 })).connect(new GainNode(ears, { gain: 0 })).connect(ears.destination);
+    w.source = new MediaStreamAudioSourceNode(ears, { mediaStream: new MediaStream([track]) });
+    w.source.connect(w.ear.meter);
+  } catch {} // 读不到声音，框就静着
+  return w.face;
+}
+function sway(now) {
+  if (!call) return;
+  const dt = Math.min(.1, (now - last) / 1000);
+  last = now;
+  for (const w of worn.values()) w.ear?.read(dt);
+  for (const draw of live) draw(dt);
+  requestAnimationFrame(sway);
 }
 
 // ---------- 设置 ----------

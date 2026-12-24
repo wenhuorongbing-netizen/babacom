@@ -19,14 +19,14 @@ async function mine(r) {
   r.return(204);
 }
 
-const everyone = base => fs.readdirSync(dir).filter(name => /^\d+\.json$/.test(name)).map(name => rules(name.slice(0, -5), read(name), base)).filter(Boolean).join('\n');
+const everyone = () => fs.readdirSync(dir).filter(name => /^\d+\.json$/.test(name)).map(name => rules(name.slice(0, -5), read(name))).filter(Boolean).join('\n');
 
 function all(r) {
   r.headersOut['Cache-Control'] = 'no-cache';
-  r.return(200, `@import "looks.css";\n${everyone('')}`);
+  r.return(200, `@import "looks.css";\n${everyone()}`);
 }
 
-// Windows 应用会删掉样式里的 @import，但留下本站完整网址的图片。所以在 Fluxer 的公开信息里，把那一行换成样式本身。
+// Windows 应用会删掉样式里的 @import。所以在 Fluxer 的公开信息里，把那一行换成样式本身。
 // 出了任何错都原样返回。
 async function discovery(r) {
   const answer = await r.subrequest('/easy/looks/fluxer', { method: r.method });
@@ -34,7 +34,7 @@ async function discovery(r) {
   try {
     const info = JSON.parse(body), brand = info.app_public.branding;
     brand.custom_css = brand.custom_css.replace('@import url("/easy/looks/all.css");', () =>
-      `${fs.readFileSync('/usr/share/nginx/html/easy/looks/looks.css', 'utf8')}\n${everyone(`${info.endpoints.webapp}/easy/looks/`)}`);
+      `${fs.readFileSync('/usr/share/nginx/html/easy/looks/looks.css', 'utf8')}\n${everyone()}`);
     body = JSON.stringify(info);
   } catch {}
   // 内容变了，Fluxer 给的 ETag 和日期就不能再用

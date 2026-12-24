@@ -1,0 +1,113 @@
+@import "frames.css";
+/* 公用零件：元素库、聊天样板、音效板、打扮页都用这一份。颜色和字号在 tokens.css。 */
+[hidden] { display: none !important; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--bg-canvas); color: var(--text-secondary); font: 400 14.5px/1.6 var(--sans); -webkit-font-smoothing: antialiased; color-scheme: dark; }
+ul { list-style: none; }
+canvas, svg { display: block; }
+code, output, .clocks b, .t-stamp, .pad small, .slide { font-family: inherit; font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 1px solid var(--accent-titanium); outline-offset: 3px; }
+/* 顶光细边：1px，上亮下暗 */
+.specular { position: relative; background: var(--bg-surface-2); border-radius: var(--radius-panel); }
+.specular::before { content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; background: var(--border-specular); pointer-events: none;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; }
+.panel { background: var(--bg-surface-1); border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); }
+/* 双时区时钟 */
+.clocks { display: grid; grid-template-columns: 1fr 1fr; }
+.clocks b { display: block; font-weight: 200; line-height: 1; color: var(--text-primary); }
+.clocks span { display: flex; align-items: center; gap: 8px; }
+.clocks i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-primary); }
+.clocks .night i { background: none; box-shadow: inset 0 0 0 1px var(--text-secondary); }
+.clocks small { font-size: inherit; }
+.clocks.panel { width: 240px; }
+.clocks.panel div { padding: 14px 16px 16px; font-size: 12px; }
+.clocks.panel div + div { border-left: 1px solid var(--border-hairline); }
+.clocks.panel b { margin-top: 8px; font-size: 28px; font-weight: 400; letter-spacing: -.03em; }
+.clocks.panel small { display: none; }
+/* 图标。尺寸只有 16 和 18，描边一直是 1.5px */
+.ico { width: var(--icon-list); height: var(--icon-list); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.ico * { vector-effect: non-scaling-stroke; }
+.ico mask path { vector-effect: none; }
+.ico .duo { stroke: none; fill: currentColor; opacity: 0; transition: opacity var(--ease); }
+.dock .ico { width: var(--icon-dock); height: var(--icon-dock); }
+.ib { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--icon-idle); transition: color var(--ease), background-color var(--ease), transform var(--spring); }
+.ib.dock { width: 36px; height: 36px; border-radius: var(--radius-control); }
+button.ib:hover, .ib.is-hover { color: var(--text-primary); background: var(--bg-surface-hover); }
+button.ib:active { transform: scale(.96); }
+.ib.is-on, button.ib.is-on:hover { color: var(--accent-titanium); background: rgba(200, 169, 110, .06); }
+.is-on .ico { filter: drop-shadow(var(--accent-ambient)); }
+.ib.is-on .duo { opacity: .15; }
+.ib.is-off, button.ib.is-off:hover, button.ib.end:hover { color: var(--status-danger); background: var(--status-danger-glow); }
+.bar { display: flex; gap: 4px; width: 240px; padding: 6px; }
+.bar .ib { flex: 1; }
+/* 音效键 */
+.pad { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: space-between; align-items: center; justify-items: start; height: 84px; padding: 13px 14px 12px; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-surface-2); font-size: 13.5px; font-weight: 500; line-height: 1.4; text-align: left; color: var(--text-secondary); transition: transform var(--spring), background-color var(--ease), color var(--ease); }
+.pad .ico { grid-column: 1 / -1; width: var(--icon-dock); height: var(--icon-dock); color: var(--icon-idle); transition: color var(--ease); }
+.pad:hover .ico { color: var(--text-primary); }
+.pad.playing .ico { color: var(--accent-titanium); }
+.pad.playing .duo { opacity: .15; }
+.pad:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.pad:active { transform: scale(.96); }
+.pad.playing { color: var(--text-primary); }
+.pad small { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+.pad::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--accent-titanium); transform: scaleX(var(--p, 0)); transform-origin: left; }
+/* 文字按钮、切换、滑块 */
+.word, .swap button { padding: 0 12px; height: 36px; border-radius: var(--radius-control); font-weight: 500; white-space: nowrap; transition: color var(--ease), background-color var(--ease); }
+.word:hover, .swap button:hover { color: var(--text-primary); background: var(--bg-surface-hover); }
+.word[aria-pressed=true] { color: var(--accent-titanium); }
+.swap { white-space: nowrap; }
+.swap [aria-pressed=true] { color: var(--text-primary); }
+.rule { width: 1px; height: 20px; margin: 0 4px; background: var(--border-hairline); }
+.slide { display: flex; flex: 1; align-items: center; gap: 14px; white-space: nowrap; }
+output { font-size: 13px; text-align: right; color: var(--text-primary); }
+input[type=range] { flex: 1; min-width: 60px; height: 36px; appearance: none; background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: linear-gradient(90deg, var(--accent-titanium) calc(var(--v, 0) * 1%), rgba(255, 255, 255, .12) 0); }
+input[type=range]::-moz-range-track { height: 2px; background: rgba(255, 255, 255, .12); }
+input[type=range]::-moz-range-progress { height: 2px; background: var(--accent-titanium); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%; background: var(--text-primary); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text-primary); }
+/* 成员行和隐形铭牌：右边一层不超过 14% 的微光，加一个 12px 徽章 */
+.people { width: 240px; padding: 8px; }
+.people li { position: relative; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px 0 8px; border-radius: var(--radius-control); font-size: 13.5px; font-weight: 500; transition: background-color var(--ease); }
+.people li:hover { background: var(--bg-surface-2); }
+.people li::before { content: ""; position: absolute; inset: 0 -8px 0 45%; opacity: .14; background: radial-gradient(100% 50% at 100% 50%, var(--c, transparent), color-mix(in srgb, var(--c, transparent) 45%, transparent) 45%, transparent); }
+.people .talking { font-size: 14px; font-weight: 600; color: var(--text-speaking); }
+.people .away { color: var(--text-muted); }
+.people .away:hover { color: var(--text-secondary); }
+.people .away .ava { opacity: .35; }
+.people li > canvas { position: relative; width: 30px; height: 14px; }
+.badge { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.people .who { position: relative; }
+.people .badge { position: relative; margin-left: auto; color: var(--c); }
+
+/* 字 */
+.cap { font-size: 13px; }
+.wrong { color: var(--status-danger); }
+.t-speaking { font-size: 14px; font-weight: 600; color: var(--text-speaking); }
+.t-chat { font-size: 14.5px; line-height: 1.6; color: var(--text-chat); }
+.t-item { font-size: 13.5px; font-weight: 500; color: var(--text-secondary); }
+.t-stamp { font-size: 12px; color: var(--text-muted); }
+
+/* 顶上的切换：元素库 / 聊天主界面 */
+.tabs { display: flex; gap: 20px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.tabs a, .link { color: var(--text-secondary); text-decoration: none; transition: color var(--ease); }
+.tabs a:hover, .tabs [aria-current], .link:hover { color: var(--text-primary); }
+
+/* 试声台，见 parts.js 的 bench() */
+.console { display: flex; align-items: center; gap: 12px; padding: 10px 20px 10px 10px; font-size: 13.5px; }
+#percent { width: 3ch; }
+#db { width: 7ch; white-space: nowrap; }
+#wave { width: 98px; height: 24px; }
+@media (max-width: 1100px) {
+  .console { flex-wrap: wrap; }
+  .console .slide { order: 1; flex-basis: 60%; padding-left: 10px; }
+  .console .swap { order: 1; }
+  .console .rule { display: none; }
+  .console #wave { margin-left: auto; }
+}
+@media (max-width: 860px) {
+  .console { padding-right: 16px; }
+  .console .slide { flex-basis: 100%; padding-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }

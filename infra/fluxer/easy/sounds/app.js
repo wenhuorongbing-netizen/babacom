@@ -1,4 +1,4 @@
-// 音效板：点一下名字，同一个语音频道里的人都听到。登录和接口在 ../fluxer.js，提示和重试在 ../wide.js。
+// 音效板：点一下名字，同一个语音频道里的人都听到。登录和接口在 ../fluxer.js，提示和重试在 ../wide.js，图标和声纹在 ../style/。
 // 用的是 Fluxer 的“进场音效”：声音存在自己的账号里，官方设置页里也看得到，别人用官方客户端就能听见。
 const MOST = 8, SECONDS = 5, TIMES = 3, PER = 30000; // Fluxer 的限制：每人 8 个，每个约 5 秒，30 秒放 3 次
 const HEAVY = 30e6, LOUD = .6;
@@ -6,15 +6,25 @@ let sounds = [], joins = {}, sent = [], loaded, editing, sure, hint = '';
 
 // ---------- 听 ----------
 const peak = d => d.reduce((m, x) => Math.max(m, Math.abs(x)), .01); // 都调到差不多响
-let speaker, playing;
+let playing;
 const heard = new Map(); // 声音的 hash → 解码好的声音
-const ear = () => { speaker ??= new AudioContext(); speaker.resume(); return speaker; };
+const ear = () => { voice.open(); return voice.ctx; };
+// 一路放出来，一路进 voice 的 AnalyserNode，上面的声纹读的就是正在放的这个声音
 function hear(buffer, from = 0) {
   playing?.stop();
   playing = new AudioBufferSourceNode(ear(), { buffer });
-  playing.connect(new GainNode(speaker, { gain: LOUD / peak(buffer.getChannelData(0)) })).connect(speaker.destination);
+  const loud = playing.connect(new GainNode(voice.ctx, { gain: LOUD / peak(buffer.getChannelData(0)) }));
+  loud.connect(voice.ctx.destination);
+  loud.connect(voice.gate);
   playing.start(0, from, SECONDS);
+  return playing;
 }
+// 中间是现在，越往两边越早、越矮，半秒走到头
+const past = new Float32Array(32);
+live.push(() => {
+  past.copyWithin(1, 0); past[0] = voice.level && peak(voice.wave);
+  drawWave($('#heard canvas'), 63, t => past[Math.round(t * 31)] * (1 - t));
+});
 async function fetched(s) {
   if (!heard.has(s.hash)) heard.set(s.hash, await ear().decodeAudioData(await (await fetch(new URL(s.url).pathname)).arrayBuffer()));
   return heard.get(s.hash);
@@ -41,8 +51,12 @@ async function play(s, button) {
     draw();
     send().catch(() => failed(send));
   }
-  try { hear(await fetched(s)); } catch { return failed(async () => hear(await fetched(s))); }
-  button.animate({ backgroundSize: ['0 6px', '100% 6px'] }, s.duration_ms);
+  let sound;
+  try { sound = hear(await fetched(s)); } catch { return failed(async () => hear(await fetched(s))); }
+  // 键底下 2px 的进度条，声音多长走多久
+  button.classList.add('playing');
+  const bar = button.animate({ transform: ['scaleX(0)', 'scaleX(1)'] }, { duration: sound.buffer.duration * 1000, pseudoElement: '::after' });
+  sound.onended = () => { bar.cancel(); button.classList.remove('playing'); };
 }
 
 // ---------- 画面 ----------
@@ -58,19 +72,36 @@ function draw() {
   if (state === last) return; // 没有变化就不重画，免得按钮丢掉焦点
   last = state;
   $('#board').className = editing ? 'editing' : '';
+  const full = sounds.length >= MOST, glyph = s => icon(starters[s.name] ? s.name : '声音');
   $('#board').replaceChildren(...sounds.map(s => {
-    const word = h('button', { className: 'word' }, s.name);
-    word.onclick = () => (editing ? fetched(s).then(b => hear(b), () => failed(async () => hear(await fetched(s)))) : play(s, word));
-    return h('div', {}, word, ...(editing ? [
-      text(join === s.id ? '进场不放了' : '进场时放', () => choose(join === s.id ? null : s)),
-      text('改名', () => rename(s)),
-      text(sure === s.id ? '真的删掉' : '删掉', () => (sure === s.id ? drop(s) : (sure = s.id, draw()))),
-    ] : [join === s.id && h('small', {}, '进场')]));
-  }));
-  const full = sounds.length >= MOST;
-  $('#acts').replaceChildren(...(editing ? [text('好了', () => { editing = sure = undefined; draw(); })] : [
-    h('button', { className: 'gold', disabled: !!(busy || full), onclick: more }, full ? `满 ${MOST} 个了` : '加声音'),
+    if (!editing) {
+      const pad = h('button', { className: 'pad' });
+      pad.innerHTML = glyph(s);
+      pad.append(h('span', {}, s.name), h('small', {}, (s.duration_ms / 1000).toFixed(1) + ' 秒'));
+      if (join === s.id) { pad.insertAdjacentHTML('beforeend', icon('进场')); pad.lastChild.classList.add('join'); pad.title = '进语音时放这个'; }
+      pad.onclick = () => play(s, pad);
+      return pad;
+    }
+    const again = text(join === s.id ? '进场不放了' : '进场时放', () => choose(join === s.id ? null : s)), gone = text(sure === s.id ? '真的删掉' : '删掉', () => (sure === s.id ? drop(s) : (sure = s.id, draw())));
+    again.classList.toggle('on', join === s.id);
+    gone.classList.toggle('sure', sure === s.id);
+    return h('div', {}, line(glyph(s), s.name, () => fetched(s).then(b => hear(b), () => failed(async () => hear(await fetched(s))))), again, text('改名', () => rename(s)), gone);
+  }), ...(editing || full ? [] : [free()]));
+  $('#acts').replaceChildren(...(editing ? [h('button', { className: 'gold', onclick() { editing = sure = undefined; draw(); } }, '好了')] : [
     sounds.length > 0 && text('整理', () => { editing = true; draw(); })].filter(Boolean)));
+}
+// 一行：图标和名字，点了就听
+function line(glyph, name, onclick) {
+  const b = h('button', { type: 'button', className: 'line', onclick });
+  b.innerHTML = glyph;
+  b.append(h('span', {}, name));
+  return b;
+}
+function free() {
+  const b = h('button', { className: 'pad free', disabled: !!busy, onclick: more });
+  b.innerHTML = icon('加');
+  b.append(h('span', {}, '加声音'), h('small', {}, `${sounds.length} / ${MOST}`));
+  return b;
 }
 setInterval(draw, 1000);
 
@@ -90,7 +121,7 @@ async function rename(s) {
 // ---------- 加声音 ----------
 function more() {
   $('#ready').replaceChildren(...Object.keys(starters).filter(n => !sounds.some(s => s.name === n)).map(name => h('li', {},
-    h('button', { className: 'word', onclick: async () => hear(await starters[name]()) }, name),
+    line(icon(name), name, async () => hear(await starters[name]())),
     text('放进来', async () => { $('#more').close(); add(name, await starters[name]()); }))));
   $('#more').showModal();
 }
@@ -139,6 +170,7 @@ function ask(name, buffer) {
   $('#from').value = 0;
   $('#try').hidden = !buffer;
   $('#try').onclick = $('#from').onchange = () => hear(buffer, Number($('#from').value));
+  ($('#from').oninput = () => { const v = Number($('#from').value); $('#at').textContent = v.toFixed(1) + ' 秒'; $('#from').style.setProperty('--v', spare ? v / spare * 100 : 0); })();
   $('#edit').returnValue = '';
   $('#edit').showModal();
   return new Promise(done => ($('#edit').onclose = () => { playing?.stop(); done($('#edit').returnValue === 'ok' && $('#name').value.trim()); }));
