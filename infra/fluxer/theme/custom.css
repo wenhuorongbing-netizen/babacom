@@ -21,7 +21,7 @@ html #fluxer-boot-shell.fluxer-boot-auth[data-mobile] {
 .fluxer-boot-auth :is(.fluxer-boot-auth-card, .fluxer-boot-auth-mmain) {
 	visibility: hidden;
 }
-/* No starry sky, no floating card */
+/* No starry sky */
 html.auth-page,
 html.auth-page body,
 .auth-page [class*="AuthLayout.module__"]:is([class*="scrollerWrapper"], [class*="__container"], [class*="characterBackground"], [class*="mobileContainer"], [class*="formSide"]) {
@@ -31,10 +31,16 @@ html.auth-page body,
 .auth-page [class*="AuthLayout.module__"]::after {
 	content: none;
 }
+/* One quiet card: a hairline, and a slightly lighter edge on top */
 .auth-page flx-auth-card-surface {
-	border: 0;
-	border-radius: 0;
+	border: 1px solid rgb(255 255 255 / 0.06);
+	border-top-color: rgb(255 255 255 / 0.16);
+	border-radius: 0.75rem;
+	background: #101114;
 	box-shadow: none;
+}
+.auth-page flx-auth-card-surface [class*="AuthLayout.module__"][class] {
+	background: transparent;
 }
 /* Everything starts at the left edge */
 .auth-page [class*="AuthBrandPanel.module__brand"],
@@ -65,28 +71,28 @@ html.auth-page body,
 	font-size: 1.25rem;
 	line-height: 1.5;
 }
-/* A field is a line to write on. The line is 3:1 or better (Fluxer: 1.4:1) */
+/* A field is a dark well with a hairline that turns titanium while you type */
 .auth-page input[class*="FormInput.module__minHeight"]:where([type="text"], [type="password"], [type="email"]) {
 	min-height: 3.5rem;
-	padding-inline-start: 0;
-	border-width: 0 0 2px;
-	border-radius: 0;
-	background: transparent;
+	padding-inline-start: 0.875rem;
+	border-width: 1px;
+	border-radius: 0.5rem;
+	background: #090a0c;
 }
 .auth-page input:where([type="text"], [type="password"], [type="email"]) {
-	border-color: var(--focus-primary);
+	border-color: rgb(255 255 255 / 0.14);
 }
 .auth-page input:is([type="text"], [type="password"], [type="email"]):not([class*="module__error"]):focus {
-	border-color: var(--text-primary);
+	border-color: #c8a96e;
 }
 /* At 20px the start of the recovery key scrolls out of view */
 .auth-page input[name="recovery_key"][class] {
 	font-size: 1rem;
 	letter-spacing: 0;
 }
-/* The browser's own fill colour would draw the box again */
+/* Not the browser's own fill colour */
 .auth-page input:autofill {
-	box-shadow: inset 0 0 0 9rem var(--background-secondary);
+	box-shadow: inset 0 0 0 9rem #090a0c;
 	-webkit-text-fill-color: var(--text-primary);
 }
 /* 44px buttons (Fluxer: 36px). The first choice on the page: 56px, 20px text */
@@ -114,7 +120,7 @@ html.auth-page body,
 	background: transparent;
 	text-align: start;
 }
-/* The one titanium button: 56px, full width */
+/* The one main button: 56px, full width */
 .auth-page [class*="Button.module__button"][type="submit"] {
 	flex: 1;
 	min-height: 3.5rem;
@@ -143,10 +149,10 @@ html.auth-page body,
 	text-decoration: underline 2px var(--focus-primary) !important;
 	text-underline-offset: 0.4em;
 }
-/* The back arrow stands in front of the name, 44px. On a phone the name moves over for it */
+/* The back arrow stands in front of the name, 44px. The name moves over for it */
 .auth-page [data-flx="auth.flow.auth-floating-back-button.button.back"] {
 	top: 2.25rem;
-	inset-inline-start: -0.25rem;
+	inset-inline-start: 1.625rem;
 	width: 2.75rem;
 	height: 2.75rem;
 	border-color: transparent;
@@ -156,12 +162,26 @@ html.auth-page body,
 	top: -3.6rem;
 	inset-inline-start: -0.75rem;
 }
-.auth-page.mobile-layout:has([data-flx="auth.flow.auth-floating-back-button.button.back"]) [data-flx="auth.components.auth-brand-panel.wordmark"] {
+.auth-page:has([data-flx="auth.flow.auth-floating-back-button.button.back"]) [data-flx="auth.components.auth-brand-panel.wordmark"] {
 	margin-inline-start: 2rem;
 }
 /* Round the square app icon beside the form */
 .auth-page [data-flx="auth.components.auth-brand-panel.logo"] {
 	border-radius: 22%;
+}
+
+/* Main buttons, here and in the app: a titanium line on dark, never a solid block. It lights up only while pressed */
+html:is(.theme-dark, .auth-page) [class*="Button.module__button"][class*="module__primary"] {
+	border: 1px solid rgb(200 169 110 / 0.5) !important;
+	background: linear-gradient(rgb(200 169 110 / 0.14) 0 0) #17191e !important;
+	color: #c8a96e !important;
+	transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+html:is(.theme-dark, .auth-page) [class*="Button.module__button"][class*="module__primary"]:hover {
+	border-color: #c8a96e !important;
+}
+html:is(.theme-dark, .auth-page) [class*="Button.module__button"][class*="module__primary"]:active {
+	box-shadow: 0 0 16px rgb(200 169 110 / 0.24);
 }
 
 /* ---- Main interface ---- */
@@ -207,16 +227,23 @@ html.theme-dark [class*="module__textareaOuterRow"]::after {
 	box-shadow: none;
 	mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
+/* A person's card: one dark plate, a hairline, a lighter edge on top */
+html.theme-dark :is([data-flx$=".profile-card-layout.profile-card"], [data-flx="user.user-profile-modal.div"]) {
+	--background-primary: #101114;
+	--profile-card-border-width: 1px;
+	border-width: 1px !important;
+	border-color: rgb(255 255 255 / 0.16) rgb(255 255 255 / 0.06) rgb(255 255 255 / 0.06) !important;
+}
 /* Times and people who are away stay dim until the pointer is on them */
 html.theme-dark [class*="Message.module__"]:is([class*="messageTimestamp"], [class*="systemMessageTimestamp"], [class*="editedTimestamp"]) {
-	color: #4b505a;
+	color: #636a76;
 	transition: color 150ms ease-out;
 }
 html.theme-dark [class*="Message.module__message"]:hover [class*="Message.module__"]:is([class*="messageTimestamp"], [class*="systemMessageTimestamp"], [class*="editedTimestamp"]) {
 	color: #8b909a;
 }
 html.theme-dark [class*="MemberListItem.module__buttonOffline"]:not([aria-expanded="true"]) {
-	color: #4b505a;
+	color: #636a76;
 	opacity: 1;
 	transition: color 150ms ease-out, background-color 150ms ease-out;
 }
@@ -238,6 +265,10 @@ html.theme-dark [class*="MemberListItem.module__buttonOffline"]:hover {
 	border-radius: 50%;
 	outline: 0;
 	box-shadow: 0 0 0 2px #c8a96e, 0 0 12px 4px rgb(200 169 110 / 0.16);
+}
+/* In a call every tile is the same dark. Fluxer paints it in the person's own colour, which outshines whoever is speaking */
+html.theme-dark [class*="VoiceCallView.module__lkParticipantPlaceholder"] {
+	background-color: #17191e !important;
 }
 /* The store advert for the Fluxer app. Every other bar at the top stays */
 [style*="--brand-primary"]:has([data-flx^="app.nagbar-button"] ~ [data-flx^="app.nagbar-button"]) {
@@ -292,4 +323,9 @@ html.theme-dark [data-flx$="voice-active-header-wrapper"]:has([data-flx$="voice-
 	min-height: 3.5rem;
 	border-radius: 0.5rem;
 	font-size: 1.25rem;
+}
+
+/* 没传横幅的人，名片顶上只留一点自己的颜色，不是整块亮色 */
+[class*="ProfileCardBanner.module__banner___"]:not([style*="url("]) {
+	background-image: linear-gradient(rgb(16 17 20 / 0.78) 0 0) !important;
 }
