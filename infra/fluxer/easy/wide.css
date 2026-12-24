@@ -4,6 +4,11 @@ header { display: flex; align-items: center; gap: 32px; height: 56px; padding: 0
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--text-primary); text-decoration: none; }
 .brand svg { width: 18px; height: 18px; fill: currentColor; }
 header > .link { margin-left: auto; font-size: 13px; }
+/* 现在这一页下面有一条细线，换页时滑过去 */
+.tabs a { position: relative; line-height: 56px; }
+.tabs [aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: var(--text-primary); view-transition-name: tab; }
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+::view-transition-group(tab) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.3, 1.35, .5, 1); }
 main { max-width: 960px; margin: 0 auto; padding: 16px 24px calc(48px + env(safe-area-inset-bottom)); }
 #net { padding: 8px 24px; font-size: 13px; text-align: center; color: var(--status-danger); background: var(--status-danger-glow); }
 #net:not([hidden]) ~ main { opacity: .4; pointer-events: none; }

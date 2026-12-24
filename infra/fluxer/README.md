@@ -82,10 +82,11 @@ flowchart LR
 - 对方用 P2P 打来，在老人版接听后会自动改走服务器。
 - 颜色只写在 `style/tokens.css`，所有网页都引用它。`custom.css`、`looks/looks.css` 和 `looks/looks.js` 是给 Fluxer 用的，引用不了，里面的色值要手动改成一样。
 - `fluxer.js` 是老人版、音效板和打扮共用的：登录、接口、实时连接。`base.css` 只给老人版：大字和版式。`wide.js` 和 `wide.css` 给音效板和打扮用：版式、提示和出错重试。
-- `style/parts.css`、`parts.js` 是按钮、图标、开关这些零件，`voice.js` 是声纹和四款头像框，由一个 `AnalyserNode` 的真实音量驱动。音效板和打扮直接用它们。
+- `style/parts.css`、`parts.js` 是按钮、图标、开关这些零件，`voice.js` 是声纹和四款头像框，由一个 `AnalyserNode` 的真实音量驱动。声纹每根上面的点是峰值：停 120 毫秒再落回来。音效板和打扮直接用它们。
 - 零件样板和聊天主界面样板在 `samples/`，只给验收看，不传到服务器。声音是真的，人和消息是假的。在 `infra/fluxer/` 里运行 `python -m http.server`，再打开 `http://localhost:8000/samples/`。这样看的是系统字体，因为 Fluxer 的字体文件不在仓库里。
 - `style/fonts.css` 用的是 Fluxer 自带的字体文件，升级 Fluxer 后文件名会变，要重抄一次；不抄就退回系统字体。
 - “音效板”用的是 Fluxer 的“入场音效”，声音存在每个人自己的账号里。每人最多 8 个，每个最长 5 秒，每人每个频道 30 秒放 3 次，这些是 Fluxer 的限制。
+- 音效板最下面的“按键声”默认关，只记在这台设备上，只有自己听得到。声音是 `wide.js` 现算的，没有音频文件。
 - 改完把 `easy/` 传到服务器的 `/opt/fluxer-trial/easy`，不用重启。改了 `looks/looks.js`、`looks-server.js` 或 `easy.conf` 要重启 `easy` 容器。
 
 ## 私聊通话默认走直连

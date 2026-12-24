@@ -99,7 +99,7 @@ function draw() {
   }), ...(editing || full ? [] : [free()]));
   $('#acts').replaceChildren(...(editing ? [h('button', { className: 'main', onclick() { editing = sure = undefined; draw(); } }, '好了')] : [
     sounds.length > 0 && tidy()].filter(Boolean)));
-  $('#hint').hidden = editing || !sounds.length;
+  $('#foot').hidden = editing || !sounds.length;
 }
 function tidy() {
   const b = h('button', { className: 'ghost', onclick() { editing = true; draw(); } });
@@ -125,8 +125,15 @@ setInterval(draw, 1000);
 addEventListener('keydown', e => {
   if (e.key === 'Escape') return void playing?.stop();
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || $('dialog[open]') || $('#board').disabled || !$('#net').hidden) return;
-  if (/^[1-8]$/.test(e.key)) document.querySelectorAll('.pad:not(.free)')[e.key - 1]?.click();
+  const pad = /^[1-8]$/.test(e.key) && document.querySelectorAll('.pad:not(.free)')[e.key - 1];
+  if (!pad) return;
+  if (!still) pad.animate({ transform: ['scale(.96)', 'none'] }, { duration: 320, easing: 'cubic-bezier(.3, 1.6, .5, 1)' });
+  pad.click();
 });
+// 按键声的开关
+const lamp = () => { $('#click').setAttribute('aria-checked', clicky); $('#click b').textContent = clicky ? '开' : '关'; };
+$('#click').onclick = () => { clicky = !clicky; localStorage.setItem('click', clicky ? 'on' : ''); lamp(); click(); };
+lamp();
 
 // ---------- 整理 ----------
 const choose = s => act(async () => {

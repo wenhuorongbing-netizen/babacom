@@ -48,7 +48,7 @@ function card(kind) {
 
 // ---------- 下面：挑 ----------
 function pick(k, v, ...inside) {
-  return h('button', { type: 'button', className: 'pick', ariaPressed: String(look[k] === v), onclick() { look[k] = v; draw(); $(`#${k} [aria-pressed=true]`).focus({ preventScroll: true }); } }, ...inside);
+  return h('button', { type: 'button', className: 'pick', kind: v, ariaPressed: String(look[k] === v), onclick() { look[k] = v; draw(); } }, ...inside);
 }
 const none = (k, ...inside) => pick(k, undefined, ...inside, h('b', {}, '不要'));
 function choices() {
@@ -63,7 +63,7 @@ function draw() {
   if (!look) return;
   sheet.replaceSync(css([[me.id, { ...clean(look), effect: undefined }], ...Object.keys(effects).map(k => [k, { effect: k }])]));
   show();
-  choices();
+  for (const k of ['frame', 'plate', 'badge', 'effect']) slide($('#' + k), b => b.kind === look[k]);
   $('#acts').replaceChildren(
     h('button', { className: 'main', disabled: !!busy || same(), onclick: save }, same() && worn() ? '穿着呢' : '换上'),
     ...(same() ? [worn() && h('small', {}, '别人五分钟内看到')].filter(Boolean) : [text('不换了', () => { look = { ...saved }; draw(); })]));
@@ -72,13 +72,14 @@ const save = () => act(async () => { const now = clean(look); await mine('PUT', 
 window.draw = draw; // wide.js 在出错和重试之后调用
 
 async function load() {
-  if (look) { chat(); return draw(); }
+  if (look) { chat(); choices(); return draw(); }
   try { saved = clean(await mine('GET')); } catch { return broken(); }
   look = { ...saved };
   clearTimeout(slow);
   note();
   $('#look').hidden = false;
   chat();
+  choices();
   draw();
 }
 Object.assign(page, { signedOut(rejected) { look = undefined; start(rejected); }, READY: load }); // 换了账号就重新读
