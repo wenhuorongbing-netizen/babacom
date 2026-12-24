@@ -131,6 +131,7 @@ h3 small { font-size: 12px; font-variant-numeric: tabular-nums; }
 }
 @media (max-width: 600px) {
   main { --side: 16px; }
+  #stream { padding-inline: var(--side); }
   .msg { column-gap: 12px; }
   #dock { bottom: calc(12px + env(safe-area-inset-bottom)); }
   #jump { display: none; }
