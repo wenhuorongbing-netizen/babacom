@@ -1,21 +1,22 @@
 @import url("/easy/looks/all.css");
-/* BabaCom: sign-in pages, then the main interface. Admin panel > Public App Identity > Custom CSS. */
+/* BabaCom: sign-in pages, then the main interface. Admin panel > Public App Identity > Custom CSS.
+   The colours are those of ../easy/style/tokens.css. */
 
 /* ---- Sign-in pages ---- */
 /* The dark colours of /easy/ on one flat sheet. Fluxer draws these pages dark for everyone. */
 html.auth-page {
-	--background-secondary: #1c1712;
-	--form-surface-background: #2b241c;
-	--background-modifier-accent: #3d352c;
-	--text-primary: #f5efe4;
-	--text-secondary: #d9cfc0;
-	--text-tertiary: #b9ae9f;
-	--text-link: #f5efe4;
-	--focus-primary: #ca8a04;
+	--background-secondary: #090a0c;
+	--form-surface-background: #17191e;
+	--background-modifier-accent: #1e2128;
+	--text-primary: #f3f4f6;
+	--text-secondary: #e5e7eb;
+	--text-tertiary: #8b909a;
+	--text-link: #f3f4f6;
+	--focus-primary: #c8a96e;
 }
 /* The placeholder before the app has loaded: the same plain sheet */
 html #fluxer-boot-shell.fluxer-boot-auth[data-mobile] {
-	background: #1c1712;
+	background: #090a0c;
 }
 .fluxer-boot-auth :is(.fluxer-boot-auth-card, .fluxer-boot-auth-mmain) {
 	visibility: hidden;
@@ -89,7 +90,7 @@ html.auth-page body,
 }
 .auth-page :is([data-flx$="auth-login-method-picker.button.email"], [class*="methodChoiceLink"]) {
 	min-height: 3.5rem;
-	border-radius: 0.75rem;
+	border-radius: 0.5rem;
 	font-size: 1.25rem;
 	line-height: 1.5;
 }
@@ -108,11 +109,11 @@ html.auth-page body,
 	background: transparent;
 	text-align: start;
 }
-/* The one gold button: 56px, full width */
+/* The one titanium button: 56px, full width */
 .auth-page [class*="Button.module__button"][type="submit"] {
 	flex: 1;
 	min-height: 3.5rem;
-	border-radius: 0.75rem;
+	border-radius: 0.5rem;
 	font-size: 1.25rem;
 	line-height: 1.5;
 }
@@ -159,31 +160,79 @@ html.auth-page body,
 }
 
 /* ---- Main interface ---- */
-/* The colours of /easy/ for the dark theme. A person's own theme still wins. */
+/* Four steps of dark, told apart by brightness alone. A person's own theme still wins. */
 html.theme-dark:not(.auth-page) {
-	--background-primary: #15110d;
-	--background-secondary: #1c1712;
-	--background-secondary-lighter: #1c1712;
-	--background-secondary-alt: #241e17;
-	--background-tertiary: #2b241c;
-	--background-channel-header: #1c1712;
-	--background-header-primary: #2b241c;
-	--background-header-secondary: #2b241c;
-	--background-header-primary-hover: #3d352c;
-	--background-textarea: #1c1712;
-	--composer-surface-color: #1c1712;
-	--form-surface-background: #2b241c;
-	--guild-list-foreground: #2b241c;
-	--guilds-layout-item-bg: #2b241c;
-	--guild-badge-surface: #1c1712;
-	--text-primary: #f5efe4;
-	--text-secondary: #e6ddcf;
-	--text-chat: #f5efe4;
-	--text-primary-muted: #d9cfc0;
-	--text-chat-muted: #d9cfc0;
-	--text-tertiary: #b9ae9f;
-	--text-tertiary-muted: #b9ae9f;
-	--text-tertiary-secondary: #b9ae9f;
+	--background-primary: #090a0c;
+	--background-secondary: #101114;
+	--background-secondary-lighter: #090a0c;
+	--background-secondary-alt: #17191e;
+	--background-tertiary: #17191e;
+	--background-channel-header: #090a0c;
+	--background-header-primary: #17191e;
+	--background-header-secondary: #17191e;
+	--background-header-primary-hover: #1e2128;
+	--background-textarea: #17191e;
+	--background-modifier-hover: #1e2128;
+	--background-modifier-selected: #1e2128;
+	--composer-surface-color: #090a0c;
+	--form-surface-background: #17191e;
+	--guild-list-foreground: #17191e;
+	--guilds-layout-item-bg: #17191e;
+	--guild-badge-surface: #101114;
+	--border-color: rgb(255 255 255 / 0.06);
+	--text-primary: #f3f4f6;
+	--text-secondary: #e5e7eb;
+	--text-chat: #e5e7eb;
+	--text-primary-muted: #8b909a;
+	--text-chat-muted: #8b909a;
+	--text-tertiary: #8b909a;
+	--text-tertiary-muted: #8b909a;
+	--text-tertiary-secondary: #8b909a;
+	--voice-status-success: #c8a96e;
+	--stage-speaking: #c8a96e;
+}
+/* The people on the right sit on the same step as the channels on the left */
+html.theme-dark [class*="MemberListContainer.module__"] {
+	--background-secondary-lighter: #101114;
+}
+/* The message box: a glass edge, lit from above. No blur, because Fluxer never puts messages behind the box */
+html.theme-dark [class*="module__textareaOuterRow"]::after {
+	padding: 1px;
+	background: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.02));
+	box-shadow: none;
+	mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* Times and people who are away stay dim until the pointer is on them */
+html.theme-dark [class*="Message.module__"]:is([class*="messageTimestamp"], [class*="systemMessageTimestamp"], [class*="editedTimestamp"]) {
+	color: #4b505a;
+	transition: color 150ms ease-out;
+}
+html.theme-dark [class*="Message.module__message"]:hover [class*="Message.module__"]:is([class*="messageTimestamp"], [class*="systemMessageTimestamp"], [class*="editedTimestamp"]) {
+	color: #8b909a;
+}
+html.theme-dark [class*="MemberListItem.module__buttonOffline"]:not([aria-expanded="true"]) {
+	color: #4b505a;
+	opacity: 1;
+	transition: color 150ms ease-out, background-color 150ms ease-out;
+}
+html.theme-dark [class*="MemberListItem.module__buttonOffline"]:not([aria-expanded="true"]) img {
+	opacity: 0.4;
+}
+html.theme-dark [class*="MemberListItem.module__buttonOffline"]:hover {
+	color: #8b909a;
+}
+/* Whoever is speaking: Fluxer sets these classes from the real sound. A titanium ring and a still glow, no loop */
+[class*="AvatarWithPresence.module__container"],
+[class*="VoiceParticipantAvatarList.module__stackAvatar"],
+[class*="VoiceParticipantTile.module__avatarRing"] {
+	transition: box-shadow 150ms ease-out;
+}
+[class*="module__containerSpeaking"],
+[class*="module__stackAvatarSpeaking"],
+[class*="module__avatarRingSpeaking"] {
+	border-radius: 50%;
+	outline: 0;
+	box-shadow: 0 0 0 2px #c8a96e, 0 0 12px 4px rgb(200 169 110 / 0.16);
 }
 /* The store advert for the Fluxer app. Every other bar at the top stays */
 [style*="--brand-primary"]:has([data-flx^="app.nagbar-button"] ~ [data-flx^="app.nagbar-button"]) {
@@ -226,7 +275,7 @@ html.theme-dark [data-flx="app.user-area.user-area-inner.section"] {
 	background: var(--background-secondary);
 	box-shadow: none;
 }
-/* A voice channel nobody opened yet is a sheet with one button. A running call stays black */
+/* A voice channel nobody opened yet is a sheet with one button. A running call keeps its own black */
 html.theme-dark [data-flx$="voice-active-header-wrapper"]:has([data-flx$="voice-join-empty-state"]),
 html.theme-dark [data-flx$="voice-channel-join-empty-state.voice-join-empty-state"] {
 	background: var(--background-secondary);
@@ -236,6 +285,6 @@ html.theme-dark [data-flx$="voice-active-header-wrapper"]:has([data-flx$="voice-
 }
 [data-flx$="voice-channel-join-empty-state.button.join"] {
 	min-height: 3.5rem;
-	border-radius: 0.75rem;
+	border-radius: 0.5rem;
 	font-size: 1.25rem;
 }
