@@ -87,6 +87,10 @@ else
     if [ "$age" -ge $((MAX_BACKUP_HOURS * 3600)) ]; then warn "最新的备份是 $((age / 3600)) 小时前的，超过 ${MAX_BACKUP_HOURS} 小时"
     else ok "最新的备份是 $((age / 3600)) 小时前的，$((size / 1024)) KB"; fi
 fi
+# 异地备份失败时，本机备份照样是新的，所以要单独看。没装这个定时器也算不正常。
+if ! systemctl is-active -q fluxer-backup-offsite.timer; then warn "异地备份的定时器没有在运行"
+elif systemctl is-failed -q fluxer-backup-offsite.service; then warn "上一次异地备份失败，原因看 journalctl -u fluxer-backup-offsite"
+else ok "上一次异地备份没有失败"; fi
 
 # 6. 注册：账号 ID 自带创建时间，毫秒 = (id >> 22) + 1420070400000（Fluxer 源码的 FLUXER_EPOCH）。
 # 有任何一行 ID 认不出来就报 WARN，免得升级后格式变了还显示 0。
