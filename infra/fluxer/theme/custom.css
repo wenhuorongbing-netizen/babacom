@@ -79,6 +79,11 @@ html.auth-page body,
 .auth-page input:is([type="text"], [type="password"], [type="email"]):not([class*="module__error"]):focus {
 	border-color: var(--text-primary);
 }
+/* At 20px the start of the recovery key scrolls out of view */
+.auth-page input[name="recovery_key"][class] {
+	font-size: 1rem;
+	letter-spacing: 0;
+}
 /* The browser's own fill colour would draw the box again */
 .auth-page input:autofill {
 	box-shadow: inset 0 0 0 9rem var(--background-secondary);
