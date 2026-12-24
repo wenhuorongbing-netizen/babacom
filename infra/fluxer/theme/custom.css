@@ -213,8 +213,19 @@ html.theme-dark:not(.auth-page) {
 	--text-tertiary: #8b909a;
 	--text-tertiary-muted: #8b909a;
 	--text-tertiary-secondary: #8b909a;
+	--status-online: #34d399;
+	--scrollbar-thumb-bg: rgb(255 255 255 / 0.12);
+	--scrollbar-thumb-bg-hover: rgb(255 255 255 / 0.24);
 	--voice-status-success: #c8a96e;
 	--stage-speaking: #c8a96e;
+}
+/* Scroll bars float over the page, 4px wide */
+html.theme-dark [class*="ScrollerTrack.module__vertical"] [class*="ScrollerTrack.module__thumb"] {
+	width: 4px;
+}
+/* The arrow in front of "welcome" is not a status, so it is not green */
+html.theme-dark [class*="GuildJoinMessage.module__icon"] {
+	color: #8b909a;
 }
 /* The people on the right sit on the same step as the channels on the left */
 html.theme-dark [class*="MemberListContainer.module__"] {
@@ -226,6 +237,11 @@ html.theme-dark [class*="module__textareaOuterRow"]::after {
 	background: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.02));
 	box-shadow: none;
 	mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* The button on a person's card: the same edge lit from above, titanium only in the words and under the pointer */
+html.theme-dark :is([data-flx^="user.user-profile-popout.button"], [data-flx^="user.user-profile-modal.render-action-buttons"])[class*="module__primary"] {
+	border-color: transparent !important;
+	background: linear-gradient(#17191e 0 0) padding-box, linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.05)) border-box, #17191e !important;
 }
 /* A person's card: one dark plate, a hairline, a lighter edge on top */
 html.theme-dark :is([data-flx$=".profile-card-layout.profile-card"], [data-flx="user.user-profile-modal.div"]) {
@@ -283,6 +299,7 @@ html.theme-dark [class*="VoiceCallView.module__lkParticipantPlaceholder"] {
 	[data-flx="channel.friends.empty-state-view.subtitle"],
 	[data-flx="channel.direct-message.dm-friends-view.title-section"],
 	[data-flx="channel.direct-message.dm-friends-view.divider"],
+	[data-flx="voice.voice-connection-status.voice-connection-status-inner.connection-id-row"],
 	[data-flx="channel.channel-header.overflow-slot.favorites"],
 	[data-flx="channel.channel-header.icon-button-mobile.toggle-favorite"],
 	[data-flx="app.user-area.user-area-inner.user-status"]:has([data-flx="app.user-area.user-area-inner.user-status-label"]),
