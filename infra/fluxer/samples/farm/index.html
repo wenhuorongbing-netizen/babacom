@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>农场美术 · 夜田</title>
+<link rel="icon" href="../../easy/icon.png">
+<link rel="stylesheet" href="../../easy/style/tokens.css">
+<link rel="stylesheet" href="../../easy/style/parts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>夜田</h1><p>农场的美术元素。还不是游戏。</p></header>
+
+<section id="ways">
+  <div class="head"><h2>三种画法</h2><p>形状和光一样，只换上色。</p></div>
+  <div class="three"></div>
+</section>
+
+<section id="scene">
+  <div class="head"><h2>摆在一起</h2><div class="swap picks" role="group" aria-label="光"><button type="button" data-light="0">白天</button><button type="button" data-light="50">黄昏</button><button type="button" data-light="100">夜晚</button></div><label class="slide"><input type="range" id="light" min="0" max="100" value="100" aria-label="光，从白天到夜晚"></label></div>
+  <canvas id="field" role="img" aria-label="8 乘 8 的示例农场"></canvas>
+  <p class="cap" id="count"></p>
+</section>
+
+<section id="crops">
+  <div class="head"><h2>作物</h2><p>金色只表示能收了。</p><button type="button" class="word" id="grey" aria-pressed="false">看灰度</button></div>
+  <div class="rows"></div>
+</section>
+
+<section id="things">
+  <div class="head"><h2>地和物件</h2></div>
+  <div class="shelf"></div>
+</section>
+
+<section id="acts">
+  <div class="head"><h2>操作</h2><p>点一下看动作。每个 0.28 秒，做完就停。</p></div>
+  <div class="try"><canvas id="plot" role="img" aria-label="一块试种的地"></canvas><div class="keys"></div></div>
+</section>
+
+<section id="colors">
+  <div class="head"><h2>颜色</h2><p>作物 8 色。地和物件用界面已有的灰。</p></div>
+  <div class="swatches"></div>
+</section>
+<script type="module" src="app.js"></script>
+</body>
+</html>
