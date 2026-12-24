@@ -9,9 +9,10 @@
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
 | `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是几个网页共用的设计元素；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)。需求见 [PRD](../../docs/PRD.md) |
 | `easy.conf`、`looks-server.js` | 上面这些网页的 nginx 设置，和“打扮”的读和存 |
+| `login.conf`、`login-server.js`、`login.env.example` | [Discord 登录](#discord-登录)服务的 nginx 设置、代码和配置模板 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 
-nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `172.18.0.1:8764`，配置见 [`nginx.conf.example`](nginx.conf.example)。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
+nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `172.18.0.1:8764`，`/oidc/` 转给 `172.18.0.1:8765`，配置见 [`nginx.conf.example`](nginx.conf.example)。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
 
 ## 架构
 
@@ -122,6 +123,40 @@ Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的
 - 样式靠 Fluxer 写在页面上的 `data-flx` 记号找位置，升级 Fluxer 后要看一眼还在不在。
 - 资料卡特效在卡片打开时放一次，约 1 秒，然后停住。系统里开了“减少动态效果”的人只看到停住的样子。
 - 发 🎆 作回应，那条消息的回应会放大，描一圈钛金。
+
+## Discord 登录
+
+Fluxer 只能接一个 OpenID Connect 登录服务，不能直接接 Discord。`login` 容器夹在中间：对 Fluxer 是登录服务，对上游用 Discord 登录。它没有数据库，也不存文件；邮箱和 Discord 的令牌用完就丢。
+
+**谁能进：** 在指定的 Discord 服务器里，并且 Discord 邮箱验证过。Fluxer 见到新的人会直接建账号，**注册关着也一样**，所以把关只在这里。拉人进那个 Discord 服务器，就等于发了 BabaCom 的邀请：那边不要有公开的或永久的邀请链接。
+
+**怎么认人：** 只认 Discord 的用户号，不看邮箱和用户名。已经有账号的人要先登录，在“设置 → 账号 → 登录信息”里关联 Discord；不关联就直接点“用 Discord 登录”，会多出一个新账号。
+
+### 打开
+
+1. 打开 [Discord 开发者后台](https://discord.com/developers/applications)，新建一个应用。在 OAuth2 页的 Redirects 里填 `https://app.beidi.games/oidc/discord`，保存。记下 Client ID，再点 Reset Secret 拿到 Client Secret。
+2. 在 Discord 的“设置 → 高级”里打开开发者模式，右键那个 Discord 服务器，复制服务器 ID。
+3. 把 `compose.override.yaml`、`login.conf`、`login-server.js` 传到 `/opt/fluxer-trial`。把 `login.env.example` 复制成 `login.env`，权限 600，填好四个 `CHANGE_ME`。
+4. 先在服务器上执行 `curl -sS -o /dev/null -w '%{http_code}\n' https://discord.com/api/v10/gateway`。不是 200 就停下：服务器连不上 Discord，这个功能用不了。
+5. 执行 `up -d`（完整命令见[常用命令](#常用命令)），Fluxer 会重启一次。`env_file` 的写法要 Docker Compose 2.24 以上。
+6. 按 [`nginx.conf.example`](nginx.conf.example) 把 `/oidc/` 那一段加进服务器的 nginx，检查后重新载入。
+7. 等一分钟，`https://app.beidi.games/api/v1/auth/sso/status` 应该写着 `"enabled":true`。再用一个在服务器里的和一个不在服务器里的 Discord 账号各试一次。
+
+### 关掉和撤掉
+
+- **关掉：** 把 `login.env` 里的 `FLUXER_SSO_ENABLED` 改成 `false`，再 `up -d`。登录页的按钮会消失，用户名和密码照常能用。
+- **撤掉：** 删掉 `login.env`、nginx 里 `/oidc/` 那一段，以及 `compose.override.yaml` 里的 `login` 服务、`env_file` 和 `extra_hosts` 两行，再执行 `up -d --remove-orphans`。最后在 Discord 后台删掉那个应用。
+- 只用 Discord 登录的人没有密码。关之前请他们用 Discord 重新登录一次，10 分钟内在“设置 → 账号 → 登录信息”里点“设置密码”，否则要由管理员重置才能再进来。
+
+### 已知限制
+
+- 把人移出 Discord 服务器，只挡住下一次登录。要马上请出去，还要在 Fluxer 后台处理那个账号。
+- 登录服务停掉时，登录页和密码登录不受影响，但按钮还在，点了会看到 502。
+- 重启登录服务，正登录到一半的人要重新点一次。
+- 打开 Discord 登录页的是朋友自己的浏览器，所以朋友也要能连上 Discord。
+- `FLUXER_SSO_ISSUER` 和 `login-server.js` 里 `discord:` 这个前缀，有人用过以后就不能改，否则所有人都对不上原来的账号。
+
+以后加 QQ 或微信，是在 `login-server.js` 里照 `discord` 再写一个上游，用自己的前缀，再加一个让人选的页面。Fluxer 一个账号只能关联一个外部身份，所以同一个人不能既关联 Discord 又关联 QQ，除非到时让登录服务自己记住谁是谁。
 
 ## 检查
 
