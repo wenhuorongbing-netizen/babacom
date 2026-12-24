@@ -1,0 +1,55 @@
+/* 农场样例页的版式。零件在 parts.css，颜色在 tokens.css。 */
+body { max-width: 1328px; margin: 0 auto; padding: 0 40px 96px; }
+header { display: flex; align-items: baseline; gap: 16px; padding: 32px 0; }
+h1 { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+section { padding: 56px 0 72px; border-top: 1px solid var(--border-hairline); }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-height: 36px; margin-bottom: 32px; }
+h2 { font-size: 22px; font-weight: 500; line-height: 1.3; color: var(--text-primary); }
+h3 { font-size: 14.5px; font-weight: 500; color: var(--text-primary); }
+canvas { max-width: 100%; }
+.head .slide { flex: 0 1 240px; }
+.head .word { margin-left: auto; }
+/* 1 三种画法 */
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.three > div { padding-top: 20px; border-top: 1px solid var(--border-hairline); }
+.three > .chosen { border-color: var(--text-secondary); }
+.three canvas { width: 100%; margin-bottom: 20px; }
+.three p { max-width: 26em; margin-top: 6px; }
+/* 2 场景 */
+#field { width: 100%; max-width: 1120px; margin: 0 auto; }
+.head .swap { margin-left: auto; }
+#plot { width: 420px; }
+#count { margin-top: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+/* 3 作物 */
+.rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 48px; }
+.rows figure { min-width: 0; }
+.rows div { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 32px; }
+.rows figcaption { margin-bottom: 8px; font-size: 14.5px; font-weight: 500; color: var(--text-primary); }
+.grey canvas { filter: grayscale(1); }
+/* 4 地和物件 */
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 32px 16px; }
+.shelf figure { text-align: center; }
+.shelf canvas { width: 148px; margin: 0 auto; }
+/* 5 操作 */
+.try { display: flex; flex-wrap: wrap; align-items: center; gap: 32px 72px; }
+.keys { display: flex; gap: 8px; }
+.keys button { display: grid; justify-items: center; gap: 10px; width: 84px; padding: 16px 0 12px; border-radius: var(--radius-control); font-size: 13.5px; font-weight: 500; transition: color var(--ease), background-color var(--ease); }
+.keys button:hover { color: var(--text-primary); background: var(--bg-surface-hover); }
+.keys .ico { width: 24px; height: 24px; color: var(--accent-titanium); }
+.keys button:hover .duo { opacity: .15; }
+.keys button:disabled { color: var(--text-muted); background: none; cursor: default; }
+.keys button:disabled .ico { color: var(--icon-idle); }
+/* 6 颜色 */
+.swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 24px 16px; font-size: 12px; }
+.swatches i { display: block; height: 56px; margin-bottom: 10px; border-radius: var(--radius-control); }
+.swatches b { display: block; font-size: 13px; font-weight: 500; color: var(--text-primary); }
+
+@media (max-width: 860px) {
+  body { padding: 0 20px 64px; }
+  section { padding: 40px 0 48px; }
+  .three, .rows { grid-template-columns: minmax(0, 1fr); }
+  .head .slide, .head .word { margin-left: 0; }
+  .shelf { grid-template-columns: repeat(2, 1fr); }
+  .swatches { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .keys button { width: 72px; }
+}
