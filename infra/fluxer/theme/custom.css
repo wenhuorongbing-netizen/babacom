@@ -346,3 +346,10 @@ html.theme-dark [data-flx$="voice-active-header-wrapper"]:has([data-flx$="voice-
 [class*="ProfileCardBanner.module__banner___"]:not([style*="url("]) {
 	background-image: linear-gradient(rgb(16 17 20 / 0.78) 0 0) !important;
 }
+/* 没传头像的人：六种默认亮色都压暗，加一道细边。自己传的头像不变 */
+html.theme-dark img[data-flx*="avatar"][src^="/assets/"] {
+	border-radius: 50%;
+	outline: 1px solid rgb(255 255 255 / 0.08);
+	outline-offset: -1px;
+	filter: saturate(0.38) brightness(0.78);
+}
