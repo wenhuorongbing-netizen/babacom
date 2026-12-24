@@ -48,7 +48,7 @@ export default ({ svg, line, n, at }) => {
     },
     title: {
       font: '"Cascadia Mono",Consolas,Menlo,"Microsoft YaHei UI","PingFang SC",monospace', css: 'font-weight:700;', say: '等宽字，红青各错开一像素，底下一截灯管',
-      dark: acid, light: black, shadow: [`-1px 0 ${pink},1px 0 ${cyan}`, `-1px 0 ${pink},1px 0 ${cyan}`],
+      dark: acid, light: black, shadow: `-1px 0 ${pink},1px 0 ${cyan}`,
       line: [acid, line("<path d='M2 4H58M66 4H98' stroke='#000' stroke-width='4' stroke-linecap='round'/>"), '.2em'],
     },
   };

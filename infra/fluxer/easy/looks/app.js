@@ -79,7 +79,7 @@ function choices() {
 // ---------- 成套的 ----------
 const wearing = (k, kind) => (kind === 'name' ? look.name?.style : look[kind]) === k;
 const put = (k, kind, on) => { look[kind] = on ? (kind === 'name' ? { style: k } : k) : undefined; };
-const fetched = async list => { for (const k of list) if (packs.includes(k) && !sets[k]) add(k, (await import(`./sets/${k}.js`)).default); };
+const fetched = list => Promise.all([...new Set(list)].filter(k => packs.includes(k) && !sets[k]).map(async k => add(k, (await import(`./sets/${k}.js`)).default)));
 async function turn(k) {
   tab = k;
   slide($('#tabs'), b => b.is());

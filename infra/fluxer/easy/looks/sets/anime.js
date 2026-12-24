@@ -52,7 +52,7 @@ export default ({ svg, line, n, on, at }) => {
     },
     title: {
       font: '"Arial Black","Microsoft YaHei UI","PingFang SC",sans-serif', css: 'font-weight:900;font-style:italic;padding-right:.16em;', say: '加粗斜体，右下一层硬边的红影',
-      dark: white, light: ink, shadow: [`1.5px 1.5px ${red}`, `1.5px 1.5px ${red}`],
+      dark: white, light: ink, shadow: `1.5px 1.5px ${red}`,
       line: [red, line("<path d='M100 2L0 4L100 5zM100 6L30 7L100 7.8z' fill='#000'/>"), '.24em'],
     },
   };

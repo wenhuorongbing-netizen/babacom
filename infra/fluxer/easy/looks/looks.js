@@ -47,10 +47,11 @@ export const plates = {
   bars: [gold, lines(gold, `<path d='${[2, 4, 3, 7, 11, 6, 9, 14, 8, 12, 5, 9, 4].map((r, i) => `M${64 + i * 4} ${20 - r}v${2 * r}`).join('')}' stroke-width='1.6' stroke-linecap='round'/>`)],
   beam: [silver, `linear-gradient(118deg,transparent 58%,rgba(${silver},.3) 58.3%,transparent 78%)`],
 };
+const right = 'background-size:auto 100%;background-position:100%;background-repeat:no-repeat;'; // 画靠右，和铭牌一样高，不平铺
 export const sheen = name => {
   if (sets[name]) { const { top, dark } = sets[name].plate; return `background:${[top, dark].filter(Boolean).map(art => art + ' 100%/auto 100% no-repeat')};`; }
   const [c, extra] = plates[name];
-  return `background-image:${extra ? extra + ',' : ''}linear-gradient(rgba(${c},.22) 1px,transparent 1px),linear-gradient(90deg,rgba(${c},.07),rgba(${c},.24));${extra?.startsWith('url') ? 'background-size:auto 100%;background-position:100%;background-repeat:no-repeat;' : ''}`;
+  return `background-image:${extra ? extra + ',' : ''}linear-gradient(rgba(${c},.22) 1px,transparent 1px),linear-gradient(90deg,rgba(${c},.07),rgba(${c},.24));${extra?.startsWith('url') ? right : ''}`;
 };
 
 // ---------- 徽章 ----------
@@ -239,7 +240,7 @@ ${who(ids)}{--bb-frame:${k};isolation:isolate;&:not([data-flx-size="16"],[data-f
 const under = `${member} [data-flx="channel.compact-member-custom-status.text"]{background:color-mix(in srgb,var(--background-secondary-lighter) var(--bb-s,0%),transparent)}`;
 const setPlate = (ids, k) => {
   const { top, dark, light, badge } = sets[k].plate, put = art => `background-image:${top ? 'var(--bb-t),' : ''}${art}`;
-  return `${bars(ids)}{--bb-s:80%;--bb-c:${triple(badge)};${top ? `--bb-t:${top};` : ''}${put(dark)};background-size:auto 100%;background-position:100%;background-repeat:no-repeat;${light ? `html.theme-light &{${put(light)}}` : ''}}`;
+  return `${bars(ids)}{--bb-s:80%;--bb-c:${triple(badge)};${top ? `--bb-t:${top};` : ''}${put(dark)};${right}${light ? `html.theme-light &{${put(light)}}` : ''}}`;
 };
 const setEffect = (ids, k) => {
   const { effect: e, ease, time } = sets[k], coat = part => `{background:${e[part]} 0 0/100% no-repeat;animation:bb-${k}-${part} ${time}s ${ease} backwards}`;
@@ -248,6 +249,6 @@ ${profile(ids)}{&::before{opacity:.5}&::before${coat('base')}& ${banner}::before
 };
 const setName = (ids, k) => {
   const { font, css, dark, light, shadow, line: [color, art, height] } = sets[k].title;
-  const fill = c => (c[0] === '#' ? `--bb-f:none;--bb-x:${c};` : `--bb-f:${c};--bb-x:transparent;`), cast = i => (shadow ? `text-shadow:var(--bb-cast,${shadow[i].replace(/#\w{6}/g, c => `var(--bb-a,${c})`)});` : '');
-  return `${named(ids)}{position:relative;isolation:isolate;font-family:${font}!important;${css}${fill(dark)}${cast(0)}${paint('var(--bb-f)', 'var(--bb-x)')}html.theme-light &{${fill(light)}${cast(1)}}&::before{content:"";position:absolute;z-index:-1;inset:auto 0 0;height:${height};background:var(--bb-line,${color});mask:${art} 0/100% 100%}}`;
+  const fill = c => (c[0] === '#' ? `--bb-f:none;--bb-x:${c};` : `--bb-f:${c};--bb-x:transparent;`), cast = shadow ? `text-shadow:var(--bb-cast,${shadow.replace(/#\w{6}/g, c => `var(--bb-a,${c})`)});` : '';
+  return `${named(ids)}{position:relative;isolation:isolate;font-family:${font}!important;${css}${fill(dark)}${cast}${paint('var(--bb-f)', 'var(--bb-x)')}html.theme-light &{${fill(light)}}&::before{content:"";position:absolute;z-index:-1;inset:auto 0 0;height:${height};background:var(--bb-line,${color});mask:${art} 0/100% 100%}}`;
 };
