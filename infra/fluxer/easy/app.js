@@ -704,9 +704,11 @@ function wear(id, face, person) {
     const kind = getComputedStyle(probe).getPropertyValue('--bb-frame').trim();
     probe.remove();
     worn.set(id, w = {});
-    if (frames[kind]) {
+    if (kind) {
       w.ear = Object.assign(Object.create(voice), { bands: new Float32Array(16), wave: new Float32Array(2048), freq: new Float32Array(1024) });
-      w.face = frame(h('span', { className: 'ava' }, face), kind, 60, w.ear);
+      w.face = h('span', { className: 'ava' }, face);
+      if (frames[kind]) frame(w.face, kind, 60, w.ear);
+      else w.face.dataset.flxUserId = id; // 套系的框画在 all.css 里，认的是用户号，轮到说话时动一次
     }
   }
   if (!w.face) return face;
@@ -725,7 +727,7 @@ function sway(now) {
   if (!call) return;
   const dt = Math.min(.1, (now - last) / 1000);
   last = now;
-  for (const w of worn.values()) w.ear?.read(dt);
+  for (const w of worn.values()) { w.ear?.read(dt); if (w.face?.dataset.flxUserId) w.face.classList.toggle('isSpeaking', w.ear.level > .05); }
   for (const draw of live) draw(dt);
   requestAnimationFrame(sway);
 }

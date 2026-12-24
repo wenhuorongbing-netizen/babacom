@@ -192,11 +192,6 @@ const frames = {
     svg: R => part(R, R - 1, '#636a76', 1, '270 90', 135) + part(R, R - 1, 'var(--accent-titanium)', 2, '0 360', 135),
     draw(e, dt, v) { e.querySelectorAll('circle')[1].setAttribute('stroke-dasharray', `${Math.max(6, 270 * v.level)} 360`); },
   },
-  // 四个角标往外让开
-  corners: {
-    svg(R) { const w = R * 2 - 1, a = R * .4, b = R * .13; return `<path class="turn" fill="none" stroke="#f3f4f6" stroke-width="1.2" d="M1 ${a}V${1 + b}a${b} ${b} 0 0 1 ${b} ${-b}H${a}M${w + 1 - a} 1H${w - b}a${b} ${b} 0 0 1 ${b} ${b}V${a}M${w} ${w + 1 - a}V${w - b}a${b} ${b} 0 0 1 ${-b} ${b}H${w + 1 - a}M${a} ${w}H${1 + b}a${b} ${b} 0 0 1 ${-b} ${-b}V${w + 1 - a}"/>`; },
-    draw(e, dt, v) { e.querySelector('.turn').style.transform = `scale(${1 + v.level * .16})`; },
-  },
   // 头像后面的一片光，往左下露出来
   eclipse: {
     under: true,
@@ -212,15 +207,6 @@ const frames = {
   gmt: {
     svg: R => `<g class="turn">${part(R, R - 1, '#e2b36a', 2, '176 184', 182)}${part(R, R - 1, '#4f6fae', 2, '176 184', 2)}</g>`,
     draw(e, dt, v) { e.querySelector('.turn').style.transform = still ? '' : `rotate(${v.trail * 180}deg)`; },
-  },
-  // 彩色的光晕变宽变亮
-  aurora: {
-    draw(e, dt, v) { const a = e.querySelector('.aurora'); a.style.opacity = .65 + .35 * v.level; a.style.setProperty('--wide', `${4 + v.trail * 12}px`); },
-  },
-  // 三道弧一道一道亮
-  signal: {
-    svg: R => [25, 19, 13].map((a, i) => part(R, R - 1 + i * R * .09, '#7fc4b4', R > 40 ? 2 : 1.3, `${a * 2} ${360 - a * 2}`, -45 - a)).join(''),
-    draw(e, dt, v) { e.querySelectorAll('circle').forEach((c, i) => { c.style.opacity = .3 + .7 * clamp((v.level - i * .25) * 5); }); },
   },
 };
 const live = [];

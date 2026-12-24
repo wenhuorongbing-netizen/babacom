@@ -33,6 +33,21 @@ b { font-weight: 500; }
 #style .pick, #font .pick { flex-direction: column; gap: 2px; padding: 10px 6px 8px; }
 #style .name, #font .name { max-width: 100%; padding: 0 6px; font-size: 18px; line-height: 1.4; font-weight: 600; color: var(--text-primary); }
 .choices > #tag { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+#over .pick { flex-direction: column; gap: 2px; padding: 10px 6px 8px; }
+.choices > #over { grid-template-columns: repeat(2, minmax(0, 180px)); }
+#over .name { padding: 0 6px; font-size: 18px; line-height: 1.4; font-weight: 600; }
+/* 成套的：四样摆成一排。鼠标放上去动一次 */
+#tabs { display: flex; margin-top: 20px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--border-hairline); }
+#tabs .pick { padding: 0 18px; }
+#pack { border-bottom: 1px solid var(--border-hairline); padding: 14px 0 12px; }
+#pack > p { padding: 0 12px 10px; font-size: 13px; }
+#four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#four .pick { flex-direction: column; gap: 4px; padding: 8px 10px 10px; }
+.stand { display: grid; place-items: center; width: 100%; height: 168px; }
+.stand .card { max-width: 204px; margin: 0; }
+.stand .card .pic { --s: 58px; }
+.stand .row { max-width: 230px; background-color: var(--bg-surface-1); }
+.stand .name { padding: 0 4px; font-size: 26px; line-height: 1.5; font-weight: 600; overflow: visible; color: var(--text-primary); }
 /* 颜色 */
 .choices > .inks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
 #card .pick { width: 96px; }
@@ -51,7 +66,7 @@ b { font-weight: 500; }
 .banner img { width: 100%; height: 100%; object-fit: cover; }
 .card .pic { position: absolute; z-index: 1; left: 17.7%; top: 49%; width: 28.5%; aspect-ratio: 1; height: auto; --s: 44px; border-radius: 50%; box-shadow: 0 0 0 2px var(--background-primary); transform: translate(-50%, -50%); }
 .card i { position: absolute; left: 5.5%; right: 5.5%; bottom: 5%; overflow: hidden; font-size: 12px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
-#effect .pick:not(:hover, :focus) :is(.card, .banner)::before, #effect .pick:not(:hover, :focus) .banner::after { animation-name: none; }
+:is(#effect, #four) .pick:not(:hover, :focus) :is(.card, .banner)::before, :is(#effect, #four) .pick:not(:hover, :focus) .banner::after { animation-name: none; }
 footer { display: flex; align-items: center; gap: 12px; padding: 14px 0; background: var(--bg-canvas); }
 footer small { font-size: 13px; }
 #acts { position: sticky; z-index: 3; bottom: 0; }
@@ -79,5 +94,6 @@ footer small { font-size: 13px; }
   .choices { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 0; }
   .choices > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .choices > :is(#effect, #border) { grid-template-columns: 1fr 1fr; }
+  #four { grid-template-columns: 1fr 1fr; }
   .choices > p { grid-column: auto; padding-left: 0; }
 }

@@ -30,13 +30,20 @@
   <div id="bench"></div>
   <p id="say">实时声纹起伏在装扮页与语音页生效，聊天列表内为轻量微光版。</p>
   <div id="mine">
+  <div id="tabs" class="picks" role="group" aria-label="风格"></div>
+  <div id="pack" hidden>
+  <p><span id="about"></span> <button class="word" id="whole"></button></p>
+  <div id="four" class="picks"></div>
+  </div>
+  <div id="plain" hidden>
   <section class="choices"><h2>头像框</h2><div id="frame" class="picks"></div></section>
   <section class="choices"><h2>铭牌</h2><div id="plate" class="picks"></div></section>
-  <section class="choices"><h2>徽章</h2><div id="badge" class="picks"></div></section>
   <section class="choices"><h2>名字</h2><div id="style" class="picks"></div></section>
   <section class="choices"><h2>名字的字体</h2><div id="font" class="picks"></div></section>
   <section class="choices"><h2>名字的颜色</h2><div id="ink" class="inks"></div></section>
   <section class="choices"><h2>资料卡特效</h2><div id="effect" class="picks"></div></section>
+  </div>
+  <section class="choices"><h2>徽章</h2><div id="badge" class="picks"></div></section>
   <section class="choices"><h2>资料卡边框</h2><div id="border" class="picks"></div></section>
   <section class="choices"><h2>资料卡颜色</h2><div id="card" class="picks inks"></div></section>
   <section class="choices"><h2>社区标签</h2><div id="tag" class="picks"></div></section>
@@ -52,6 +59,7 @@
   <div id="club" class="picks"></div>
   <section class="choices"><h2>标签</h2><div class="inks"><label class="field"><input id="tagText" maxlength="4" autocomplete="off" aria-label="标签上的字"><small id="tagHint"></small></label><div id="mark" class="picks"></div><div id="tagInk"></div></div><p>大家在上面的“社区标签”里自己选要不要戴，戴了就跟在名字后面。</p></section>
   <section class="choices"><h2>身份组的颜色</h2><ul id="roles"></ul><p>第一个颜色是它在 Fluxer 里的颜色。在 Fluxer 里改了颜色，这里要重新选。</p></section>
+  <section class="choices"><h2>名字的颜色</h2><div id="over" class="picks"></div><p>给自己挑过名字样式的人，在这个社区里先用哪个颜色。身份组优先时，字体和画法还是各人自己的。</p></section>
   <footer id="keepClub"></footer>
   </div>
 </main>

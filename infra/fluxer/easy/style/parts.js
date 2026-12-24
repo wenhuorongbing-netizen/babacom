@@ -71,12 +71,9 @@ const frameNames = {
   dots: ['点阵环', 'DOTS', '越响，亮的点越多'],
   ticks: ['刻度', 'TICKS', '越响，刻度越长'],
   gauge: ['仪表', 'GAUGE', '越响，弧走得越高'],
-  corners: ['取景框', 'CORNERS', '越响，四个角让得越开'],
   eclipse: ['日蚀', 'ECLIPSE', '越响，月牙露得越多'],
   twin: ['双环', 'TWIN', '越响，外圈散得越开'],
   gmt: ['昼夜圈', 'GMT', '越响，昼夜转得越多'],
-  aurora: ['极光', 'AURORA', '越响，光晕越宽'],
-  signal: ['信号', 'SIGNAL', '越响，亮的弧越多'],
 };
 
 /* 试声台：麦克风、测试声滑块、声纹、分贝。say 是下面写提示的那一行 */

@@ -1,7 +1,13 @@
 // 打扮的服务器部分，由 easy 容器里的 nginx 运行（见 easy.conf）。每人一个小文件，只存选项；每个社区一个 g 开头的小文件，存标签和渐变身份组。
 // 登录令牌只转给 Fluxer 问“这是谁”“他在哪些社区”，不保存也不写日志。
 import fs from 'fs';
-import { clean, cleanGuild, css, known, guildKnown, icons, number } from 'looks.js';
+import { clean, cleanGuild, css, known, guildKnown, icons, number, add } from 'looks.js';
+// 四套风格，一套一个文件。去掉一套，见 looks.js
+import anime from 'sets/anime.js';
+import cool from 'sets/cool.js';
+import neon from 'sets/neon.js';
+import sakura from 'sets/sakura.js';
+add('anime', anime); add('cool', cool); add('neon', neon); add('sakura', sakura);
 const dir = '/looks/';
 const read = (name, sift = clean) => { try { return sift(JSON.parse(fs.readFileSync(dir + name, 'utf8'))); } catch { return {}; } };
 const files = shape => fs.readdirSync(dir).filter(name => shape.test(name));
@@ -41,18 +47,23 @@ async function mine(r) {
   r.return(204);
 }
 
-// 社区的标签和渐变身份组。在里面的人能看，能管身份组的人能改：群主、管理员、有“管理身份组”权限的人
-const manages = (g, me) => g.owner_id === me.id || (BigInt(g.permissions || 0) & 0x10000008n) !== 0n;
+// 社区那一份，在里面的人都能看。群主和管理员都能改；另外，标签和渐变身份组，有“管理身份组”权限的人能改；
+// 名字样式和身份组颜色谁优先（over），有“管理社区”权限的人能改
+const may = (bits, g, me) => g.owner_id === me.id || (BigInt(g.permissions || 0) & (bits | 8n)) !== 0n;
+const manages = (g, me) => may(0x10000000n, g, me), runs = (g, me) => may(0x20n, g, me);
+const differ = (a, b, keys) => keys.some(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
 async function guilds(r) {
   const me = await ask(r, '/easy/looks/me');
   const joined = me && await ask(r, '/easy/looks/joined');
   if (!joined) return;
-  if (r.method === 'GET') return r.return(200, JSON.stringify(joined.filter(g => number(g.id)).map(g => Object.assign({ id: g.id, name: g.name, manage: manages(g, me) }, read(`g${g.id}.json`, cleanGuild)))));
+  if (r.method === 'GET') return r.return(200, JSON.stringify(joined.filter(g => number(g.id)).map(g => Object.assign({ id: g.id, name: g.name, manage: manages(g, me), run: runs(g, me) }, read(`g${g.id}.json`, cleanGuild)))));
   if (r.method !== 'PUT') return r.return(405);
   const guild = joined.find(g => g.id === r.args.id);
-  if (!guild || !number(guild.id) || !manages(guild, me)) return r.return(403);
+  if (!guild || !number(guild.id) || !(manages(guild, me) || runs(guild, me))) return r.return(403);
   const look = sent(r, cleanGuild, guildKnown);
   if (!look) return r.return(400);
+  const old = read(`g${guild.id}.json`, cleanGuild);
+  if (!manages(guild, me) && differ(look, old, ['tag', 'roles']) || !runs(guild, me) && differ(look, old, ['over'])) return r.return(403);
   save(`g${guild.id}.json`, look);
   r.return(204);
 }
