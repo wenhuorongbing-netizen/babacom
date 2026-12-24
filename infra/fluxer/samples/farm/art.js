@@ -16,7 +16,7 @@ const tokens = {
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const css = (c, a = 1) => `rgba(${c.map(Math.round)},${a})`;
-let col;
+let col, font;
 function load() {
   const from = getComputedStyle(document.documentElement);
   col = {};
@@ -26,6 +26,7 @@ function load() {
     if (!/^#[0-9a-f]{6}$/i.test(v)) throw new Error(`先引用 tokens.css：读不到 ${tokens[n]}`);
     col[n] = rgb(v);
   }
+  font = getComputedStyle(document.body).fontFamily;
   col.earth = mix(col.plate, col.soil, .5);
   col.grain = mix(col.stone, col.white, .5);
 }
@@ -65,7 +66,7 @@ function tone(name, k) {
 const veil = (name, a) => css(col[name], a);
 
 /* 画法：每个面从上到下暗一点，球是一次渐变，朝光的顶边一条细线。样例页用另外两种来对比 */
-export const soft = {
+const soft = {
   area(g, shade, k, y0, y1) {
     const f = g.createLinearGradient(0, y0, 0, y1);
     f.addColorStop(0, shade(k + .1)); f.addColorStop(1, shade(k - .14));
@@ -86,6 +87,7 @@ export const soft = {
 /* ---- 基本形 ---- */
 const LIGHT = [-.6, .26, .757];
 const trace = (pts, close = true) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (close) g.closePath(); };
+const tile = s => trace([place(-s, -s), place(s, -s), place(s, s), place(-s, s)]);
 
 /* 平面：点按从外面看的逆时针给，背对镜头的不画 */
 function face(c, ...pts) {
@@ -160,7 +162,7 @@ function land(stage, t) {
     return;
   }
   const wet = stage === 'wet', dry = stage === 'dry', h = dry ? .035 : .07;
-  trace([place(-.44, -.44), place(.44, -.44), place(.44, .44), place(-.44, .44)]);
+  tile(.44);
   g.fillStyle = veil('bg', wet ? .62 : dry ? .12 : .4); g.fill();
   for (const x of RIDGES) {
     gable(dry ? 'iron' : wet ? 'plate' : 'soil', x + .015, -.42, x + .195, .42, 0, h);
@@ -176,6 +178,7 @@ function land(stage, t) {
 }
 
 /* ---- 作物 ---- 每种只写两样：种在哪几个点，长成和能收时的样子。种子、苗和枯了是共用的 */
+const SEEDS = [[-.2, -.1], [.12, -.2], [.06, .16]];       // 一格只长一棵的，种子落在这三点
 const spin = (n, from, fn) => { for (let i = 0; i < n; i++) { const a = from + i / n * Math.PI * 2; fn(Math.cos(a), Math.sin(a), i); } };
 const crops = {
   wheat: { spots: [[-.27, -.27], [.06, -.3], [-.3, .04], [.32, -.2], [.02, .02], [-.2, .32], [.26, .22]], leaf: 'olive', blade: 1, grown(ripe) {
@@ -258,7 +261,7 @@ const crops = {
 function crop(kind, stage, t) {
   const c = crops[kind], one = c.spots.length === 1, ripe = stage === 'ripe';
   if (stage === 'seed') {
-    for (const [x, y] of one ? [[-.2, -.1], [.12, -.2], [.06, .16]] : c.spots) {
+    for (const [x, y] of one ? SEEDS : c.spots) {
       const p = place(x, y, .05);
       g.beginPath(); g.ellipse(p[0], p[1], 3.6, 2, 0, 0, 7); g.fillStyle = veil('bg', .6); g.fill();
       ball('grain', x, y, .07, 2.3, .8);
@@ -276,14 +279,13 @@ function crop(kind, stage, t) {
     return;
   }
   if (ripe) {
-    trace([place(-E0, -E0), place(E0, -E0), place(E0, E0), place(-E0, E0)]);
+    tile(E0);
     g.strokeStyle = veil('gold', .55); g.lineWidth = px; g.stroke();
   }
   dead = stage === 'withered';
   shade(0, 0, .26, dead ? .4 : .8);
   if (dead) g.transform(1, 0, -.35, .7, 0, 0);         // 往右边倒，矮下去
   c.grown(ripe);
-  dead = false;
 }
 
 /* ---- 物件 ---- */
@@ -350,7 +352,7 @@ const things = {
     const y = top - 7, r = 10.5;
     g.beginPath(); g.arc(0, y, r, 0, 7); g.fillStyle = css(col.plate); g.fill();
     if (image) { g.save(); g.clip(); g.drawImage(image, -r, y - r, r * 2, r * 2); g.restore(); }
-    else { g.fillStyle = css(col.stone); g.font = `500 ${r}px ${getComputedStyle(document.body).fontFamily}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText([...name][0] || '', 0, y + .5); }
+    else { g.fillStyle = css(col.stone); g.font = `500 ${r}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText([...name][0] || '', 0, y + .5); }
     g.beginPath(); g.arc(0, y, r, 0, 7); g.strokeStyle = tone(color, .9); g.lineWidth = Math.max(1.2, px); g.stroke();
   },
 };
@@ -358,7 +360,7 @@ const things = {
 /* ---- 动作 ---- t 从 0 到 1，走完就什么都不留。结果由新的阶段来画 */
 const acts = {
   sow(t) {
-    [[-.2, -.1], [.12, -.2], [.06, .16]].forEach(([x, y], i) => { const u = Math.min(1, Math.max(0, t * 1.5 - i * .25)); if (u < 1) ball('grain', x, y, .07 + .9 * (1 - u * u), 2.2); });
+    SEEDS.forEach(([x, y], i) => { const u = Math.min(1, Math.max(0, t * 1.5 - i * .25)); if (u < 1) ball('grain', x, y, .07 + .9 * (1 - u * u), 2.2); });
   },
   water(t) {
     [[-.26, -.12], [.08, -.3], [.3, .02], [-.08, .06], [.1, .28], [-.24, .24]].forEach(([x, y], i) => {
@@ -373,7 +375,7 @@ const acts = {
   reap(t, kind) {
     const e = 1 - (1 - t) ** 3, s = E0 * (1 + e * .35);
     g.globalAlpha = 1 - e;
-    trace([place(-s, -s), place(s, -s), place(s, s), place(-s, s)]); g.strokeStyle = veil('gold', .8); g.lineWidth = px * 1.5; g.stroke();
+    tile(s); g.strokeStyle = veil('gold', .8); g.lineWidth = px * 1.5; g.stroke();
     g.translate(0, -16 * e); crops[kind].grown(true);
   },
   give(t) {
