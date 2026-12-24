@@ -1,7 +1,7 @@
 'use strict';
 /* 声音管线，和用它驱动的声纹、头像框。
    真实麦克风 ─┐
-               ├→ gate（闭麦时为 0）→ AnalyserNode → level、bands → 声纹和四款头像框
+               ├→ gate（闭麦时为 0）→ AnalyserNode → level、bands → 声纹和头像框
    测试声 → 滑块 ┘
    画面只读 AnalyserNode，不知道声音从哪来。声音不外放、不上传、不保存。 */
 const FLOOR = -50, SPAN = 35; // -50 dB 以下算没说话，-15 dB 算最响
@@ -128,12 +128,15 @@ function drawWave(canvas, bars, tall = t => voice.bands[Math.round(t * (voice.ba
   }
 }
 
-/* 头像框。每款给一段 SVG 和一个 draw(元素, 每帧秒数)。线宽都不超过 2px */
+/* 头像框。每款给一段 SVG 和一个 draw(元素, 每帧秒数)。线宽都不超过 2px。under：画在头像下面。没有 svg 的用 frames.css 里同名的一层 */
 const soft = (id, from) => `<radialGradient id="${id}"><stop offset="${from}" stop-color="var(--accent-titanium)"/><stop offset="1" stop-color="var(--accent-titanium)" stop-opacity="0"/></radialGradient>`; // 边缘散开，没有硬边
+// 圆上的一段或几段。dash 用角度写，从 turn 度开始
+const part = (R, r, color, width, dash, turn = 0) => circle(R, r, `stroke="${color}" stroke-width="${width}" pathLength="360" stroke-dasharray="${dash}" transform="rotate(${turn} ${R} ${R})"`);
 const circle = (R, r, rest = '') => `<circle cx="${R}" cy="${R}" r="${r}" ${rest}/>`;
 const frames = {
   // 半径和透明度跟音量走，透明度 0.1 到 0.45，闭嘴归零
   pulse: {
+    under: true,
     svg: R => soft('soft-wave', .55) + circle(R, R - .5, 'class="wave"') + circle(R, R - .5, 'class="wave"') + circle(R, R - .5, 'class="ring"'),
     draw(e, dt, v) {
       const [out, near] = e.querySelectorAll('.wave');
@@ -157,7 +160,6 @@ const frames = {
   },
   // 折射角和亮度跟音量走
   prism: {
-    svg: () => '',
     draw(e, dt, v) {
       const p = e.querySelector('.prism');
       p.style.opacity = .6 + .4 * v.level;
@@ -177,14 +179,56 @@ const frames = {
       }
     },
   },
+  // 刻度跟着音量变长
+  ticks: {
+    svg: R => part(R, R, '#8b909a', 1.2, '2 8', -91) + part(R, R, '#f3f4f6', 2.4, '3 87', -91.5),
+    draw(e, dt, v) {
+      const R = e.querySelector('svg').viewBox.baseVal.width / 2;
+      e.querySelectorAll('circle').forEach((c, i) => { const long = (i ? 2.6 : 1.2) + v.level * R * .16; c.setAttribute('stroke-width', long); c.setAttribute('r', R - 1.5 + long / 2); });
+    },
+  },
+  // 指针从左下走到右下
+  gauge: {
+    svg: R => part(R, R - 1, '#636a76', 1, '270 90', 135) + part(R, R - 1, 'var(--accent-titanium)', 2, '0 360', 135),
+    draw(e, dt, v) { e.querySelectorAll('circle')[1].setAttribute('stroke-dasharray', `${Math.max(6, 270 * v.level)} 360`); },
+  },
+  // 四个角标往外让开
+  corners: {
+    svg(R) { const w = R * 2 - 1, a = R * .4, b = R * .13; return `<path class="turn" fill="none" stroke="#f3f4f6" stroke-width="1.2" d="M1 ${a}V${1 + b}a${b} ${b} 0 0 1 ${b} ${-b}H${a}M${w + 1 - a} 1H${w - b}a${b} ${b} 0 0 1 ${b} ${b}V${a}M${w} ${w + 1 - a}V${w - b}a${b} ${b} 0 0 1 ${-b} ${b}H${w + 1 - a}M${a} ${w}H${1 + b}a${b} ${b} 0 0 1 ${-b} ${-b}V${w + 1 - a}"/>`; },
+    draw(e, dt, v) { e.querySelector('.turn').style.transform = `scale(${1 + v.level * .16})`; },
+  },
+  // 头像后面的一片光，往左下露出来
+  eclipse: {
+    under: true,
+    svg: R => `<g>${circle(R, R - (R > 40 ? 5 : 2), 'class="disc"')}</g>`,
+    draw(e, dt, v) { const k = 1.2 + v.level * 6; e.querySelector('g').setAttribute('transform', `translate(${-k} ${k})`); e.querySelector('.disc').style.opacity = .7 + .3 * v.level; },
+  },
+  // 外圈的三段往外散开
+  twin: {
+    svg: R => circle(R, R - 2, 'class="ring"') + `<g class="turn">${part(R, R, 'var(--accent-titanium)', 1, '96 24', -48)}</g>`,
+    draw(e, dt, v) { e.querySelector('.turn').style.transform = `scale(${1 + v.level * .18})`; },
+  },
+  // 昼和夜一起转
+  gmt: {
+    svg: R => `<g class="turn">${part(R, R - 1, '#e2b36a', 2, '176 184', 182)}${part(R, R - 1, '#4f6fae', 2, '176 184', 2)}</g>`,
+    draw(e, dt, v) { e.querySelector('.turn').style.transform = still ? '' : `rotate(${v.trail * 180}deg)`; },
+  },
+  // 彩色的光晕变宽变亮
+  aurora: {
+    draw(e, dt, v) { const a = e.querySelector('.aurora'); a.style.opacity = .65 + .35 * v.level; a.style.setProperty('--wide', `${4 + v.trail * 12}px`); },
+  },
+  // 三道弧一道一道亮
+  signal: {
+    svg: R => [25, 19, 13].map((a, i) => part(R, R - 1 + i * R * .09, '#7fc4b4', R > 40 ? 2 : 1.3, `${a * 2} ${360 - a * 2}`, -45 - a)).join(''),
+    draw(e, dt, v) { e.querySelectorAll('circle').forEach((c, i) => { c.style.opacity = .3 + .7 * clamp((v.level - i * .25) * 5); }); },
+  },
 };
 const live = [];
 // by：跟着谁的声音动，要有 level 和 trail。没有就是静止的
 function frame(avatar, kind, size, by = voice) {
-  const gap = size > 60 ? 7 : 3, R = size / 2 + gap;
+  const gap = size > 60 ? 7 : 3, R = size / 2 + gap, { svg, under } = frames[kind];
   avatar.style.setProperty('--g', gap + 'px');
-  if (kind === 'prism') avatar.insertAdjacentHTML('beforeend', '<i class="prism"></i>');
-  else avatar.insertAdjacentHTML(kind === 'pulse' ? 'afterbegin' : 'beforeend', `<svg viewBox="0 0 ${R * 2} ${R * 2}" aria-hidden="true">${frames[kind].svg(R)}</svg>`);
+  avatar.insertAdjacentHTML(under ? 'afterbegin' : 'beforeend', svg ? `<svg viewBox="0 0 ${R * 2} ${R * 2}" aria-hidden="true">${svg(R)}</svg>` : `<i class="${kind}"></i>`);
   const draw = dt => (avatar.isConnected ? frames[kind].draw(avatar, dt, by) : live.splice(live.indexOf(draw), 1));
   if (by) live.push(draw); else frames[kind].draw(avatar, 0, { level: 0, trail: 0 });
   return avatar;

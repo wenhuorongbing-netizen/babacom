@@ -1,0 +1,24 @@
+/* 打扮样例的版式。卡片、名单那一行、名字的样子在 ../../easy/looks/style.css。 */
+.dozen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 24px; align-items: end; }
+.wide, .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dozen h3 { margin-top: 16px; font-size: 14.5px; color: var(--text-primary); }
+.dozen p { min-height: 3em; font-size: 13px; }
+.dozen .name { display: inline-flex; align-items: center; font-size: 20px; font-weight: 600; line-height: 1.4; color: var(--text-primary); }
+.body > * + .dozen { margin-top: 56px; }
+.card { max-width: 300px; margin: 0; --g: 4px !important; border-radius: 10px; }
+.card i { bottom: 8%; font-size: 17px; font-weight: 600; }
+.card .pic { box-shadow: 0 0 0 4px var(--background-primary); }
+.banner canvas { position: absolute; top: -60%; width: 100%; height: auto; opacity: .6; }
+.pic canvas { display: block; }
+.card:not(:hover)::before, .card:not(:hover) .banner::before, .card:not(:hover) .banner::after { animation-name: none !important; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 24px; }
+.trio > div { display: grid; gap: 28px; align-content: start; }
+.trio .row, .wide .row { max-width: 240px; }
+.pair, .shapes { display: flex; align-items: flex-end; gap: 28px; padding: 12px; }
+.shapes { padding: 0; gap: 20px; color: var(--text-primary); }
+.shapes img { border-radius: 22%; }
+@media (max-width: 860px) {
+  .dozen, .wide, .cards { grid-template-columns: 1fr 1fr; gap: 32px 16px; }
+  .trio { grid-template-columns: minmax(0, 1fr); }
+  .pair { gap: 16px; padding: 12px 0; }
+}

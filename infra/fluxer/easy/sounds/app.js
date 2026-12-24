@@ -1,11 +1,10 @@
 // 音效板：点一下名字，同一个语音频道里的人都听到。登录和接口在 ../fluxer.js，提示和重试在 ../wide.js，图标和声纹在 ../style/。
 // 用的是 Fluxer 的“入场音效”：声音存在自己的账号里，官方设置页里也看得到，别人用官方客户端就能听见。
 const MOST = 8, SECONDS = 5, TIMES = 3, PER = 30000; // Fluxer 的限制：每人 8 个，每个约 5 秒，30 秒放 3 次
-const HEAVY = 30e6, LOUD = .6;
+const HEAVY = 30e6;
 let sounds = [], joins = {}, sent = [], loaded, editing, sure, hint = '';
 
 // ---------- 听 ----------
-const peak = d => d.reduce((m, x) => Math.max(m, Math.abs(x)), .01); // 都调到差不多响
 let playing;
 const heard = new Map(); // 声音的 hash → 解码好的声音
 const ear = () => { voice.open(); return voice.ctx; };
@@ -210,16 +209,12 @@ const add = (name, buffer, from = 0) => act(async () => {
   await api('POST', '/users/@me/entrance-sounds', { name, audio: await wav(buffer, from) });
   await read().catch(broken); // 已经存好了，只重读，不重存
 });
-// 剪到 5 秒，单声道，音量调到差不多大，存成 WAV
+// 剪到 5 秒，单声道，存成 WAV
 async function wav(buffer, from) {
   const o = new OfflineAudioContext(1, Math.floor(Math.min(SECONDS, buffer.duration - from) * RATE), RATE), source = new AudioBufferSourceNode(o, { buffer });
   source.connect(o.destination);
   source.start(0, from);
-  const d = (await o.startRendering()).getChannelData(0), top = peak(d), end = RATE / 50;
-  const v = new DataView(new ArrayBuffer(44 + d.length * 2)), word = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt()));
-  word(0, 'RIFF'); v.setUint32(4, 36 + d.length * 2, true); word(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); word(36, 'data'); v.setUint32(40, d.length * 2, true);
-  d.forEach((x, i) => v.setInt16(44 + i * 2, x / top * LOUD * 32767 * Math.min(1, (d.length - i) / end), true));
+  const v = asWav((await o.startRendering()).getChannelData(0));
   return new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(new Blob([v])); });
 }
 

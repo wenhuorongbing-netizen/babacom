@@ -1,5 +1,15 @@
 // 现成的几个声音，用代码现场合成，没有用别人的素材。
-const RATE = 32000;
+const RATE = 32000, LOUD = .6;
+const peak = d => d.reduce((m, x) => Math.max(m, Math.abs(x)), .01); // 都调到差不多响
+// 单声道 WAV，音量调到差不多大
+function asWav(d) {
+  const top = peak(d), end = RATE / 50;
+  const v = new DataView(new ArrayBuffer(44 + d.length * 2)), word = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt()));
+  word(0, 'RIFF'); v.setUint32(4, 36 + d.length * 2, true); word(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); word(36, 'data'); v.setUint32(40, d.length * 2, true);
+  d.forEach((x, i) => v.setInt16(44 + i * 2, x / top * LOUD * 32767 * Math.min(1, (d.length - i) / end), true));
+  return v;
+}
 function studio(seconds) {
   const o = new OfflineAudioContext(1, seconds * RATE, RATE);
   // 一个音。pitch 是 [秒, 频率] 的列表，中间平滑滑过去

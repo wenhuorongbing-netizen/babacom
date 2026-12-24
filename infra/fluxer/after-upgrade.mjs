@@ -23,8 +23,9 @@ const get = async path => {
 // 1. 我们的页面。Fluxer 对不认识的路径也回 200 和它自己的首页，所以要认内容，不能只看状态码。
 const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
-say((await get('/app')).body.includes('<script src="/easy/p2p.js"'), '网页里加了 p2p.js')
-for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/all.css', '/easy/p2p.js']) {
+const app = (await get('/app')).body
+for (const f of ['p2p.js', 'looks/icon.js']) say(app.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
+for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BabaCom 打扮样例</title>
+<link rel="icon" href="../../easy/icon.png">
+<link rel="stylesheet" href="../../easy/style/fonts.css">
+<link rel="stylesheet" href="../../easy/style/tokens.css">
+<link rel="stylesheet" href="../../easy/style/parts.css">
+<link rel="stylesheet" href="../../easy/looks/style.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="grid">
+  <h1>BabaCom</h1>
+  <nav class="tabs"><a href="../">Primitives 元素库</a><a href="../chat/">Chat 主界面</a><a href="./" aria-current="page">Looks 打扮</a></nav>
+</header>
+
+<section class="grid" id="together">
+  <div class="head"><b>1</b><h2>放在一起</h2><p>三个人各穿一身。聊天、成员名单、资料卡用的就是 Fluxer 里那一份样式。</p></div>
+  <div class="body trio"></div>
+</section>
+
+<section class="grid" id="frames">
+  <div class="head"><b>2</b><h2>头像框</h2><p>大的跟着声音动，在打扮页和通话页。小的在聊天里，静止，说话时亮一点。</p></div>
+  <div class="body">
+    <div class="console specular"></div>
+    <p class="cap" id="say">拖动测试声，或者接入麦克风说话。声音不外放，也不离开这个页面。</p>
+    <div class="dozen"></div>
+  </div>
+</section>
+
+<section class="grid" id="plates">
+  <div class="head"><b>3</b><h2>铭牌</h2><p>名单里那一行的底。左边是名字，图案都在右边。</p></div>
+  <div class="body dozen wide"></div>
+</section>
+
+<section class="grid" id="effects">
+  <div class="head"><b>4</b><h2>资料卡特效</h2><p>打开资料卡时动一次，1.1 秒停住。鼠标放上去再看一遍。</p></div>
+  <div class="body dozen cards"></div>
+</section>
+
+<section class="grid" id="card">
+  <div class="head"><b>5</b><h2>资料卡的边框和颜色</h2><p>两个颜色由本人选，只掺 26%，底还是深的。边框跟着用。</p></div>
+  <div class="body dozen cards"></div>
+</section>
+
+<section class="grid" id="names">
+  <div class="head"><b>6</b><h2>名字</h2><p>样式乘字体，两个颜色随便选。太暗的颜色会自动调亮，保证看得清。</p></div>
+  <div class="body">
+    <div class="inks" id="ink"></div>
+    <div class="dozen" id="styles"></div>
+    <div class="dozen" id="fonts"></div>
+  </div>
+</section>
+
+<section class="grid" id="club">
+  <div class="head"><b>7</b><h2>社区的</h2><p>标签跟在名字后面，自己选要不要戴。身份组的名字可以是两色或三色渐变。</p></div>
+  <div class="body dozen"></div>
+</section>
+
+<section class="grid" id="badges">
+  <div class="head"><b>8</b><h2>徽章</h2><p>12px 的单色图形。名单里和标签上用同一套。</p></div>
+  <div class="body dozen"></div>
+</section>
+
+<section class="grid" id="device">
+  <div class="head"><b>9</b><h2>这台设备</h2><p>应用图标和来电铃声只在自己的设备上变，别人看不到。</p></div>
+  <div class="body">
+    <div class="dozen" id="icons"></div>
+    <div class="dozen" id="tunes"></div>
+  </div>
+</section>
+<script src="../../easy/sounds/starters.js"></script>
+<script src="../../easy/looks/rings.js"></script>
+<script src="../../easy/style/voice.js"></script>
+<script src="../../easy/style/parts.js"></script>
+<script src="../demo.js"></script>
+<script src="app.js" type="module"></script>
+</body>
+</html>
