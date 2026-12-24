@@ -24,7 +24,7 @@ const get = async path => {
 const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
 say((await get('/app')).body.includes('<script src="/easy/p2p.js"'), '网页里加了 p2p.js')
-for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/style/', '/easy/style/chat/', '/easy/looks/looks.js', '/easy/looks/all.css', '/easy/p2p.js']) {
+for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/all.css', '/easy/p2p.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }

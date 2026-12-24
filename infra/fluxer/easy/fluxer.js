@@ -186,11 +186,19 @@ const nameOf = (id, guild) => {
   const u = users.get(id);
   return guild?.members.get(id)?.nick || u?.global_name || u?.username || '朋友';
 };
-const colors = ['#7d5a1c', '#4f6b4a', '#4d6b80', '#94503a', '#8c4a59', '#675a80', '#3d696a'];
+// 陶土、雾蓝、鼠尾草、暖赭、灰紫。按号码选，被别人用了就往后换，前五个人不会撞色
+const colors = ['#9a6350', '#58748c', '#62795f', '#8b7042', '#766884'], dyed = new Map();
+function dye(id) {
+  if (!dyed.has(id)) {
+    const from = Number((BigInt(id) >> 22n) % 5n), used = [...dyed.values()], times = c => used.filter(x => x === c).length;
+    dyed.set(id, colors.map((_, i) => colors[(from + i) % 5]).reduce((a, b) => times(b) < times(a) ? b : a));
+  }
+  return dyed.get(id);
+}
 function face(id, name, path) {
   const tile = () => {
     const e = h('span', { className: 'face', ariaHidden: 'true' }, [...name.trim()][0] || '？');
-    e.style.background = colors[Number((BigInt(id) >> 22n) % BigInt(colors.length))];
+    e.style.background = dye(id);
     return e;
   };
   if (!path) return tile();

@@ -8,7 +8,9 @@ export const frames = {
   prism: `background:conic-gradient(from 200deg,rgb(255 255 255/.22),oklch(.86 .05 20) 24deg,oklch(.91 .05 90) 46deg,oklch(.9 .05 165) 66deg,oklch(.86 .05 245) 88deg,oklch(.82 .045 310) 108deg,rgb(255 255 255/.22) 144deg 190deg,oklch(.86 .04 245) 232deg,oklch(.9 .04 165) 252deg,rgb(255 255 255/.22) 292deg);${ring}`,
   dots: `background:repeating-conic-gradient(from -2.5deg,${T(1)} 0 5deg,transparent 5deg 15deg);${ring}`,
 };
-export const plates = { titanium: '200,169,110', grey: '139,144,154', mist: '122,142,168', moss: '128,148,130' };
+export const plates = { titanium: '200,169,110', grey: '166,172,184', mist: '104,142,190', moss: '116,160,124' };
+// 铭牌的料子：整行一层底色，往右亮起来，上沿一条细光
+export const sheen = c => `linear-gradient(rgba(${c},.22) 1px,transparent 1px),linear-gradient(90deg,rgba(${c},.07),rgba(${c},.24))`;
 // 12 格的形状，和 ../style/parts.js 里画的是同一套
 export const badges = {
   wave: 'M.75 5h1.5v2H.75zM3.75 2.75h1.5v6.5h-1.5zM6.75 1.25h1.5v9.5h-1.5zM9.75 4.25h1.5v3.5h-1.5z',
@@ -73,7 +75,7 @@ function rules(id, { frame, plate, badge }) {
   // --bb-frame 给 ../app.js 的通话页读
   if (frame) out.push(`${who}{--bb-frame:${frame}}${who}:not([data-flx-size="16"])::after{content:"";position:absolute;inset:-3px;box-sizing:border-box;border-radius:50%;pointer-events:none;opacity:.7;transition:opacity .15s ease-out,box-shadow .15s ease-out;${frames[frame]}}`
     + `${who}[class*="Speaking"]::after,[class*="Speaking"] ${who}::after{opacity:1;${frame === 'pulse' ? `box-shadow:0 0 10px 2px ${T(.35)};` : ''}}`);
-  if (plate) out.push(`html:not(.theme-light) :is(${row},${voice}){background-image:linear-gradient(90deg,transparent 40%,rgba(${plates[plate]},.12))}`);
+  if (plate) out.push(`html:not(.theme-light) :is(${row},${voice}){background-image:${sheen(plates[plate])}}`);
   if (badge) out.push(`${row}{position:relative}${row}::after{content:"";position:absolute;top:calc(50% - 6px);right:12px;width:12px;height:12px;background:rgb(${plates[plate] || plates.grey});clip-path:path("${badges[badge]}")}`);
   return out.join('\n');
 }

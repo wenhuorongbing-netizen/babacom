@@ -37,18 +37,19 @@ button.ib:active { transform: scale(.96); }
 .ib.is-on, button.ib.is-on:hover { color: var(--accent-titanium); background: rgba(200, 169, 110, .06); }
 .is-on .ico { filter: drop-shadow(var(--accent-ambient)); }
 .ib.is-on .duo { opacity: .15; }
-.ib.is-off, button.ib.is-off:hover, button.ib.end:hover { color: var(--status-danger); background: var(--status-danger-glow); }
+.ib.is-off, button.ib.is-off:hover { color: var(--status-danger); background: var(--status-danger-glow); }
+button.ib.end:hover { color: var(--accent-coral); background: var(--accent-coral-glow); }
 .bar { display: flex; gap: 4px; width: 240px; padding: 6px; }
 .bar .ib { flex: 1; }
 /* 音效键 */
-.pad { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: space-between; align-items: center; justify-items: start; height: 84px; padding: 13px 14px 12px; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-surface-2); font-size: 13.5px; font-weight: 500; line-height: 1.4; text-align: left; color: var(--text-secondary); transition: transform var(--spring), background-color var(--ease), color var(--ease); }
+.pad { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: space-between; align-items: center; justify-items: start; height: 84px; padding: 13px 14px 12px; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-surface-2); font-size: 13.5px; font-weight: 500; line-height: 1.4; text-align: left; color: var(--text-secondary); transition: transform var(--spring), border-color var(--ease), background-color var(--ease), color var(--ease); }
 .pad .ico { grid-column: 1 / -1; width: var(--icon-dock); height: var(--icon-dock); color: var(--icon-idle); transition: color var(--ease); }
 .pad:hover .ico { color: var(--text-primary); }
 .pad.playing .ico { color: var(--accent-titanium); }
 .pad.playing .duo { opacity: .15; }
 .pad:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
 .pad:active { transform: scale(.96); }
-.pad.playing { color: var(--text-primary); }
+.pad.playing { border-color: rgba(200, 169, 110, .45); background: radial-gradient(90% 150% at 50% 100%, rgba(200, 169, 110, .2), transparent 75%) var(--bg-surface-2); color: var(--text-primary); }
 .pad small { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
 .pad::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--accent-titanium); transform: scaleX(var(--p, 0)); transform-origin: left; }
 /* 主按钮：钛金细线加 14% 微填充，按下时才有光 */
@@ -59,6 +60,9 @@ button.ib:active { transform: scale(.96); }
 /* 文字按钮、切换、滑块 */
 .word, .swap button { padding: 0 12px; height: 36px; border-radius: var(--radius-control); font-weight: 500; white-space: nowrap; transition: color var(--ease), background-color var(--ease); }
 .word:hover, .swap button:hover { color: var(--text-primary); background: var(--bg-surface-hover); }
+/* 次要按钮：图标加字，一条细边 */
+.ghost { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 10px; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); font-weight: 500; white-space: nowrap; transition: color var(--ease), border-color var(--ease), background-color var(--ease); }
+.ghost:hover { border-color: rgba(255, 255, 255, .16); color: var(--text-primary); background: var(--bg-surface-hover); }
 .word[aria-pressed=true] { color: var(--accent-titanium); }
 .swap { white-space: nowrap; }
 .swap [aria-pressed=true] { color: var(--text-primary); }
@@ -71,11 +75,12 @@ input[type=range]::-moz-range-track { height: 2px; background: rgba(255, 255, 25
 input[type=range]::-moz-range-progress { height: 2px; background: var(--accent-titanium); }
 input[type=range]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%; background: var(--text-primary); }
 input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text-primary); }
-/* 成员行和隐形铭牌：右边一层不超过 14% 的微光，加一个 12px 徽章 */
+/* 成员行和隐形铭牌：整行一层微光，往右亮到 24%，加一个 12px 徽章 */
 .people { width: 240px; padding: 8px; }
 .people li { position: relative; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px 0 8px; border-radius: var(--radius-control); font-size: 13.5px; font-weight: 500; transition: background-color var(--ease); }
+.people li + li { margin-top: 2px; }
 .people li:hover { background: var(--bg-surface-2); }
-.people li::before { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: .12; background: linear-gradient(90deg, transparent 40%, var(--c, transparent)); transition: opacity var(--ease); }
+.people li::before { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: .24; background: linear-gradient(90deg, color-mix(in srgb, var(--c, transparent) 30%, transparent), var(--c, transparent)); transition: opacity var(--ease); }
 .people .talking { font-size: 14px; font-weight: 600; color: var(--text-speaking); }
 .people .away { color: var(--text-muted); }
 .people .away:hover { color: var(--text-secondary); }

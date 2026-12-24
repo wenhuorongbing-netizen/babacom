@@ -31,9 +31,11 @@
 #calls { flex: none; max-height: 45%; overflow: auto; margin: 0 24px; padding-top: 12px; border-bottom: var(--hair) }
 #calls:empty { display: none }
 .bar { display: flex; align-items: center; gap: 12px; padding: 0 0 12px }
-.bar .lit { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--gold) }
+.bar .lit { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--gold); animation: breathe 2.8s ease-in-out infinite }
+@keyframes breathe { 50% { box-shadow: 0 0 0 7px var(--accent-glow) } }
+@media (prefers-reduced-motion: reduce) { .bar .lit { animation: none } }
 .bar p { flex: 1; min-width: 0; line-height: 1.4 }
-#messages { flex: 1; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; padding: 24px }
+#messages { flex: 1; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; padding: 24px }
 #messages > * { flex: none }
 #messages > :first-child { margin-top: auto }
 #messages > time, .note { align-self: center; color: var(--sub); text-align: center }
@@ -49,7 +51,8 @@ article small { font-size: 20px; line-height: 1.2; color: var(--sub) }
 .bubble a, a.bubble { display: inline-block; max-width: 100%; padding: 12px 0; color: inherit; text-decoration: underline 2px var(--gold); text-underline-offset: 6px }
 .mine .face { display: none }
 .mine > div { align-items: flex-end; padding-left: 60px }
-.mine .bubble { padding: 10px 16px; border-radius: var(--r); background: var(--mine) }
+/* 自己说的：一层暖金，加一条细边，太阳底下也看得出边界 */
+.mine .bubble { padding: 10px 16px; border: 1px solid rgba(200, 169, 110, .3); border-radius: var(--r); background: var(--accent-fill) }
 /* 语音：圆按钮和秒数。气泡越长，说得越久 */
 .voice { display: flex; align-items: center; gap: 12px; min-height: 60px }
 .voice svg { width: 44px; height: 44px; padding: 11px; border-radius: 50%; background: var(--ink); color: var(--paper) }
@@ -58,7 +61,7 @@ article small { font-size: 20px; line-height: 1.2; color: var(--sub) }
 #say, #write { display: flex; align-items: center; gap: 12px; margin: 0 16px; padding: 12px 0 calc(var(--bottom) + 16px) }
 .tool { flex: none; min-width: 64px; min-height: 64px; display: grid; place-items: center }
 .tool svg { width: 36px; height: 36px }
-#talk { flex: 1; min-height: 72px; padding: 0; font-variant-numeric: tabular-nums; touch-action: none }
+#talk { flex: 1; min-height: 72px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: inset 0 1px rgba(255, 255, 255, .14); font-variant-numeric: tabular-nums; touch-action: none }
 #talk.on { border-color: var(--gold); background: linear-gradient(var(--accent-line) 0 0) var(--bg-surface-2); color: var(--ink); box-shadow: 0 0 24px var(--accent-glow) }
 #talk.off { border-color: var(--stop); background: linear-gradient(var(--status-danger-glow) 0 0) var(--bg-surface-2); color: var(--stop) }
 textarea { flex: 1; min-width: 0; min-height: 60px; max-height: 160px; padding: 13px 0; border-bottom: 2px solid; font-size: 24px; line-height: 32px; resize: none; field-sizing: content }

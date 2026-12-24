@@ -242,7 +242,7 @@ function drawCalls() {
   if (!open) return;
   const g = guilds.get(open.guild.id) || open.guild, busy = [...inCall(g)].filter(([id]) => g !== direct || id === open.id), free = g === direct ? open : channelsOf(g, 2)[0];
   $('#calls').replaceChildren(...busy.map(([id, who]) => h('div', { className: 'bar' },
-    h('i', { className: 'lit', role: 'img', ariaLabel: '在通话' }), h('p', {}, people(who, g)), h('button', { onclick: () => join(g, id) }, '加入'))));
+    h('i', { className: 'lit', ariaHidden: 'true' }), h('p', {}, people(who, g) + ' · 正在语音'), h('button', { onclick: () => join(g, id) }, '加入'))));
   $('#dial').hidden = busy.length || !free;
   $('#dial').onclick = () => join(g, free.id);
 }
@@ -407,16 +407,16 @@ $('#mic-help .yes').onclick = async () => {
   call.muted = false;
   microphone();
 };
-const talk = $('#talk');
+const talk = $('#talk'), says = talk.lastElementChild;
 let rec;
-const rest = () => { rec = null; talk.className = ''; talk.textContent = '按住说话'; };
+const rest = () => { rec = null; talk.className = ''; says.textContent = '按住说话'; };
 talk.oncontextmenu = e => e.preventDefault();
 talk.onpointerdown = async e => {
   if (rec || e.button) return;
   talk.setPointerCapture(e.pointerId);
   player.pause();
   const r = rec = { to: open.id, held: true };
-  talk.textContent = '…';
+  says.textContent = '…';
   talk.className = 'on';
   try { r.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { rest(); return micHelp(e); }
   const quiet = () => r.stream.getTracks().forEach(t => t.stop());
@@ -440,7 +440,7 @@ talk.onpointerdown = async e => {
   };
   r.media.start();
   r.from = Date.now();
-  r.tick = () => { talk.textContent = r.cancel ? '松开不发' : clock(Date.now() - r.from); };
+  r.tick = () => { says.textContent = r.cancel ? '松开不发' : clock(Date.now() - r.from); };
   r.tick();
   r.clock = setInterval(r.tick, 250);
 };

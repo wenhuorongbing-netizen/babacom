@@ -85,7 +85,7 @@ h3 small { font-size: 12px; font-variant-numeric: tabular-nums; }
 .people li { transition: height var(--spring), background-color var(--ease), color var(--ease); }
 .people .ava { transition: width var(--spring), height var(--spring), margin var(--spring), opacity var(--ease); }
 .people .away:hover .ava { opacity: .7; }
-.people li:not(.talking, .mute)::before { opacity: .06; }
+.people li:not(.talking, .mute)::before { opacity: .12; }
 .people .talking { height: 64px; color: var(--text-speaking); }
 .people .talking .ava { --s: 40px !important; }
 /* 没说话的人，头像框压暗，亮的只有正在说话的 */

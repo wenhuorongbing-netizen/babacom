@@ -98,7 +98,14 @@ function draw() {
     return h('div', {}, line(glyph(s), s.name, () => fetched(s).then(b => hear(b), () => failed(async () => hear(await fetched(s))))), again, text('改名', () => rename(s)), gone);
   }), ...(editing || full ? [] : [free()]));
   $('#acts').replaceChildren(...(editing ? [h('button', { className: 'main', onclick() { editing = sure = undefined; draw(); } }, '好了')] : [
-    sounds.length > 0 && text('整理', () => { editing = true; draw(); })].filter(Boolean)));
+    sounds.length > 0 && tidy()].filter(Boolean)));
+  $('#hint').hidden = editing || !sounds.length;
+}
+function tidy() {
+  const b = h('button', { className: 'ghost', onclick() { editing = true; draw(); } });
+  b.innerHTML = icon('改名');
+  b.append('整理');
+  return b;
 }
 // 一行：图标和名字，点了就听
 function line(glyph, name, onclick) {
@@ -114,8 +121,9 @@ function free() {
   return b;
 }
 setInterval(draw, 1000);
-// 键盘 1 到 8 就是放第几个
+// 键盘 1 到 8 就是放第几个，Esc 停
 addEventListener('keydown', e => {
+  if (e.key === 'Escape') return void playing?.stop();
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || $('dialog[open]') || $('#board').disabled || !$('#net').hidden) return;
   if (/^[1-8]$/.test(e.key)) document.querySelectorAll('.pad:not(.free)')[e.key - 1]?.click();
 });

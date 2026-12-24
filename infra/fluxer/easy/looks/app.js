@@ -1,9 +1,9 @@
 // 打扮：头像框、铭牌、徽章、资料卡特效。上面试声音，下面挑。登录在 ../fluxer.js，提示和重试在 ../wide.js，头像框和试声台在 ../style/。
 // 选项和 Fluxer 里的样式规则在 looks.js，服务器用同一份给所有人生成样式。
-import { plates, effects, clean, css } from './looks.js';
+import { plates, effects, sheen, clean, css } from './looks.js';
 
 const marks = { wave: '声波', star: '星标', half: '半圆', slash: '斜线' }, tints = { titanium: '钛金', grey: '冷灰', mist: '雾蓝', moss: '灰绿' };
-const lights = { dawn: ['晨线', '光沿着地平线走'], vinyl: ['唱片', '光扫过唱片纹'], window: ['窗光', '光斜着落下来'] };
+const lights = { dawn: '晨线', vinyl: '唱片', window: '窗光' };
 let look, saved;
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [sheet];
@@ -36,7 +36,7 @@ function chat() {
   $('#chat').replaceChildren(h('div', { className: 'said' }, picture(40), h('p', {}, h('b', {}, name), h('br'), '这张拍得真好')));
   $('#rest').replaceChildren(hook(h('button', { className: 'row', tabIndex: -1 }, picture(32), h('b', {}, name)), 'channel.member-list-item.button.context-menu'));
 }
-live.push(() => { for (const e of document.querySelectorAll('.pic')) e.classList.toggle('isSpeaking', voice.level > .05); });
+live.push(() => { for (const e of document.querySelectorAll('#chat .pic')) e.classList.toggle('isSpeaking', voice.level > .05); });
 
 // 小资料卡。每款用一个假的用户号，四张才能各穿各的
 function card(kind) {
@@ -52,10 +52,10 @@ function pick(k, v, ...inside) {
 }
 const none = (k, ...inside) => pick(k, undefined, ...inside, h('b', {}, '不要'));
 function choices() {
-  $('#frame').replaceChildren(none('frame', ava(null, 40)), ...Object.entries(frameNames).map(([k, [name, what]]) => pick('frame', k, ava(k, 40), h('b', {}, name), h('small', {}, what))));
-  $('#plate').replaceChildren(none('plate'), ...Object.entries(tints).map(([k, name]) => { const b = pick('plate', k, h('b', {}, name)); b.classList.add('plate'); b.style.setProperty('--c', `rgb(${plates[k]})`); return b; }));
+  $('#frame').replaceChildren(none('frame', ava(null, 40)), ...Object.entries(frameNames).map(([k, [name, latin]]) => pick('frame', k, ava(k, 40), h('b', {}, name), h('small', {}, latin))));
+  $('#plate').replaceChildren(none('plate'), ...Object.entries(tints).map(([k, name]) => { const b = pick('plate', k, h('b', {}, name)); b.style.backgroundImage = sheen(plates[k]); return b; }));
   $('#badge').replaceChildren(none('badge'), ...Object.entries(marks).map(([k, name]) => { const b = pick('badge', k); b.innerHTML = badge(name); b.append(h('b', {}, name)); return b; }));
-  $('#effect').replaceChildren(none('effect', card()), ...Object.entries(lights).map(([k, [name, what]]) => pick('effect', k, card(k), h('b', {}, name), h('small', {}, what))));
+  $('#effect').replaceChildren(none('effect', card()), ...Object.entries(lights).map(([k, name]) => pick('effect', k, card(k), h('b', {}, name))));
 }
 const same = () => JSON.stringify(clean(look)) === JSON.stringify(saved);
 const worn = () => Object.keys(saved).length > 0;

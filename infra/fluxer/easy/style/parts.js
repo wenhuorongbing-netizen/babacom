@@ -55,10 +55,10 @@ function mute(on) { voice.mute(on); for (const b of micKeys) flip(b, on, 'is-off
 
 /* 四款头像框的名字和说明 */
 const frameNames = {
-  pulse: ['Acoustic Pulse', '越响，圈扩得越远'],
-  orbit: ['Chrono Orbit', '越响，光点转得越快'],
-  prism: ['Prismatic Glass', '越响，折射转得越多'],
-  dots: ['Dot Telemetry', '越响，亮的点越多'],
+  pulse: ['声脉冲', 'PULSE', '越响，圈扩得越远'],
+  orbit: ['轨微光', 'ORBIT', '越响，光点转得越快'],
+  prism: ['棱镜边', 'PRISM', '越响，折射转得越多'],
+  dots: ['点阵环', 'DOTS', '越响，亮的点越多'],
 };
 
 /* 试声台：麦克风、测试声滑块、声纹、分贝。say 是下面写提示的那一行 */

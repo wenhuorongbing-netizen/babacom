@@ -1,6 +1,8 @@
 /* 音效板。键在 ../style/parts.css 的 .pad，版式在 ../wide.css。 */
+/* 桌面上整块放在屏幕中间偏上，窗口矮就从顶上排 */
+main { padding-top: max(16px, calc((100dvh - 510px) * .45)); }
 /* 仪表框：上面一行读数，下面声纹，中间一条轴线 */
-#heard { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; margin: 16px 0 24px; font-size: 13px; font-variant-numeric: tabular-nums; }
+#heard { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; margin: 16px 0 24px; font-size: 13px; font-variant-numeric: tabular-nums; }
 #heard p { min-height: 44px; padding: 11px 16px; }
 #room { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
 #left.wait { color: var(--accent-titanium); }
@@ -18,7 +20,10 @@ kbd { min-width: 18px; border: 1px solid var(--border-hairline); border-radius: 
 /* 空位：虚线，点了加声音 */
 .pad.free { border-style: dashed; border-color: rgba(255, 255, 255, .12); background: none; color: var(--text-secondary); }
 .pad.free:hover { background: var(--bg-surface-2); color: var(--text-primary); }
-#acts { display: flex; margin-top: 16px; }
+#acts { padding: 0 16px 0 4px; }
+#acts:empty { display: none; }
+#hint { margin-top: 28px; font-size: 12px; text-align: center; color: var(--text-muted); }
+@media (hover: none) { #hint { display: none; } }
 
 /* 整理：一行一个声音 */
 .editing { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -48,6 +53,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 4px; margin-top: 
 #edit #try { margin: 0 auto 0 -12px; }
 @media (max-width: 760px) {
   fieldset:not(.editing) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  main { padding-top: 8px; }
   #heard { margin: 8px 0 16px; }
   #heard canvas { height: 56px; }
   .editing .word { padding: 0 8px; }
