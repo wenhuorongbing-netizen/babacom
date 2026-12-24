@@ -1,6 +1,6 @@
 // 用 Discord 登录，由 login 容器里的 nginx 运行（见 login.conf）。
 // Fluxer 见到新的人就建账号，不管注册开没开，所以“谁能进”只在这里把关：
-// 必须在 DISCORD_GUILD_ID 这个 Discord 服务器里，并且 Discord 邮箱验证过。
+// 必须在 DISCORD_GUILD_ID 这个 Discord 服务器里、通过了那里的入群验证，并且 Discord 邮箱验证过。
 // 邮箱和 Discord 的令牌用完就丢，不传给 Fluxer，也不写日志。
 import qs from 'querystring';
 
@@ -81,8 +81,9 @@ async function jwks(r) {
 // 第一步：Fluxer 把人送来，记下这次登录，再送去 Discord。
 function authorize(r) {
   const { client_id, redirect_uri, response_type, code_challenge_method, code_challenge, state, nonce } = r.args;
+  // 三个值都限了长度：一笔记录不到 1 KB，记录区不会被几个大请求挤满。
   if (client_id !== client || redirect_uri !== back || response_type !== 'code' || code_challenge_method !== 'S256'
-    || ![code_challenge, state, nonce].every(value => value && typeof value === 'string'))
+    || !/^[\w-]{43}$/.test(code_challenge) || ![state, nonce].every(value => value && typeof value === 'string' && value.length <= 256))
     return page(r, 400, '登录链接不对', '请从登录页重新点一次。');
   const id = random();
   logins.set(`in:${id}`, JSON.stringify({ code_challenge, state, nonce }));
@@ -127,12 +128,13 @@ async function discord(r) {
     const headers = { Authorization: `Bearer ${token.body.access_token}` };
     me = (await ask('/users/@me', { headers })).body;
     if (!/^\d{17,20}$/.test(me.id)) throw new Error('no user');
-    member = (await ask(`/users/@me/guilds/${guild}/member`, { headers })).status;
-    if (member !== 200 && member !== 404) throw new Error('no answer');
+    member = await ask(`/users/@me/guilds/${guild}/member`, { headers });
+    if (member.status !== 200 && member.status !== 404) throw new Error('no answer');
   } catch {
     return page(r, 502, '暂时连不上 Discord', '等一会儿再试，或者用用户名和密码登录。');
   }
-  if (member !== 200) return page(r, 403, '这个 Discord 账号还没被邀请', '先加入我们的 Discord 服务器，再回来登录。');
+  // pending：进了服务器，但还没通过入群验证
+  if (member.status !== 200 || member.body.pending) return page(r, 403, '这个 Discord 账号还没被邀请', '先加入我们的 Discord 服务器，并通过那里的入群验证，再回来登录。');
   if (me.verified !== true) return page(r, 403, '先验证 Discord 邮箱', '在 Discord 的设置里验证邮箱，再回来登录。');
 
   const pass = random();
