@@ -7,7 +7,7 @@
 | `compose.yaml`（不入仓） | [官方发布页](https://github.com/fluxerapp/fluxer/releases)下载的原文件，版本号就在里面 |
 | `compose.override.yaml` | 我们和官方不同的设置，另加 coturn（通话连不通时用的中继） |
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
-| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是设计元素库和聊天主界面样板，地址 <https://app.beidi.games/easy/style/>。需求见 [PRD](../../docs/PRD.md) |
+| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是设计元素库和聊天主界面样板，地址 <https://app.beidi.games/easy/style/>；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)。需求见 [PRD](../../docs/PRD.md) |
 | `easy.conf`、`looks-server.js` | 上面这些网页的 nginx 设置，和“打扮”的读和存 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 
@@ -48,7 +48,7 @@ flowchart LR
 | `max_attachment_file_size` | `52428800`（50 MiB） | 默认 500 MiB；上传要经过服务器，太大会占满带宽，也会很快用完 R2 每月 10 GB 的免费额度。2026-12-22 已改 |
 | `feature_higher_video_quality` | 关 | 关掉后共享最高 720p、30 帧；开着时 9 人观看可能占满带宽 |
 | `max_screen_share_bitrate` | `1500000`（1.5 Mbps） | 服务器上传只有约 20–30 Mbps，9 人看一路已经占掉大半。1.5 Mbps 的画质还没试过，看不清就调回 `2000000` |
-| 直连（Peer-to-Peer Voice） | 打开，rollout 10000，最多 2 人 | 两个人的私信通话不占服务器带宽。双方会看到对方的 IP。直连不走 coturn，连不通要手动切换为标准通话。社区语音频道不要用，第 3 个人进不来 |
+| 直连（Peer-to-Peer Voice） | 打开，rollout 10000，最多 2 人 | 两个人的私信通话不占服务器带宽。双方会看到对方的 IP。直连不走 coturn，连不通时网页版自动改走服务器，Windows 应用要自己点“切换到标准通话”。社区语音频道不要用，第 3 个人进不来 |
 | 附件保留（Media Expiry） | 最短、最长都填 `90` 天，两个续期项都填 `1` 天 | [PRD](../../docs/PRD.md) 的要求。官方默认小文件留 3 年，而且快到期时有人看就再留 30 天 |
 
 建好 BabaCom 社区后，把一个永久邀请码写进 `fluxer.env` 的 `FLUXER_AUTO_JOIN_INVITE_CODE`，新用户注册后就会自动加入。频道顺序把“闲聊”放第一，新人进来就能说话。
@@ -87,6 +87,17 @@ flowchart LR
 - `style/fonts.css` 用的是 Fluxer 自带的字体文件，升级 Fluxer 后文件名会变，要重抄一次；不抄就退回系统字体。
 - “音效板”用的是 Fluxer 的“入场音效”，声音存在每个人自己的账号里。每人最多 8 个，每个最长 5 秒，每人每个频道 30 秒放 3 次，这些是 Fluxer 的限制。
 - 改完把 `easy/` 传到服务器的 `/opt/fluxer-trial/easy`，不用重启。改了 `looks/looks.js`、`looks-server.js` 或 `easy.conf` 要重启 `easy` 容器。
+
+## 私聊通话默认走直连
+
+Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的设置。`easy/p2p.js` 替本人选：打出和接听都直接走 P2P，约 15 秒连不通就自动改走服务器。nginx 把它加进 Fluxer 的每个网页，Fluxer 本身没改。
+
+- 开关在 Fluxer 的“设置 → 语音和视频 → 通话中的行为 → 私聊通话走 P2P 直连”，默认开。存在 `bb_p2p` 这个 cookie 里，每台设备各设各的。
+- 关掉后，自己打出的走服务器；别人用 P2P 打来时照常弹窗问。
+- 只管私聊。社区语音频道不变。
+- **Windows 应用没有这个开关，打电话还是会问**，按回车就是 P2P。它用自己带的网页文件，不经过 nginx。接听时可以勾“不再询问，始终同意”。
+- 改完 `p2p.js` 传上去就行。每个人的浏览器有离线缓存，nginx 里加上这一行之后，第二次打开网页才生效。
+- 要关掉：删掉 nginx 里 `sub_filter` 那一行并重新载入，Fluxer 就恢复成每次都问。
 
 ## 打扮
 
