@@ -9,6 +9,7 @@
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
 | `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是几个网页共用的设计元素；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)。需求见 [PRD](../../docs/PRD.md) |
 | `easy.conf`、`looks-server.js` | 上面这些网页的 nginx 设置，和“打扮”的读和存 |
+| `easy/apps/`、`apps-server.js`、`apps-pack.mjs`、`apps-test/` | [小程序](#小程序)：网页和接口、服务器上的中继、打包、测试 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 
 nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `172.18.0.1:8764`，配置见 [`nginx.conf.example`](nginx.conf.example)。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
@@ -34,6 +35,8 @@ flowchart LR
   U -->|直接连不上时| T[coturn 中继] --> F
   F --> D[(数据卷和每日备份)]
   F -->|图片、文件| S[(Cloudflare R2)]
+  N -->|/easy/| E[easy 网页] -->|/easy/play/| A[小程序中继]
+  A -->|这是谁| F
 ```
 
 ## 后台要改的默认值
@@ -123,6 +126,49 @@ Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的
 - 资料卡特效在卡片打开时放一次，约 1 秒，然后停住。系统里开了“减少动态效果”的人只看到停住的样子。
 - 发 🎆 作回应，那条消息的回应会放大，描一圈钛金。
 
+## 小程序
+
+点消息里的链接，就在当前网页上打开，不跳走。每个人各跑一份同样的代码，只同步操作：中继给每一步编号，大家按号重放。看的人和玩的人收到的一样。
+
+**写一个。** 在 `easy/apps/<名字>/` 里放文件和 `manifest.json`（照着 `chess/` 抄），改完跑 `node apps-pack.mjs`，它填 `files` 里的哈希和 `list.json`。
+
+| 清单里 | 意思 |
+|---|---|
+| `name`、`version` | 名字、版本，给人看的 |
+| `kind` | `room` 多人；`solo` 单人，没有房间；`panel` 面板，现在和 `room` 一样，还没有自己的版式 |
+| `entry`、`style` | 入口的 JS；样式，可以不写 |
+| `choices` | 玩法 → 显示的名字，每个是一个入口 |
+| `rules` | 规则的版本，`solo` 不用写。**同样的操作会算出不同局面时必须加 1**，旧房间会提示开新的 |
+
+**接口只有这些：**
+
+```js
+import app from 'sdk'                         // 自己的文件写 'app/rules.js'，共用的库写 'app/vendor/chess.js'
+app.me; app.kind; app.setup                   // 我 {id, name}；样子；哪个玩法
+app.url('piece.svg')                          // 包里一个文件的网址
+const { data, at, now } = await app.load()    // 存档，每人每个小程序一份，各玩法共用。at 是上次存的时间，now 是现在，都是服务器的钟
+await app.save(data)                          // 存不上会抛错；status 是 409 表示另一台设备先存了，要重新 load
+const act = app.room({
+  start: ({ setup, random }) => 局面,
+  step: (局面, { n, by, name, at, do: 操作, random }) => 新局面,   // 不合规则就 return，这一步不算
+}, (局面, { n, here, online, waiting }) => {})  // 局面变了就画。here 是在场的人，waiting 是我发了还没记下的
+act({ from: 'e2', to: 'e4' })                 // 走一步。谁都能发，所以轮到谁、能不能走，由 step 按 by 判断
+```
+
+**规则要守的：** `step` 是纯函数，局面能转成 JSON。随机用 `random()`，时间用 `at`；里面调 `Date.now()`、`Math.random()` 会抛错。不要改传进来的局面，它是冻住的。`Math.sin` 这类函数和按语言排序，各浏览器结果可能不同，也别用。每 10 步对一次局面的哈希，对不上先从头重算，还不对就告诉大家。操作对房间里的人都是公开的，所以暂时做不了要藏牌的游戏。
+
+**它在哪里跑：** 没有来源的沙箱框，读不到登录、cookie 和存储，也发不了网络请求，图片和声音只能用包里的。**但它仍能用 WebRTC 和域名查询把看到的东西递出去**（Chrome 里实测，关不掉），所以只放我们看过代码的小程序，让成员自己上传之前要先解决。每 2 秒问它一次，约 10 秒不回答就关掉。`style/tokens.css` 和 `parts.css` 已经加好。老人版里 `1rem` 是 20px，别的地方是 14.5px，所以字号用 `rem`。
+
+**上限：** 一步 4 KB，一个房间 1 MB，一份存档 512 KB，全部 512 MB；每人每秒 20 个请求、同时 8 个房间。90 天没人动的房间会删，存档不删。
+
+**链接：** `/easy/apps/#<名字>/<玩法>/<频道号>-<房间名>`，不写最后一段就用那条消息当房间。看不到那个频道的人进不去。中继拿登录令牌问 Fluxer“这是谁”，令牌不保存，也不写日志；权限记住 1 分钟，开着的连接最多 10 分钟重查一次。
+
+**装：** 先在 `/opt/fluxer-trial` 里执行 `install -d -m 700 -o 101 -g 101 apps-data`，再传 `easy/`、`easy.conf`、`apps-server.js`、`compose.override.yaml`，`up -d` 后重启 `easy` 容器。nginx 里 `sub_filter` 那行加上 `loader.js`，删掉它聊天里的入口就没了。房间和存档在 `apps-data/`，**不在每日备份里**。
+
+**测：** `node --test apps-test/*.test.mjs`。`apps-test/naughty/` 是故意捣乱的小程序，只在测试站用，不要放进 `easy/apps/`。
+
+已知限制：这一轮没做 Windows 和手机应用，那里只是一条普通链接。Chrome 把沙箱框放在另一个进程，小程序死循环不卡聊天；别的浏览器没试过，可能会卡住整个网页。卡死过一次后，要等最多 12 秒才能再开。中继不分玩的人和看的人：能看这个频道的人都能发操作、把房间写满，也能报一个错的哈希，让大家看到“局面不一样了”。长期开着的房间还做不了：写满 1 MB 就不能再记，`rules` 加 1 后旧房间都打不开，没人操作时房间也不知道现在几点。
+
 ## 检查
 
 `https://app.beidi.games/_health` 和 `/api/v1/_health` 都应返回 200。硬盘剩余低于 4 GB 就先清理，再继续用。
@@ -143,7 +189,7 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 
 恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
 
-升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面和 `data-flx` 记号还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
+升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继和 `data-flx` 记号还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
 
 ## 退回旧 BabaCom
 

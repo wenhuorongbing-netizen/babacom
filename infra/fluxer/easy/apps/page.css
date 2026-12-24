@@ -1,0 +1,7 @@
+/* 小程序页。版式在 ../wide.css。 */
+main:not(#note) { display: grid; justify-items: start; gap: 20px; padding-top: 48px; }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.picks button { height: 56px; padding: 0 24px; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); font-size: 16px; font-weight: 500; }
+.picks button:hover, .picks [aria-pressed=true] { color: var(--text-primary); }
+label { display: flex; align-items: center; gap: 12px; max-width: 100%; }
+select { min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-surface-2); color: var(--text-primary); font: inherit; }
