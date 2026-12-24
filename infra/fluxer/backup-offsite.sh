@@ -6,6 +6,7 @@ cd /opt/fluxer-trial
 
 FLUXER=fluxer-trial-fluxer-1
 BUCKET=${BUCKET:-babacom-backups}
+NGINX_DIR=${NGINX_DIR:-/opt/nch/Web/deploy} # 服务器共用的 nginx 配置，我们的几段在里面
 KEY_FILE=${KEY_FILE:-backup-r2.key} # 一行：<Access Key ID>:<Secret Access Key>
 [ -s "$KEY_FILE" ] || { echo "缺少 R2 备份密钥 $KEY_FILE" >&2; exit 1; }
 endpoint=$(sed -n 's/^FLUXER_S3_ENDPOINT=//p' fluxer.env)
@@ -17,7 +18,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 name=$(basename "$src" .tar.zst)
 docker exec "$FLUXER" cat "$src" | age -R backup.pub -o "$tmp/$name.tar.zst.age"
-tar -cf - compose.yaml compose.override.yaml fluxer.env turnserver.conf easy.conf looks-server.js looks backup.pub "$KEY_FILE" | age -R backup.pub -o "$tmp/$name.config.tar.age"
+# 网页和脚本也在里面，换机器时不用去找是哪个分支。status.txt 每小时重写，打包时变了会让 tar 报错，所以不带。
+tar -cf - --exclude='easy/status.txt*' compose.yaml compose.override.yaml fluxer.env turnserver.conf easy.conf looks-server.js looks easy backup-offsite.sh check.sh backup.pub "$KEY_FILE" \
+  -C "$NGINX_DIR" nginx.conf | age -R backup.pub -o "$tmp/$name.config.tar.age"
 
 # 密钥走标准输入，不出现在进程列表里
 r2() { local file=$1; shift; printf 'user = "%s"\n' "$(cat "$KEY_FILE")" | curl -fsS --max-time 600 --aws-sigv4 aws:amz:auto:s3 -K - "$@" "$endpoint/$BUCKET/$file"; }

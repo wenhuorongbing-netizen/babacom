@@ -97,7 +97,7 @@ docker compose -f compose.yaml -f compose.override.yaml up -d
 
 ### 异地备份
 
-`backup-offsite.sh` 每天北京时间 07:30 取最新一份备份和当时的配置文件，分别用 `age` 加密，传到 `babacom-backups`，再核对大小。`….tar.zst.age` 是数据，`….config.tar.age` 是配置，里面有 `fluxer.env`、`turnserver.conf`、两份 compose 文件和备份密钥。加密用的是 Jack 电脑上登录这台服务器的 SSH 公钥，**只有那台电脑上的私钥能解开**。服务器和那台电脑同时坏掉，备份就打不开了。
+`backup-offsite.sh` 每天北京时间 07:10 取最新一份备份和当时的配置文件，分别用 `age` 加密，传到 `babacom-backups`，再核对大小。`….tar.zst.age` 是数据，`….config.tar.age` 是配置，里面有 `fluxer.env`、`turnserver.conf`、两份 compose 文件、`easy/`、大家选的打扮 `looks/`、共用的 `nginx.conf` 和备份密钥。加密用的是 Jack 电脑上登录这台服务器的 SSH 公钥，**只有那台电脑上的私钥能解开**。服务器和那台电脑同时坏掉，备份就打不开了。
 
 2026-12-22 已启用。桶里的备份满 30 天自动删除（Cloudflare 桶设置里的 `delete-after-30-days` 规则）。密钥 `babacom-backup-upload` 只能读写这个桶。
 
@@ -111,7 +111,7 @@ systemctl enable --now fluxer-backup-offsite.timer
 
 换机器恢复：
 
-1. 新机器装好 Docker，放行[架构](#架构)里列的端口。
+1. 新机器装好 Docker、`age` 和 nginx，放行 TCP 80、443 和[文件表](#fluxer-部署)下面列的端口。
 2. 从 R2 下载日期相同的两个 `.age` 文件，在有私钥的电脑上解密，传到新机器的 `/opt/fluxer-trial`，再执行 `tar -xf config.tar`：
 
    ```sh
@@ -120,7 +120,7 @@ systemctl enable --now fluxer-backup-offsite.timer
    ```
 
 3. 改 IP：`fluxer.env` 的 `FLUXER_LIVEKIT_NODE_IP`，`turnserver.conf` 的 `listening-ip`、`relay-ip`、`external-ip`、`allowed-peer-ip`。新机器的 Docker 网关不是 `172.18.0.1` 时，`compose.override.yaml` 和 nginx 里也要改。
-4. 把 `app.beidi.games` 和 `rtc.beidi.games` 的 DNS 指到新机器，申请两张证书，照 `nginx.conf.example` 配好 nginx。
+4. 把 `app.beidi.games` 和 `rtc.beidi.games` 的 DNS 指到新机器，申请两张证书，照 `nginx.conf.example` 配好 nginx。解出来的 `nginx.conf` 是整台旧服务器的，只抄 `app`、`rtc` 两段和开头的 `map $http_upgrade $babacom_alpha_connection`；少了这个 map，nginx 起不来。把 `restart-coturn-on-renew.sh` 装到 `/etc/letsencrypt/renewal-hooks/deploy/`。
 5. 恢复并启动：
 
    ```sh
@@ -128,8 +128,9 @@ systemctl enable --now fluxer-backup-offsite.timer
    docker compose -f compose.yaml -f compose.override.yaml up -d
    ```
 
-6. 用自己的账号登录，看一条旧消息和一张旧图片，再发一条新消息。都行才算恢复成功。
-7. 删掉解密出来的两个文件，再按上面的步骤启用异地备份。
+6. 备份不含搜索索引：在管理后台打开 Search Index，点 Reindex everything，否则搜不到旧消息。
+7. 用自己的账号登录，看一条旧消息和一张旧图片，再发一条新消息。都行才算恢复成功。
+8. 删掉解密出来的两个文件，再按上面的步骤启用异地备份和每小时检查。
 
 第 1、3、4 步是照配置写的，还没有在新机器上走过。
 
