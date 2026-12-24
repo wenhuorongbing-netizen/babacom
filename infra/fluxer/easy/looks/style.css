@@ -1,17 +1,19 @@
 /* 打扮。头像框和试声台在 ../style/parts.css，版式在 ../wide.css。 */
 h2 { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 b { font-weight: 500; }
-#me { display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: center; padding: 24px 0 40px; }
+#me { display: grid; grid-template-columns: 240px minmax(0, 1fr) 240px; gap: 32px; align-items: center; padding: 24px 0 32px; }
 #big { display: grid; place-items: center; }
-#small { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: auto auto; gap: 20px 40px; }
-.said { display: flex; gap: 14px; height: 52px; font-size: 14.5px; line-height: 1.5; color: var(--text-chat); }
+#chat { display: grid; gap: 20px; }
+.said { display: flex; gap: 14px; min-height: 52px; font-size: 14.5px; line-height: 1.5; color: var(--text-chat); }
 .said b { font-size: 13.5px; color: var(--text-primary); }
-.row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; margin-top: 16px; padding: 0 12px 0 8px; border-radius: var(--radius-control); font-size: 13.5px; text-align: left; color: var(--text-primary); cursor: default; }
+/* 和聊天里右边那一栏一样宽，一样高 */
+#list h2 { padding: 12px 8px 8px; }
+#list .talking { height: 64px; }
+.row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 12px 0 8px; border-radius: var(--radius-control); font-size: 13.5px; font-weight: 500; text-align: left; color: var(--text-secondary); cursor: default; }
 .row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mark { margin-left: auto; line-height: 0; color: var(--c, var(--text-secondary)); }
-/* 铭牌：右边一层不超过 14% 的微光 */
-.plate { background: 100% / 55% 100% no-repeat; }
-.plate { background-image: radial-gradient(50% 55% at 60% 50%, color-mix(in srgb, var(--c, transparent) 14%, transparent), color-mix(in srgb, var(--c, transparent) 6%, transparent) 50%, transparent); }
+/* 铭牌：往右渐渐亮起来，最亮 12% */
+.plate { background-image: linear-gradient(90deg, transparent 40%, color-mix(in srgb, var(--c, transparent) 12%, transparent)); }
 .pic { position: relative; flex: none; width: var(--s); height: var(--s); }
 .pic > * { width: 100%; height: 100%; border-radius: 50%; }
 .ava .face, .pic > * { display: grid; place-items: center; overflow: hidden; object-fit: cover; font-size: calc(var(--s) * .4); font-weight: 500; color: var(--bg-canvas); }
@@ -29,8 +31,8 @@ b { font-weight: 500; }
 #frame .ava { --s: 40px; margin-bottom: 14px; }
 /* 资料卡：和 Fluxer 里的小卡同样的比例。鼠标放上去，或刚选中时，动一次给人看 */
 #effect .pick { flex-direction: column; justify-content: flex-start; gap: 4px; padding: 12px 12px 14px; }
-.card { --background-primary: var(--bg-canvas); --g: 2.5px !important; position: relative; display: block; overflow: hidden; width: 100%; max-width: 160px; margin-bottom: 14px; aspect-ratio: 3 / 2; border: 1px solid var(--border-hairline); border-radius: 6px; background: var(--background-primary); text-align: left; }
-.card header { display: block; height: auto; margin: 0; padding: 0; }
+.card { --background-primary: var(--bg-surface-1); --g: 2.5px !important; position: relative; display: block; overflow: hidden; width: 100%; max-width: 160px; margin-bottom: 14px; aspect-ratio: 3 / 2; border: 1px solid var(--border-hairline); border-top-color: rgba(255, 255, 255, .16); border-radius: 6px; background: var(--background-primary); text-align: left; }
+.card header { display: block; height: auto; padding: 0; border: 0; background: none; }
 .banner { position: relative; display: block; overflow: hidden; aspect-ratio: 20 / 7; background: var(--bg-surface-hover); }
 .banner img { width: 100%; height: 100%; object-fit: cover; }
 .card .pic { position: absolute; z-index: 1; left: 17.7%; top: 49%; width: 28.5%; aspect-ratio: 1; height: auto; --s: 44px; border-radius: 50%; box-shadow: 0 0 0 2px var(--background-primary); transform: translate(-50%, -50%); }
@@ -39,8 +41,9 @@ b { font-weight: 500; }
 #acts { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
 #acts small { font-size: 13px; }
 @media (max-width: 860px) {
-  #me { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 24px 0 28px; }
-  #small { gap: 16px 20px; }
+  #me { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 24px 0 28px; }
+  #chat { justify-self: center; width: 240px; padding-left: 8px; }
+  #list { justify-self: center; }
   .choices { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 0; }
   .choices > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .choices > #effect { grid-template-columns: 1fr 1fr; }

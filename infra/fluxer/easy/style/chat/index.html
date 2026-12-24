@@ -13,17 +13,11 @@
 <link rel="stylesheet" href="chat.css">
 </head>
 <body>
-<header>
-  <nav class="tabs"><a href="../">Primitives 元素库</a><a href="./" aria-current="page">Chat 主界面</a></nav>
-  <p class="cap" id="say">样板，消息不会发出去。拖动测试声，或者接入麦克风说话。</p>
-  <div id="bench"></div>
-</header>
-
 <div id="app">
   <aside id="left" aria-label="频道">
     <h1><svg viewBox="0 0 512 512" aria-hidden="true"><path fill-rule="evenodd" d="M104 24a48 48 0 0 1 48 48V213A168 168 0 1 1 288 488H104a48 48 0 0 1-48-48V72a48 48 0 0 1 48-48ZM302 190C308 248 372 276 372 346A82 82 0 0 1 208 346C208 306 232 288 246 260C252 280 264 288 275 286C292 264 284 226 302 190Z"/></svg>BabaCom</h1>
-    <nav id="texts" aria-label="文字频道"></nav>
-    <nav id="rooms" aria-label="语音频道"></nav>
+    <nav aria-labelledby="t1"><h3 id="t1">文字频道</h3><div id="texts"></div></nav>
+    <nav aria-labelledby="t2"><h3 id="t2">语音频道</h3><div id="rooms"></div></nav>
     <section id="cabin" class="specular" aria-label="语音控制">
       <div class="self"></div>
       <canvas aria-hidden="true"></canvas>
@@ -49,18 +43,24 @@
   </main>
 
   <aside id="right" aria-label="时间和成员">
-    <div class="clocks panel" data-clocks></div>
+    <div class="clocks" data-clocks></div>
     <h3>开黑<small id="lasted"></small></h3>
     <ul class="people" id="talk"></ul>
     <h3>在线<small>1</small></h3>
     <ul class="people" id="here"></ul>
     <h3>离线<small>2</small></h3>
     <ul class="people" id="away"></ul>
+    <details id="lab">
+      <summary>试声台</summary>
+      <p class="cap" id="say">这一页是样板，消息不会发出去。拖动测试声，或者接入麦克风说话。</p>
+      <div id="bench"></div>
+      <a class="link" href="../">看设计元素库</a>
+    </details>
   </aside>
   <div id="shade"></div>
 </div>
 
-<dialog id="find" class="specular" aria-label="跳到频道"><input id="query" placeholder="跳到频道" autocomplete="off"><ul></ul></dialog>
+<dialog id="find" class="specular" aria-label="跳到频道"><label><input id="query" placeholder="跳到频道" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="hits"><kbd>ESC</kbd></label><ul id="hits" role="listbox"></ul></dialog>
 <script src="../voice.js"></script>
 <script src="../parts.js"></script>
 <script src="../demo.js"></script>

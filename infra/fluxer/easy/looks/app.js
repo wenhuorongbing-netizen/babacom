@@ -2,7 +2,7 @@
 // 选项和 Fluxer 里的样式规则在 looks.js，服务器用同一份给所有人生成样式。
 import { plates, effects, clean, css } from './looks.js';
 
-const marks = { wave: '声波', star: '星标', half: '半圆', slash: '斜线' }, tints = { titanium: '钛金', grey: '冷灰' };
+const marks = { wave: '声波', star: '星标', half: '半圆', slash: '斜线' }, tints = { titanium: '钛金', grey: '冷灰', mist: '雾蓝', moss: '灰绿' };
 const lights = { dawn: ['晨线', '光沿着地平线走'], vinyl: ['唱片', '光扫过唱片纹'], window: ['窗光', '光斜着落下来'] };
 let look, saved;
 const sheet = new CSSStyleSheet();
@@ -22,22 +22,19 @@ function ava(kind, size, by) {
   return kind ? frame(e, kind, size, by) : e;
 }
 const mark = () => { const s = h('span', { className: 'mark' }); if (look.badge) s.innerHTML = badge(marks[look.badge]); return s; };
-const tint = e => { e.classList.add('plate'); if (look.plate) e.style.setProperty('--c', `rgb(${plates[look.plate]})`); return e; };
+const tint = e => { if (look.plate) e.style.setProperty('--c', `rgb(${plates[look.plate]})`); return e; };
 function show() {
   const name = nameOf(me.id);
   $('#big').replaceChildren(ava(look.frame, 96));
-  $('#loud').replaceChildren(
-    h('div', { className: 'said' }, ava(look.frame, 40), h('p', {}, h('b', {}, name), h('br'), '我开麦了')),
-    tint(h('div', { className: 'row' }, ava(look.frame, 32), h('b', {}, name), mark())));
+  $('#list ul').replaceChildren(tint(h('li', { className: 'talking' }, ava(look.frame, 40), h('b', { className: 'who' }, name), mark())));
 }
 // ---------- 和 Fluxer 里同样的记号，所以同一份规则直接生效 ----------
 function hook(e, name) { e.dataset.flx = name; return e; }
 const picture = size => { const e = h('span', { className: 'pic' }, userFace(me.id)); e.dataset.flxUserId = me.id; e.style.setProperty('--s', size + 'px'); return e; };
 function chat() {
   const name = nameOf(me.id);
-  $('#chat').replaceChildren(
-    h('div', { className: 'said' }, picture(40), h('p', {}, h('b', {}, name), h('br'), '这张拍得真好')),
-    hook(h('button', { className: 'row', tabIndex: -1 }, picture(32), h('b', {}, name)), 'channel.member-list-item.button.context-menu'));
+  $('#chat').replaceChildren(h('div', { className: 'said' }, picture(40), h('p', {}, h('b', {}, name), h('br'), '这张拍得真好')));
+  $('#rest').replaceChildren(hook(h('button', { className: 'row', tabIndex: -1 }, picture(32), h('b', {}, name)), 'channel.member-list-item.button.context-menu'));
 }
 live.push(() => { for (const e of document.querySelectorAll('.pic')) e.classList.toggle('isSpeaking', voice.level > .05); });
 
@@ -68,7 +65,7 @@ function draw() {
   show();
   choices();
   $('#acts').replaceChildren(
-    h('button', { className: 'gold', disabled: !!busy || same(), onclick: save }, same() && worn() ? '穿着呢' : '换上'),
+    h('button', { className: 'main', disabled: !!busy || same(), onclick: save }, same() && worn() ? '穿着呢' : '换上'),
     ...(same() ? [worn() && h('small', {}, '别人五分钟内看到')].filter(Boolean) : [text('不换了', () => { look = { ...saved }; draw(); })]));
 }
 const save = () => act(async () => { const now = clean(look); await mine('PUT', JSON.stringify(now)); saved = now; });

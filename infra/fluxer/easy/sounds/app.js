@@ -23,7 +23,8 @@ function hear(buffer, from = 0) {
 const past = new Float32Array(32);
 live.push(() => {
   past.copyWithin(1, 0); past[0] = voice.level && peak(voice.wave);
-  drawWave($('#heard canvas'), 63, t => past[Math.round(t * 31)] * (1 - t));
+  const c = $('#heard canvas');
+  drawWave(c, c.clientWidth > 600 ? 127 : 63, t => past[Math.round(t * 31)] * (1 - t));
 });
 async function fetched(s) {
   if (!heard.has(s.hash)) heard.set(s.hash, await ear().decodeAudioData(await (await fetch(new URL(s.url).pathname)).arrayBuffer()));
@@ -55,8 +56,12 @@ async function play(s, button) {
   try { sound = hear(await fetched(s)); } catch { return failed(async () => hear(await fetched(s))); }
   // 键底下 2px 的进度条，声音多长走多久
   button.classList.add('playing');
+  button.now = sound;
   const bar = button.animate({ transform: ['scaleX(0)', 'scaleX(1)'] }, { duration: sound.buffer.duration * 1000, pseudoElement: '::after' });
-  sound.onended = () => { bar.cancel(); button.classList.remove('playing'); };
+  sound.onended = () => {
+    bar.cancel();
+    if (button.now === sound) button.classList.remove('playing'); // 同一个键连点时，旧的停了，新的还在放
+  };
 }
 
 // ---------- 画面 ----------
@@ -66,19 +71,24 @@ let last;
 function draw() {
   if (!loaded) return;
   const at = room(), wait = rest();
-  $('#room').textContent = wait && at?.others.length ? `歇 ${wait} 秒` : (editing && hint) || (!at ? '你不在语音里，只有自己听得到' : at.others.length ? `${at.name}：${at.others.join('，')}` : `${at.name}里只有你`);
+  $('#left').textContent = !at?.others.length ? '' : wait ? `歇 ${wait} 秒` : `还能放 ${TIMES - sent.length} 次`;
+  $('#left').classList.toggle('wait', !!wait);
+  $('#room').textContent = (editing && hint) || (!at ? '你不在语音里，只有自己听得到' : at.others.length ? `${at.name}：${at.others.join('，')}` : `${at.name}里只有你`);
   $('#board').disabled = !!(wait && at?.others.length && !editing);
   const join = joins[scope()], state = JSON.stringify([sounds, join, editing, sure, busy]);
   if (state === last) return; // 没有变化就不重画，免得按钮丢掉焦点
   last = state;
   $('#board').className = editing ? 'editing' : '';
   const full = sounds.length >= MOST, glyph = s => icon(starters[s.name] ? s.name : '声音');
-  $('#board').replaceChildren(...sounds.map(s => {
+  $('#board').replaceChildren(...sounds.map((s, i) => {
     if (!editing) {
       const pad = h('button', { className: 'pad' });
       pad.innerHTML = glyph(s);
       pad.append(h('span', {}, s.name), h('small', {}, (s.duration_ms / 1000).toFixed(1) + ' 秒'));
-      if (join === s.id) { pad.insertAdjacentHTML('beforeend', icon('进场')); pad.lastChild.classList.add('join'); pad.title = '进语音时放这个'; }
+      const corner = h('span', { className: 'corner' });
+      if (join === s.id) { corner.innerHTML = icon('进场'); corner.firstChild.classList.add('join'); pad.title = '进语音时放这个'; }
+      corner.append(h('kbd', { ariaHidden: 'true' }, i + 1));
+      pad.append(corner);
       pad.onclick = () => play(s, pad);
       return pad;
     }
@@ -87,7 +97,7 @@ function draw() {
     gone.classList.toggle('sure', sure === s.id);
     return h('div', {}, line(glyph(s), s.name, () => fetched(s).then(b => hear(b), () => failed(async () => hear(await fetched(s))))), again, text('改名', () => rename(s)), gone);
   }), ...(editing || full ? [] : [free()]));
-  $('#acts').replaceChildren(...(editing ? [h('button', { className: 'gold', onclick() { editing = sure = undefined; draw(); } }, '好了')] : [
+  $('#acts').replaceChildren(...(editing ? [h('button', { className: 'main', onclick() { editing = sure = undefined; draw(); } }, '好了')] : [
     sounds.length > 0 && text('整理', () => { editing = true; draw(); })].filter(Boolean)));
 }
 // 一行：图标和名字，点了就听
@@ -104,6 +114,11 @@ function free() {
   return b;
 }
 setInterval(draw, 1000);
+// 键盘 1 到 8 就是放第几个
+addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || $('dialog[open]') || $('#board').disabled || !$('#net').hidden) return;
+  if (/^[1-8]$/.test(e.key)) document.querySelectorAll('.pad:not(.free)')[e.key - 1]?.click();
+});
 
 // ---------- 整理 ----------
 const choose = s => act(async () => {

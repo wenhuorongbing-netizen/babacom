@@ -17,16 +17,15 @@
 <body>
 <p id="net" role="status" hidden>网断了，正在重连</p>
 <header>
-  <svg viewBox="0 0 512 512" aria-hidden="true"><path fill-rule="evenodd" d="M104 24a48 48 0 0 1 48 48V213A168 168 0 1 1 288 488H104a48 48 0 0 1-48-48V72a48 48 0 0 1 48-48ZM302 190C308 248 372 276 372 346A82 82 0 0 1 208 346C208 306 232 288 246 260C252 280 264 288 275 286C292 264 284 226 302 190Z"/></svg>
+  <a class="brand" href="/"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill-rule="evenodd" d="M104 24a48 48 0 0 1 48 48V213A168 168 0 1 1 288 488H104a48 48 0 0 1-48-48V72a48 48 0 0 1 48-48ZM302 190C308 248 372 276 372 346A82 82 0 0 1 208 346C208 306 232 288 246 260C252 280 264 288 275 286C292 264 284 226 302 190Z"/></svg>BabaCom</a>
   <nav class="tabs"><a href="../sounds/">音效板</a><a href="./" aria-current="page">打扮</a></nav>
+  <a class="link" href="/">回到聊天</a>
 </header>
 <main id="look" hidden>
   <section id="me">
     <div id="big"></div>
-    <div id="small">
-      <h2>出声时</h2><div id="loud"></div>
-      <h2>在聊天里</h2><div id="chat"></div>
-    </div>
+    <div id="chat"></div>
+    <div id="list" class="panel people"><h2>说话时</h2><ul></ul><h2>平时</h2><div id="rest"></div></div>
   </section>
   <div id="bench"></div>
   <p id="say">实时声纹起伏在装扮页与语音页生效，聊天列表内为轻量微光版。</p>
@@ -36,7 +35,7 @@
   <section class="choices"><h2>资料卡</h2><div id="effect"></div></section>
   <footer id="acts"></footer>
 </main>
-<main id="note" hidden><h1></h1><button class="gold"></button></main>
+<main id="note" hidden><h1></h1><button class="main"></button></main>
 <div id="toast" class="specular" role="alert" hidden><span>没成功</span><button>再试</button></div>
 <script src="../fluxer.js" defer></script>
 <script src="../wide.js" defer></script>

@@ -5,6 +5,7 @@
   --paper: var(--bg-canvas); --ink: var(--text-primary); --sub: var(--text-secondary); --mine: var(--bg-surface-hover);
   --gold: var(--accent-titanium); --on-gold: var(--bg-canvas); --stop: var(--status-danger);
   --hair: 1px solid var(--border-hairline);
+  --press: linear-gradient(var(--accent-fill) 0 0) var(--bg-surface-2); /* 主按钮的底 */
   --r: 16px;
   --top: env(safe-area-inset-top); --bottom: env(safe-area-inset-bottom);
 }

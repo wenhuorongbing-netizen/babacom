@@ -17,15 +17,16 @@
 <body>
 <p id="net" role="status" hidden>网断了，正在重连</p>
 <header>
-  <svg viewBox="0 0 512 512" aria-hidden="true"><path fill-rule="evenodd" d="M104 24a48 48 0 0 1 48 48V213A168 168 0 1 1 288 488H104a48 48 0 0 1-48-48V72a48 48 0 0 1 48-48ZM302 190C308 248 372 276 372 346A82 82 0 0 1 208 346C208 306 232 288 246 260C252 280 264 288 275 286C292 264 284 226 302 190Z"/></svg>
+  <a class="brand" href="/"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill-rule="evenodd" d="M104 24a48 48 0 0 1 48 48V213A168 168 0 1 1 288 488H104a48 48 0 0 1-48-48V72a48 48 0 0 1 48-48ZM302 190C308 248 372 276 372 346A82 82 0 0 1 208 346C208 306 232 288 246 260C252 280 264 288 275 286C292 264 284 226 302 190Z"/></svg>BabaCom</a>
   <nav class="tabs"><a href="./" aria-current="page">音效板</a><a href="../looks/">打扮</a></nav>
+  <a class="link" href="/">回到聊天</a>
 </header>
 <main>
-  <section id="heard"><canvas aria-hidden="true"></canvas><p id="room" role="status"></p></section>
+  <section id="heard" class="panel"><p id="room" role="status"></p><p id="left"></p><canvas aria-hidden="true"></canvas></section>
   <fieldset id="board" aria-label="我的声音"></fieldset>
   <footer id="acts"></footer>
 </main>
-<main id="note" hidden><h1></h1><button class="gold"></button></main>
+<main id="note" hidden><h1></h1><button class="main"></button></main>
 <dialog id="more" class="specular" aria-label="加声音">
   <ul id="ready"></ul>
   <footer><button id="file" class="word">选文件</button><button id="mic" class="word">录一句</button><button id="close" class="word">关掉</button></footer>
@@ -35,7 +36,7 @@
   <label for="name">叫什么</label>
   <input id="name" maxlength="12" required autocomplete="off">
   <p id="cut"><label for="from">从哪开始</label><input type="range" id="from" min="0" step="0.1"><output id="at"></output></p>
-  <footer><button type="button" id="try" class="word">听一下</button><button class="word" value="" formnovalidate>取消</button><button class="gold" value="ok">好</button></footer>
+  <footer><button type="button" id="try" class="word">听一下</button><button class="word" value="" formnovalidate>取消</button><button class="main" value="ok">好</button></footer>
 </form></dialog>
 <div id="toast" class="specular" role="alert" hidden><span>没成功</span><button>再试</button></div>
 <script src="../fluxer.js" defer></script>

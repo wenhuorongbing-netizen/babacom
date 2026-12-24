@@ -39,11 +39,12 @@ function part(x) {
   if (typeof x === 'string') { const p = el('p'); p.textContent = x; return p; }
   if (x.quote) { const q = el('q'); q.textContent = `${x.quote[0]}：${x.quote[1]}`; return q; }
   const d = el('div', 'shot');
-  if (x.video) d.append(cover(), el('span', '', x.video)); else d.append(Object.assign(new Image(), { src: x.image, alt: '你放的图' }));
+  if (x.video) d.append(cover(), el('i', '', icon('播放')), el('span', '', x.video)); else d.append(Object.assign(new Image(), { src: x.image, alt: '你放的图' }));
   return d;
 }
-function message([who, ago, ...body], fresh) {
-  const li = el('li', 'msg' + (fresh ? ' new-msg' : '')), d = el('div');
+function message([who, ago, ...body], last, fresh) {
+  const more = last && last[0] === who && last[1] - ago < 5;
+  const li = el('li', 'msg' + (more ? ' more' : '') + (fresh ? ' new-msg' : '')), d = el('div');
   li.append(avatar(who), d); d.append(el('b', '', who), el('time', '', clock(ago)), ...body.map(part));
   return li;
 }
@@ -58,11 +59,11 @@ function open(name) {
     b.onclick = () => open(n); return b;
   }));
   $('h2').textContent = name; $('#top .cap').textContent = c.about; $('#text').placeholder = `发到 #${name}`;
-  stream.replaceChildren(...c.list.map(m => message(m))); end();
+  stream.replaceChildren(...c.list.map((m, i, all) => message(m, all[i - 1]))); end();
   pin(false); shut();
 }
 function say(...body) {
-  const m = [ME, 0, ...body]; chats[now].list.push(m); stream.append(message(m, true)); end();
+  const m = [ME, 0, ...body], { list } = chats[now]; stream.append(message(m, list.at(-1), true)); list.push(m); end();
 }
 $('#dock').onsubmit = e => { e.preventDefault(); const v = $('#text').value.trim(); if (v) { say(v); $('#text').value = ''; } };
 $('#add').innerHTML = icon('加'); $('#add').onclick = () => $('#file').click();
@@ -75,15 +76,30 @@ function pin(on) {
 }
 $('#pin').onclick = () => pin($('#pinned').hidden);
 
-/* Ctrl K：打几个字，回车就跳过去 */
-const find = $('#find');
+/* Ctrl K：打几个字，上下键选，回车就跳过去 */
+const find = $('#find'), hits = $('#hits');
+let picked = 0;
+function pick(i) {
+  const all = $$('.go', hits); picked = (i + all.length) % all.length || 0;
+  all.forEach((b, k) => b.setAttribute('aria-selected', k === picked));
+}
 function list() {
   const q = $('#query').value.trim();
-  $('ul', find).replaceChildren(...Object.keys(chats).filter(n => n.includes(q)).map(n => { const li = el('li'), b = go(n, '文字频道'); b.onclick = () => { find.close(); open(n); }; li.append(b); return li; }));
+  hits.replaceChildren(...Object.keys(chats).filter(n => n.includes(q)).map((n, i) => {
+    const b = go(n, '文字频道', `<small>${chats[n].about}</small><kbd>↵</kbd>`); b.tabIndex = -1; b.setAttribute('role', 'option');
+    b.onclick = () => { find.close(); open(n); }; b.onmousemove = () => { if (picked !== i) pick(i); }; return b;
+  }));
+  if (hits.children.length) pick(0); else hits.append(el('li', 'cap', '没有这个频道'));
 }
-const jump = () => { $('#query').value = ''; list(); find.showModal(); };
+$('label', find).insertAdjacentHTML('afterbegin', icon('搜索'));
+const jump = () => { pin(false); shut(); $('#query').value = ''; list(); find.showModal(); };
 $('#query').oninput = list;
-$('#query').onkeydown = e => { if (e.key === 'Enter') $('.go', find)?.click(); };
+$('#query').onkeydown = e => {
+  if (e.isComposing) return;
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (step) { e.preventDefault(); pick(picked + step); }
+  if (e.key === 'Enter') $$('.go', hits)[picked]?.click();
+};
 $('#jump').onclick = jump;
 find.onclick = e => { if (e.target === find) find.close(); };
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); find.open ? find.close() : jump(); } });
@@ -94,7 +110,7 @@ $('#menu').innerHTML = icon('频道'); $('#menu').onclick = () => app.classList.
 $('#who').onclick = () => app.classList.add('show-right'); $('#shade').onclick = shut;
 
 /* ---------- 语音 ---------- */
-bench($('#bench'), $('header .cap'));
+bench($('#bench'), $('#say'));
 const wave = () => { const c = el('canvas'); c.setAttribute('aria-hidden', 'true'); return c; };
 const room = go('开黑', '语音频道', '<small>3</small>'); room.setAttribute('aria-current', 'true');
 $('#rooms').append(room, go('挂机', '语音频道'));
@@ -122,7 +138,7 @@ function arrange(on) {
 const status = $('.self small');
 function mic() {
   $('#cabin').classList.toggle('muted', voice.muted); status.textContent = voice.muted ? '已闭麦' : '开黑，18 ms';
-  $('.ico', me)?.remove(); if (voice.muted) $('.who', me).insertAdjacentHTML('afterend', icon('闭麦'));
+  me.classList.toggle('mute', voice.muted); $('.ico', me)?.remove(); if (voice.muted) me.insertAdjacentHTML('beforeend', icon('闭麦'));
 }
 document.addEventListener('mute', mic); mic();
 const waves = [[$('#cabin > canvas'), 40], [$(':scope > canvas', me), 8], [$('#who > canvas'), 8]];
