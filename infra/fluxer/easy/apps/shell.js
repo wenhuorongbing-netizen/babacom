@@ -3,8 +3,6 @@
 const HERE = '/easy/apps/', NOW = { cache: 'no-cache' };
 const ICONS = { side: 'M3 3h10v10H3zM9 3v10', close: 'M4 4l8 8M12 4l-8 8' };
 const WHY = { 401: '登录过期了，请重新登录', 403: '你看不到这个频道，所以进不去', 404: '没有这个小程序', 409: '这个房间记满了，请开一个新的', 413: '这一步太大，没记下来', 507: '服务器存不下了，这一步没记下来' };
-// 存档没存上，进度还在小程序的内存里
-const UNSAVED = { __proto__: null, 0: '网不通，进度还没存上。先别关，网好了会自己存', 401: '登录过期了，进度存不上，关掉就没了', 413: '存档太大，进度存不上，关掉就没了', 507: '服务器存不下了，进度还没存上。先别关，会自己再试' };
 const OLD = '这个房间是旧版开的，现在打不开了，请开一个新的', BAD = '小程序出错了，已经关掉';
 
 // 和 fluxer.js 的 savedToken 一样只读不写。那个文件会往网页上放很多全局的名字，不能放进 Fluxer 的网页。
@@ -65,8 +63,8 @@ let styles; // 三份样式。小程序也拿到前两份，长得和我们的�
 const looks = () => styles ||= Promise.all(['../style/tokens.css', '../style/parts.css', 'shell.css'].map(f => get(HERE + f, NOW)))
   .then(all => all.map(s => s.replace(/^@import.*$/m, '')), e => { styles = null; throw e; });
 const BARE = ':host { position: fixed; z-index: 2400; inset: 0; padding: 24px; background: #090A0C; color: #F3F4F6 } header, main { visibility: hidden } #note { visibility: visible }'; // 样式没到以前
-const size = n => n < 2 ** 20 ? `${Math.ceil(n / 1024)} KB` : `${(n / 2 ** 20).toFixed(1)} MB`;
-const sheet = text => { const s = new CSSStyleSheet(); s.replaceSync(text); return s; };
+export const size = n => n < 2 ** 20 ? `${Math.ceil(n / 1024)} KB` : `${(n / 2 ** 20).toFixed(1)} MB`;
+export const sheet = text => { const s = new CSSStyleSheet(); s.replaceSync(text); return s; };
 
 let shut; // 关掉开着的那个
 let clean = 0; // 卡死的小程序占着一个进程，新开的会被塞进同一个。Chrome 实测要 9 到 12 秒才收走，到这个时刻再开
@@ -121,18 +119,6 @@ export async function open(app, setup, room) {
     say.hidden = !words;
     if (!stay) hush = setTimeout(() => { say.hidden = true; }, 6000);
   }
-  // 两台设备都存了，让人选一份。选之前两份都在：一份在服务器上，一份在小程序的内存里
-  function pick(frame, sizes, at, mine) {
-    if (frame.inert) return;
-    const size = i => `${Math.ceil(sizes[i] / 1024)} KB`;
-    const box = h('div', { id: 'pick', role: 'alertdialog', ariaLabel: '选一份进度', tabIndex: -1 },
-      h('p', {}, '另一台设备也在玩，两边的进度接不上了。选一份接着玩，另一份就没有了。不选就关掉，留下的是另一台的。'),
-      h('button', { className: 'ghost', onclick() { box.remove(); frame.inert = false; frame.focus(); mine(); } }, `用这台的，${size(0)}，现在`),
-      h('button', { className: 'ghost', onclick: () => open(app, setup, room) }, `用另一台的，${size(1)}，${new Date(at).toLocaleString('zh-CN')} 存的`));
-    say.hidden = frame.inert = true;
-    stage.append(box);
-    box.focus();
-  }
   // 小程序直接喊父页面。拦不住，但 Fluxer 只听自己来源的话，它的来源是 null，喊了没用。喊得太多会拖慢网页，就关掉
   let shouts = 0;
   function shout(e) {
@@ -164,7 +150,7 @@ export async function open(app, setup, room) {
       const more = n => { if (slow) alive(); bar.value = (got += n) / all; had.textContent = `正在下载，已下 ${size(got)}，共 ${size(all)}`; };
       if (later.length) load.append(h('p', {}, `还有 ${size(sum(later))} 边玩边下`));
       more(0);
-      const extra = m.kind === 'solo' && import('./solo.js').then(s => s.later(later.map(f => f[0]), (name, signal, more) => file(app, name, m.files[name].split(' ')[0], signal, more), cut.signal));
+      const extra = m.kind === 'solo' && import('./solo.js').then(s => s.solo({ root, frame, tell, again: () => open(app, setup, room), names: later.map(f => f[0]), signal: cut.signal, load: (name, signal, more) => file(app, name, m.files[name].split(' ')[0], signal, more) }));
       return [m, Object.fromEntries(await Promise.all(first.map(async ([name, hash]) => [name, await file(app, name, hash, cut.signal, more)]))), extra, later.map(f => f[0])];
     });
     const dressed = looks().then(all => { root.adoptedStyleSheets = all.map(s => sheet(s.replaceAll(':root', ':host'))); return all; });
@@ -185,7 +171,7 @@ export async function open(app, setup, room) {
     title.textContent = m.choices[setup];
     if (m.kind !== 'solo' && !room) return fail('这个链接没写是哪一间，请从聊天里的卡片进去', false);
     const style = m.style ? await files[m.style].text() : '', { port1, port2 } = new MessageChannel();
-    end = serve(port1, { room: m.kind !== 'solo' && room && `/easy/play/room/${app}/${setup}/${room}`, save: `/easy/play/save/${app}`, token, later, file: async name => (await extra).bring(name) }, said => {
+    end = serve(port1, { room: m.kind !== 'solo' && room && `/easy/play/room/${app}/${setup}/${room}`, save: `/easy/play/save/${app}`, token, later, ask: extra && (async m => (await extra).answer(m)) }, said => {
       if (said.lines) for (const l of said.lines) {
         if (l.room && l.room.rules !== m.rules) return fail(OLD, false);
         if (l.here) { crowd.textContent = l.here.length > 1 ? `${l.here.length} 人` : ''; crowd.title = l.here.map(p => p.name).join('，'); }
@@ -199,9 +185,9 @@ export async function open(app, setup, room) {
       else if (said.flood) fail(BAD);
       else if (said.esc) close();
       else if (said.split) tell('大家的局面不一样了，请都关掉再打开');
+      else if (!extra) return;
       else if (said.reopen) { reopen = true; frame.classList.add('web'); }
-      else if (said.pick) pick(frame, said.pick, said.at, () => port1.postMessage({ picked: true }));
-      else if ('unsaved' in said) tell(said.unsaved === undefined ? '' : UNSAVED[said.unsaved] || '进度还没存上。先别关，会自己再试', true);
+      else if ('unsaved' in said) extra.then(x => x.unsaved(said.unsaved));
     });
     // 每 2 秒问一声。连着 4 次不答，就是卡死了
     pulse = setInterval(() => {

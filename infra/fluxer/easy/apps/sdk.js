@@ -35,7 +35,10 @@ function freeze(x) {
   return x;
 }
 
-const WHY = { 0: '网不通，没存上', 409: '另一台设备先存了，请重新读', 413: '存档太大了', 507: '服务器存不下了' };
+const WHY = { 400: '外壳不认这句话', 0: '网不通，没存上', 409: '另一台设备先存了，请重新读', 413: '存档太大了', 507: '服务器存不下了' };
+
+const whole = n => Number.isInteger(n) && n >= 0;
+const need = (ok, words) => { if (!ok) throw TypeError(words); };
 
 export function connect(port, { me, kind, setup, urls = {} }) {
   const asks = new Map(), coming = {};
@@ -44,9 +47,9 @@ export function connect(port, { me, kind, setup, urls = {} }) {
   port.addEventListener('message', ({ data }) => {
     if (!Array.isArray(data)) return;
     if (!data[0]?.k) return hear(data);
-    const { k, value, status } = data[0], { ok, bad } = asks.get(k);
-    asks.delete(k);
-    value ? ok(value) : bad(Object.assign(Error(WHY[status] || '没存上'), { status }));
+    const { k, value, status } = data[0], { ok, bad } = asks.get(k) ?? {};
+    if (!asks.delete(k)) return;
+    status === undefined ? ok(value) : bad(Object.assign(Error(WHY[status] || '没存上'), { status }));
   });
   port.start?.();
 
@@ -68,6 +71,19 @@ export function connect(port, { me, kind, setup, urls = {} }) {
       saving = one.catch(() => {});
       return one;
     },
+    // 下面三句只有单人的能用，外壳会再查一遍
+    // 没存上：status 是原因，不写就是存上了，提示收起来
+    unsaved(status) {
+      need(status === undefined || whole(status), 'unsaved(status)：status 是存档失败的状态码');
+      port.postMessage({ unsaved: status ?? null });
+    },
+    // 两台设备都存了，让人选一份：mine、other 是 { size }，字节数；at 是另一份存的时间。选了这台的才回来，选另一台的会重新打开
+    async pick(mine, other, at) {
+      need([mine, other].every(p => whole(p?.size)) && whole(at), 'pick({ size }, { size }, at)：size 是字节数，at 是毫秒');
+      await ask({ pick: [mine, other].map(({ size }) => ({ size })), at });
+    },
+    // 会重新加载自己：再加载时外壳就重开一次，不当成出错
+    reopen() { port.postMessage({ reopen: true }); },
     // 房间：rules 是 { start, step }，draw 在局面变了以后调用。返回的函数用来走一步。
     room({ start, step }, draw) {
       const view = { n: 0, here: [], online: false, waiting: [] }, sent = new Map();

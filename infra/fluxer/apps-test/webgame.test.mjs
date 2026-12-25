@@ -8,7 +8,7 @@ const page = new EventTarget();
 globalThis.document = Object.assign(new EventTarget(), { hidden: false });
 globalThis.addEventListener = page.addEventListener.bind(page);
 const { storage, saves, finder, restyle } = await import('../easy/vendor/webgame.js');
-const { later } = await import('../easy/apps/solo.js'), { serve } = await import('../easy/apps/link.js'), { connect } = await import('sdk');
+const { later, sides } = await import('../easy/apps/solo.js'), { serve } = await import('../easy/apps/link.js'), { connect } = await import('sdk');
 
 mock.timers.enable({ apis: ['setTimeout'] });
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
@@ -168,7 +168,7 @@ test('打开以后才下的：要几次只下一次，没进展就重来，名�
     return new Blob([name]);
   }, cut.signal);
   const { port1, port2 } = new MessageChannel(), said = [];
-  const end = serve(port1, { later: names, file: files.bring }, m => said.push(m));
+  const end = serve(port1, { later: names, ask: async m => files.bring(m.file) }, m => said.push(m));
   const app = connect(port2, { me: {}, kind: 'solo', setup: 'main' });
   t.after(async () => { cut.abort(); end(); port2.close(); await pass(1000); });
   const got = Promise.all(names.map(n => app.file(n))), again = app.file(names[0]);
@@ -183,4 +183,37 @@ test('打开以后才下的：要几次只下一次，没进展就重来，名�
   loads.length = 0;
   files.rest(); await pass(1000);
   assert.equal(loads.length, 300, '其余的接着下');
+});
+
+// 小程序那头的 SDK 和外壳这头的 link.js 接在一起
+function pair(t, ask) {
+  const { port1, port2 } = new MessageChannel(), heard = [], asked = [];
+  const end = serve(port1, { ask: ask && (async m => { asked.push(m); return ask(m); }) }, m => heard.push(m));
+  t.after(async () => { end(); port2.close(); await pass(1000); });
+  return { heard, asked, port: port2, app: connect(port2, { me: {}, kind: 'solo', setup: 'main' }) };
+}
+const AT = 1.7e12;
+
+test('没存上、选一份、会重新加载：说得对的才到外壳', async t => {
+  const { app, heard, asked } = pair(t, sides);
+  app.unsaved(0); app.unsaved(507); app.unsaved(); app.reopen();
+  assert.equal(await app.pick({ size: 1 }, { size: 3 * 2 ** 20 }, AT), undefined);
+  assert.deepEqual(heard, [{ unsaved: 0 }, { unsaved: 507 }, { unsaved: null }, { reopen: true }]);
+  assert.deepEqual(asked.map(m => m.pick), [[{ size: 1 }, { size: 3 * 2 ** 20 }]]);
+  for (const bad of ['0', NaN, -1, null, {}]) assert.throws(() => app.unsaved(bad), TypeError);
+  for (const bad of [[], [{ size: 1 }], [{ size: 1 }, { size: NaN }, AT], [{ size: 1 }, { size: 2 }, 'x']]) await assert.rejects(app.pick(...bad), TypeError);
+  assert.equal(asked.length, 1);
+  await assert.rejects(pair(t).app.pick({ size: 1 }, { size: 2 }, AT), { status: 400 }, '不是单人的不能用');
+});
+
+test('绕开 SDK 乱说的，外壳一句也不收', async t => {
+  const { port, heard } = pair(t, sides), back = [];
+  port.addEventListener('message', ({ data }) => back.push(...data));
+  for (const m of [null, 1, 'x', [], {}, { ready: 1 }, { failed: 'x' }, { pong: {} }, { esc: 1 }, { reopen: 1 }, { split: '1' }, { unsaved: 'constructor' }, { unsaved: undefined }, { unsaved: 1.5 }, { flood: true }, { lines: [{ refused: 401 }] }, { picked: true }, { pick: [], at: 1 }]) port.postMessage(m);
+  const p = { size: 1 }, bad = [[1, AT], [[], AT], [[p], AT], [[p, p, p], AT], [[p, null], AT], [[p, {}], AT], [[p, { size: NaN }], AT], [[p, { size: -1 }], AT], [[p, { size: '9' }], AT], [[p, { size: 1e300 }], AT], [{ length: 2, 0: p, 1: p }, AT], [[p, p]], [[p, p], NaN], [[p, p], 'x'], [[p, p], 0], [[p, p], 1e300]];
+  bad.forEach(([pick, at], i) => port.postMessage({ k: i + 1, pick, at }));
+  await settle();
+  assert.deepEqual(heard, []);
+  assert.deepEqual(back, bad.map((_, i) => ({ k: i + 1, status: 400 })));
+  assert.deepEqual(sides({ pick: [{ size: 0 }, { size: 21e6 }], at: AT }), ['0 KB', '20.0 MB']);
 });

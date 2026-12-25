@@ -92,10 +92,13 @@ export function join(url, token, hear) {
   };
 }
 
-// 接小程序那一头：它能说的话全在这里，别的交给 other。小程序不可信，说得太多就喊 {flood}。
+// 接小程序那一头：它能说的话全在这里。小程序不可信，说得太多就喊 {flood}。
+// SAY 里的几句，内容对的才交给 other，一次一句；不认得的、不对的当没听见。要回音的 file 和 pick 交给 ask，没有 ask 就回 400。
+const yes = v => v === true, whole = Number.isInteger;
+const SAY = { pong: yes, ready: yes, failed: yes, esc: yes, split: whole, reopen: yes, unsaved: v => v === null || whole(v) };
 const FLOOD = 200;
 let queue = Promise.resolve(); // 存和读排着队来：刚关掉又打开，要等上次的存完再读
-export function serve(port, { room, save, token, file, later }, other) {
+export function serve(port, { room, save, token, later, ask }, other) {
   let line, told = [], ready = false, ended = false, count = 0, since = 0;
   const once = new Set(later); // 每个文件头一次要不算数，不然一口气要几百张图就成了说得太多
   const answer = (k, got) => got.then(value => ({ value }), e => ({ status: e?.status ?? 0 })).then(x => port.postMessage([{ k, ...x }]));
@@ -110,6 +113,7 @@ export function serve(port, { room, save, token, file, later }, other) {
     if (!r.ok) throw r;
     return r.json();
   }
+  const reply = async m => { if (!ask) throw { status: 400 }; return ask(m); };
   const wait = m => { answer(m.k, queue = queue.catch(() => {}).then(() => keep(m))); };
   port.onmessage = ({ data: m }) => {
     if (ended) { if (m?.k && 'data' in m) { port.onmessage = null; wait(m); } return; }
@@ -120,9 +124,9 @@ export function serve(port, { room, save, token, file, later }, other) {
     if (m.join) { ready = true; if (told.length) port.postMessage(told); told = []; }
     else if (m.again) line?.again();
     else if (m.check) line?.check(m.check);
-    else if (m.k) 'file' in m ? answer(m.k, (async () => file(m.file))()) : wait(m);
+    else if (m.k) 'file' in m || 'pick' in m ? answer(m.k, reply(m)) : wait(m);
     else if ('do' in m) line?.do(String(m.id), m.do);
-    else other(m);
+    else for (const k in SAY) if (SAY[k](m[k])) other({ [k]: m[k] });
   };
   // 关掉以后再等一秒，让它把最后一次存档说完
   return () => { line?.close(); ended = true; setTimeout(() => port.close(), 1000); };
