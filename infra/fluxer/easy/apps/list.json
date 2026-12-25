@@ -1,4 +1,10 @@
 {
+  "adarkroom": {
+    "kind": "solo",
+    "choices": {
+      "main": "A Dark Room"
+    }
+  },
   "chess": {
     "kind": "room",
     "choices": {
