@@ -528,3 +528,87 @@ test('硬盘满了，换过规则的房间也打得开', async () => {
     assert.equal(r.status, 200);
   } finally { fs.writeFileSync(file, was); await again(); }
 });
+test('删房间：只有开的人能删，在里面的人马上知道，地方还给他，旧链接不会再长出一间', async t => {
+  const at = '100000000000000001-gone', what = 'room/table/main/' + at, rest = '/' + at, file = path.join(box, 'data', 'rooms', 'table~main~' + at);
+  const del = async (who, where = what) => (await call(where, who && 'token-of-' + who, 'DELETE')).status, own = async who => JSON.parse((await call('rooms', 'token-of-' + who)).value);
+  const refused = c => c.news.flatMap(m => m.lines ?? []).filter(l => l.refused).map(l => l.refused);
+  const all = ['alice', 'bob', 'carol'].map(n => client(n, 'table', 'main', list, { rest })), [a, b, c] = all;
+  await until(() => all.every(x => x.state), '都进来');
+  assert.equal(await del('alice'), 403, '没人走过的房间不算谁的');
+  a.act.sit(0);
+  await until(() => b.view.n === 1, 'alice 坐下');
+  b.act.sit(1);
+  await until(() => a.view.n === 2, 'bob 坐下');
+  b.act('x'.repeat(3000));
+  await until(() => all.every(x => x.view.n === 3), '走一步');
+  assert.equal((await call('rooms', '')).status, 401);
+  assert.equal((await call('rooms', 'token-of-alice', 'POST', {})).status, 405);
+  assert.equal((await call('save/one', 'token-of-alice', 'DELETE')).status, 405);
+  assert.deepEqual([await del(''), await del('nobody'), await del('bob'), await del('carol'), await del('dave')], [401, 401, 403, 403, 403]);
+  assert.equal(await del('alice', what + '-no'), 404);
+  assert.equal(await del('alice', what + 'no'), 403, '没有的房间和别人的房间，回答一样');
+  assert.ok(!(await own('bob')).rooms.some(r => r.at === 'table/main/' + at), '只列自己开的');
+  const was = await own('alice'), it = was.rooms.find(r => r.at === 'table/main/' + at), others = was.rooms.filter(r => r !== it), saves = JSON.stringify((await call('save/list', 'token-of-alice')).value.replace(/"now".*/, ''));
+  assert.equal(it.size, fs.statSync(file).size + 4096);
+  assert.ok(Math.abs(Date.now() - it.moved) < 60e3);
+  let went = 0;
+  const real = fetch;
+  globalThis.fetch = (url, ...more) => { if (String(url).includes(at)) went++; return real(url, ...more); };
+  t.after(() => { globalThis.fetch = real; });
+  const from = performance.now();
+  assert.equal(await del('alice'), 204);
+  await until(() => all.every(x => refused(x).length), '三个人都知道了');
+  const took = performance.now() - from;
+  assert.ok(took < 3000);
+  assert.deepEqual(all.map(refused), [[410], [410], [410]]);
+  went = 0;
+  await new Promise(r => setTimeout(r, 4000));
+  assert.equal(went, 0, '不再重连');
+  const now = await own('alice');
+  assert.equal(was.used - now.used, it.size, '还回来的正好是它占的');
+  assert.deepEqual(now.rooms, others, '别的房间没动');
+  assert.equal(JSON.stringify((await call('save/list', 'token-of-alice')).value.replace(/"now".*/, '')), saves, '存档没动');
+  const dead = async () => {
+    for (const who of ['alice', 'bob', 'carol']) for (const m of [['GET'], ['POST', { id: crypto.randomUUID(), do: 1 }], ['POST', { id: crypto.randomUUID(), sit: 0 }], ['PUT', { n: 1, state: 1 }], ['DELETE']]) assert.equal((await call(what, 'token-of-' + who, ...m)).status, 410);
+    assert.equal((await call(what, 'token-of-dave')).status, 403);
+    assert.ok(!fs.existsSync(file));
+  };
+  await dead();
+  // 备份时正好在删，恢复出来两边都有：算删了
+  relay.kill();
+  await new Promise(r => relay.on('exit', r));
+  fs.writeFileSync(file, `{"app":"table","setup":"main","rules":1,"by":"9000alice"}\n`);
+  await up();
+  await dead();
+  assert.deepEqual(await own('alice'), now, '重启后重新数，一样');
+  const late = client('bob', 'table', 'main', list, { rest });
+  await until(() => refused(late).length, '旧链接');
+  assert.deepEqual(refused(late), [410]);
+  console.log(`# 删掉以后 ${took.toFixed()} 毫秒，三个人都看到了；还回 ${it.size} 字节`);
+  [...all, late].forEach(x => x.close());
+});
+test('占满的人删一间，马上能再开', async () => {
+  await again({ OWN: 20_000 });
+  const at = n => 'room/list/main/100000000000000001-room' + n, step = async n => (await call(at(n), 'token-of-user33', 'POST', { id: crypto.randomUUID(), do: 1 })).status;
+  for (let n = 1; n <= 4; n++) assert.equal(await step(n), 200);
+  assert.equal(await step(5), 402);
+  assert.equal((await call(at(2), 'token-of-user33', 'DELETE')).status, 204);
+  assert.equal(await step(5), 200);
+  assert.equal(await step(6), 402, '只还了一间的');
+  await again();
+});
+test('一边走一边删：不出错，删了的不会活过来', async () => {
+  const said = logs.length, pid = relay.pid;
+  for (let i = 0; i < 20; i++) {
+    const at = 'room/list/main/100000000000000001-race' + i, step = who => call(at, 'token-of-' + who, 'POST', { id: crypto.randomUUID(), do: 1 }), [a, b] = ['user' + (2 * i), 'user' + (2 * i + 1)];
+    assert.equal((await step(a)).status, 200);
+    const all = await Promise.all([step(b), step(b), step(b), call(at, 'token-of-' + a, 'DELETE'), step(b), step(b), step(a)]);
+    assert.equal(all[3].status, 204);
+    assert.ok(all.every((r, i) => i === 3 || [200, 410].includes(r.status)), String(all.map(r => r.status)));
+    assert.equal((await step(b)).status, 410);
+    assert.ok(!fs.existsSync(path.join(box, 'data', 'rooms', 'list~main~100000000000000001-race' + i)));
+  }
+  assert.equal(relay.pid, pid);
+  assert.equal(relay.exitCode, null);
+  assert.equal(logs.slice(said), '');
+});

@@ -71,11 +71,19 @@ function spend(id) {
 // 一个房间一个文件：第一行是房间本身，后面一行一步，只往后加。没人走过第一步的房间不落盘。
 // 压过的房间，第二行是压到第几步和那时的座位，第三行是那时的局面，后面接着是新的步。
 // 清单里写了 seats 的，坐下和起身也各是一步；没坐下的人是看的人，发不了操作。
-const ROOMS = path.join(DATA, 'rooms'), SAVES = path.join(DATA, 'saves');
-for (const d of [ROOMS, SAVES]) fs.mkdirSync(d, { recursive: true });
+// 删掉的房间在 GONE 里留一个同名的空文件，旧链接就不会再长出一间新的。
+const ROOMS = path.join(DATA, 'rooms'), SAVES = path.join(DATA, 'saves'), GONE = path.join(DATA, 'gone');
+for (const d of [ROOMS, SAVES, GONE]) fs.mkdirSync(d, { recursive: true });
 let disk = 0;
-const used = new Map(); // 用户 → 占了多少
-function grow(id, n) { disk += n; if (id) used.set(id, (used.get(id) || 0) + n); }
+const used = new Map(), theirs = new Map(); // 用户 → 占了多少；用户 → 他开的房间
+function grow(id, n, room) { // 多了或少了一整个房间才写 room
+  disk += n;
+  if (!id) return;
+  used.set(id, (used.get(id) || 0) + n);
+  if (!room) return;
+  if (!theirs.has(id)) theirs.set(id, new Set());
+  theirs.get(id)[n > 0 ? 'add' : 'delete'](room);
+}
 function fits(id, n) {
   if (n > 0 && id && (used.get(id) || 0) + n > OWN) throw new No(402);
   if (n > 0 && disk + n > DISK) throw new No(507);
@@ -86,9 +94,10 @@ function owner(d, f) {
   const b = Buffer.alloc(512), fd = fs.openSync(path.join(d, f));
   try { return JSON.parse(b.toString('utf8', 0, fs.readSync(fd, b)).split('\n')[0]).by; } catch {} finally { fs.closeSync(fd); }
 }
+const gone = key => fs.existsSync(path.join(GONE, key));
 for (const d of [ROOMS, SAVES]) for (const f of fs.readdirSync(d)) {
-  if (f.endsWith('.new')) fs.unlinkSync(path.join(d, f)); // 写到一半断电留下的
-  else grow(owner(d, f), fs.statSync(path.join(d, f)).size + BLOCK);
+  if (f.endsWith('.new') || d === ROOMS && gone(f)) fs.unlinkSync(path.join(d, f)); // 写到一半断电留下的；备份时正好在删的
+  else grow(owner(d, f), fs.statSync(path.join(d, f)).size + BLOCK, d === ROOMS && f);
 }
 
 function manifest(app) {
@@ -98,6 +107,7 @@ const rooms = new Map();
 function room(app, setup, id) {
   const key = `${app}~${setup}~${id}`;
   if (rooms.has(key)) return rooms.get(key);
+  if (gone(key)) throw new No(410);
   const m = manifest(app);
   if (m.kind === 'solo' || !Object.hasOwn(m.choices, setup)) throw new No(404);
   const file = path.join(ROOMS, key), text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
@@ -156,7 +166,7 @@ function put(r, what) {
   // 先记下来再发出去。写一半失败就退回原样。
   try { fs.appendFileSync(r.file, text); } catch { try { fs.truncateSync(r.file, r.size); } catch {} throw new No(507); }
   r.size += size;
-  grow(r.by, more);
+  grow(r.by, more, !r.count && r.key);
   mark(r, o);
   tell(r, line);
   return o.n;
@@ -220,6 +230,23 @@ function shrink(r, { n, state }) {
   grow(r.by, size - r.size);
   Object.assign(r, read(whole));
 }
+
+// 删掉自己开的房间。里面的人断开，重连时收到 410
+function drop(key, me) {
+  if (gone(key)) throw new No(410);
+  if (!theirs.get(me.id)?.has(key)) throw new No(403);
+  const file = path.join(ROOMS, key), left = path.join(GONE, key), { size } = fs.statSync(file), r = rooms.get(key);
+  fs.renameSync(file, left);
+  fs.truncateSync(left);
+  grow(me.id, -size - BLOCK, key);
+  rooms.delete(key);
+  r?.streams.forEach(s => s.end());
+  r?.streams.clear(); // 已经说完再见的，别再往里写
+}
+const own = me => ({ used: used.get(me.id) || 0, most: OWN, rooms: [...theirs.get(me.id) || []].map(key => {
+  const s = fs.statSync(path.join(ROOMS, key));
+  return { at: key.replaceAll('~', '/'), size: s.size + BLOCK, moved: s.mtimeMs };
+}) });
 
 const streams = new Map(); // 用户 → 开着几条
 function listen(r, me, after, res) {
@@ -291,9 +318,11 @@ async function answer(req, res) {
   const url = new URL(req.url, 'http://x'), write = req.method === 'POST' || req.method === 'PUT';
   if (url.pathname === '/easy/play/') return reply(res, { ok: true, rooms: rooms.size, disk });
   const at = url.pathname.match(ROOM), mine = url.pathname.match(MINE);
-  if (!at && !mine) throw new No(404);
-  if (req.method !== 'GET' && req.method !== 'PUT' && !(at && req.method === 'POST')) throw new No(405);
+  if (!at && !mine && url.pathname !== '/easy/play/rooms') throw new No(404);
+  if (!(at ? ['GET', 'PUT', 'POST', 'DELETE'] : mine ? ['GET', 'PUT'] : ['GET']).includes(req.method)) throw new No(405);
   const me = await who(req);
+  if (!at && !mine) return reply(res, own(me));
+  if (req.method === 'DELETE') return reply(res, drop(at.slice(1, 4).join('~'), me)); // 看不到那个频道了也能删，占的还是他的地方
   if (mine) {
     manifest(mine[1]);
     return reply(res, write ? save(mine[1], me, await body(req, SAVE)) : { ...load(mine[1], me), now: Date.now() });
@@ -328,7 +357,7 @@ setInterval(() => { // 忘掉没人用的
 function sweep() { // 删掉很久没人动的房间，存档不删
   for (const f of fs.readdirSync(ROOMS)) {
     const s = fs.statSync(path.join(ROOMS, f));
-    if (Date.now() - s.mtimeMs > IDLE && !rooms.has(f)) { grow(owner(ROOMS, f), -s.size - BLOCK); fs.unlinkSync(path.join(ROOMS, f)); }
+    if (Date.now() - s.mtimeMs > IDLE && !rooms.has(f)) { grow(owner(ROOMS, f), -s.size - BLOCK, f); fs.unlinkSync(path.join(ROOMS, f)); }
   }
 }
 sweep();
