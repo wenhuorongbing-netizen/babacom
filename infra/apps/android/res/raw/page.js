@@ -3,6 +3,7 @@
 //   {ask: 1}                        网页要通知权限 → 壳回 {may: 真假}
 //   {note: 号, title, body}、{gone: 号}  弹出、收起一条通知；点了，壳回 {click: 号}
 //   {ring: 名字或 null}               有人打来、不响了；壳回 {answer: 真假} 是接或挂
+//   壳说 {front: 真假}                应用在不在眼前
 (() => {
   if (window !== top || window.babacom) return
   window.babacom = true
@@ -16,6 +17,11 @@
     port = e.ports[0]
     port.onmessage = ({ data }) => {
       const m = JSON.parse(data)
+      if ('front' in m && m.front !== front) {
+        front = m.front
+        document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+        dispatchEvent(new Event(front ? 'focus' : 'blur'))
+      }
       if ('may' in m) { Note.permission = m.may ? 'granted' : 'denied'; asks.splice(0).forEach(f => f(Note.permission)) }
       if (m.hangup) hang()
       if (m.click) { notes.get(m.click)?.dispatchEvent(new Event('click', { cancelable: true })); notes.delete(m.click) }
@@ -58,10 +64,13 @@
     for (const b of document.querySelectorAll(bar + ' button')) if (b.textContent === 'Google Play') b.closest(bar + ' > *').style.display = 'none'
   }
 
-  // 锁屏、回桌面后 WebView 仍说网页有焦点，Fluxer 就当你还在看开着的那个聊天，新消息不提醒还算已读
+  // 锁屏、回桌面后壳仍让 WebView 当自己可见，不然约 5 分钟后整个网页会被暂停。
+  // 所以应用在不在眼前由壳来说。不说的话，Fluxer 会当你还在看开着的那个聊天，新消息不提醒还算已读
+  let front = FRONT
   const focus = document.hasFocus.bind(document)
-  document.hasFocus = () => !document.hidden && focus()
-  document.addEventListener('visibilitychange', () => dispatchEvent(new Event(document.hidden ? 'blur' : 'focus')))
+  document.hasFocus = () => front && focus()
+  Object.defineProperty(document, 'hidden', { get: () => !front })
+  Object.defineProperty(document, 'visibilityState', { get: () => front ? 'visible' : 'hidden' })
 
   // 通知：WebView 没有这个接口，补一个。Fluxer 照常决定哪些该提醒。
   class Note extends EventTarget {

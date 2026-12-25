@@ -42,6 +42,7 @@ public final class MainActivity extends Activity {
     private Uri home;
     private WebView web;
     private WebMessagePort port;
+    private boolean front = true; // 应用在眼前。锁屏、回桌面就不在
     private boolean signIn; // 正在用 Discord 登录
     private PermissionRequest micAsked;
     private ValueCallback<Uri[]> filesAsked;
@@ -52,7 +53,14 @@ public final class MainActivity extends Activity {
         open = this;
         home = Uri.parse(getString(R.string.home));
         FrameLayout root = new FrameLayout(this);
-        web = new WebView(this);
+        web = new WebView(this) {
+            @Override
+            protected void onWindowVisibilityChanged(int now) {
+                front = now == VISIBLE;
+                tell("front", front);
+                super.onWindowVisibilityChanged(VISIBLE); // 真说看不见的话，约 5 分钟后网页会被暂停
+            }
+        };
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         // Android 15 起应用总是铺满全屏，要自己让开状态栏和键盘。旧系统靠清单里的 adjustResize
@@ -154,7 +162,7 @@ public final class MainActivity extends Activity {
 
     private void connect() {
         String script = new Scanner(getResources().openRawResource(R.raw.page), "UTF-8").useDelimiter("\\A").next();
-        web.evaluateJavascript(script.replace("MAY", String.valueOf(mayNotify())), null);
+        web.evaluateJavascript(script.replace("MAY", String.valueOf(mayNotify())).replace("FRONT", String.valueOf(front)), null);
         WebMessagePort[] ends = web.createWebMessageChannel();
         port = ends[0];
         port.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
