@@ -26,7 +26,7 @@ const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
 const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
-for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.flatMap(k => [`/easy/looks/sets/${k}.js`, `/easy/looks/art/frame-${k}.webp`]), ...['petals', 'petals-soft', 'ink', 'plate-sakura'].map(k => `/easy/looks/art/${k}.webp`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/frame.html']) {
+for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/frame.html']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -42,6 +42,10 @@ for (const f of fonts) {
   if (r.status !== 200 || r.body.subarray(0, 4).toString() !== 'wOF2') gone.push(f)
 }
 say(fonts.length > 0 && !gone.length, `字体 ${fonts.length - gone.length}/${fonts.length} ${gone.join(' ')}`)
+// 四套风格的插画，同样看文件头。套系用到别的插画时，这里也要加。
+const art = [...packs.map(k => `frame-${k}`), 'petals', 'petals-soft', 'ink', 'plate-sakura'], lostArt = []
+for (const k of art) if ((await get(`/easy/looks/art/${k}.webp`)).body.subarray(8, 12).toString() !== 'WEBP') lostArt.push(k)
+say(!lostArt.length, `插画 ${art.length - lostArt.length}/${art.length} ${lostArt.join(' ')}`)
 
 // 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）。
 let branding = {}

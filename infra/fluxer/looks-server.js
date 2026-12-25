@@ -82,8 +82,10 @@ async function discovery(r) {
   let body = answer.responseText;
   try {
     const info = JSON.parse(body), brand = info.app_public.branding;
+    // Host 是请求方写的，只认像域名的；别的就留着相对网址
+    const host = r.headersIn.Host || '', site = /^[\w.-]+(:\d+)?$/.test(host) ? `https://${host}` : '';
     brand.custom_css = brand.custom_css.replace('@import url("/easy/looks/all.css");', () =>
-      `${fs.readFileSync('/usr/share/nginx/html/easy/looks/looks.css', 'utf8')}\n${everyone().replaceAll('url("/easy/', `url("https://${r.headersIn.Host}/easy/`)}`);
+      `${fs.readFileSync('/usr/share/nginx/html/easy/looks/looks.css', 'utf8')}\n${everyone().replaceAll('url("/easy/', `url("${site}/easy/`)}`);
     body = JSON.stringify(info);
   } catch {}
   // 内容变了，Fluxer 给的 ETag 和日期就不能再用

@@ -27,10 +27,10 @@ const JIA = '100000000000000001', YI = '100000000000000002', BING = '10000000000
 const joined = { [JIA]: [{ id: GUILD, name: '社区', owner_id: JIA, permissions: '0' }], [YI]: [{ id: GUILD, name: '社区', owner_id: JIA, permissions: '1024' }],
   [BING]: [{ id: GUILD, name: '社区', owner_id: JIA, permissions: String(0x20) }], // 管理社区
   [DING]: [{ id: GUILD, name: '社区', owner_id: JIA, permissions: String(0x10000000) }] } // 管理身份组
-async function send(who, handler, { method = 'GET', body, args = {}, custom = '@import url("/easy/looks/all.css");' } = {}) {
+async function send(who, handler, { method = 'GET', body, args = {}, custom = '@import url("/easy/looks/all.css");', host = 'app.example' } = {}) {
   const out = {}
   await server[handler]({
-    method, args, headersIn: { Host: 'app.example' }, headersOut: {}, requestText: typeof body === 'string' ? body : JSON.stringify(body),
+    method, args, headersIn: { Host: host }, headersOut: {}, requestText: typeof body === 'string' ? body : JSON.stringify(body),
     async subrequest(path) {
       const answer = x => ({ status: 200, responseText: JSON.stringify(x), headersOut: {} })
       if (path === '/easy/looks/fluxer') return answer({ app_public: { branding: { custom_css: custom } } })
@@ -253,4 +253,9 @@ test('套系用到的插画都在，Windows 应用里写的是完整网址', asy
   disk.clear(); await put(JIA, pack(0))
   const app = JSON.parse((await send(null, 'discovery')).text).app_public.branding.custom_css
   assert.ok(app.includes('url("https://app.example/easy/looks/art/') && !app.includes('url("/easy/'))
+  // Host 不像域名（或者没有）就不拼进去
+  for (const host of ['x");}*{EVIL', null]) {
+    const odd = JSON.parse((await send(null, 'discovery', { host })).text).app_public.branding.custom_css
+    assert.ok(!odd.includes('EVIL') && !odd.includes('url("https://') && odd.includes('url("/easy/looks/art/'), String(host))
+  }
 })
