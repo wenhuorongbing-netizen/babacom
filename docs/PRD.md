@@ -198,7 +198,7 @@ Jack 2026-12-25 看过四套，说“都要改除了樱花,太丑太土了”。
 
 ### 小程序
 
-**第一轮做完了，没上线，不挡发布。** 运行时和两种棋在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，放现成网页游戏的适配层在 [#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。第二轮也做完了，没上线：座位、长期房间和每人的空间上限在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)，大的单人游戏先开后下在 [#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)，限制写在各自的 PR 里。Jack 2026-12-25 同意：每人最多占 32 MB；成员能删自己开的房间，正在做；`sdk.js` 和 `webgame.js` 的大小上限提到 8 KB；房间和存档只在同一台服务器上每天备份，不传到异地。Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
+**第一轮做完了，没上线，不挡发布。** 运行时和两种棋在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，放现成网页游戏的适配层在 [#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。第二轮也做完了，没上线：座位、长期房间和每人的空间上限在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)，大的单人游戏先开后下在 [#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)，限制写在各自的 PR 里。Jack 2026-12-25 同意：每人最多占 32 MB；成员能删自己开的房间，已在 [#220](https://github.com/wenhuorongbing-netizen/babacom/pull/220) 做完，没上线；`sdk.js` 和 `webgame.js` 的大小上限提到 8 KB；房间和存档只在同一台服务器上每天备份，不传到异地。Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
 
 小程序是在 BabaCom 里直接打开的小应用，不跳到浏览器。下棋、放置游戏、农场和面板都是小程序，共用下面这一套：
 
