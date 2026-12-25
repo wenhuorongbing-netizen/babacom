@@ -1,5 +1,5 @@
 // 改了小程序以后跑一次：node apps-pack.mjs
-// 把每个文件的哈希写进清单，再把所有小程序的名字写进 easy/apps/list.json。
+// 把每个文件的哈希写进清单，再把所有小程序的种类和名字写进 easy/apps/list.json。
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 
@@ -22,7 +22,7 @@ export function pack() {
   for (const { name: app } of fs.readdirSync(apps, { withFileTypes: true }).filter(d => d.isDirectory())) {
     const dir = new URL(app + '/', apps), at = new URL('manifest.json', dir), m = JSON.parse(fs.readFileSync(at))
     out.set(at, text({ ...m, files: hashes(dir) }))
-    list[app] = m.choices
+    list[app] = { kind: m.kind, choices: m.choices }
   }
   return out.set(new URL('list.json', apps), text(list))
 }

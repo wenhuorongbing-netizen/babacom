@@ -1,6 +1,9 @@
 {
   "chess": {
-    "xiangqi": "象棋",
-    "chess": "国际象棋"
+    "kind": "room",
+    "choices": {
+      "xiangqi": "象棋",
+      "chess": "国际象棋"
+    }
   }
 }

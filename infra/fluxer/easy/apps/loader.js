@@ -17,7 +17,7 @@ ${mark}::after{content:attr(data-app);font-size:14.5px;font-weight:500;color:#F3
     const list = await names;
     for (const a of found) {
       const [app, setup] = parts(a);
-      if (Object.hasOwn(list, app) && Object.hasOwn(list[app], setup)) a.dataset.app = list[app][setup];
+      if (Object.hasOwn(list, app) && Object.hasOwn(list[app].choices, setup)) a.dataset.app = list[app].choices[setup];
     }
   }).observe(document, { childList: true, subtree: true });
 

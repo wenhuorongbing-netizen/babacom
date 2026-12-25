@@ -41,7 +41,8 @@ export async function saves({ load, save }, say, ask) {
       }
     }
     busy = false;
-    if (turn !== done) wait ?? !document.hidden ? later(wait ?? 3e3) : go();
+    wait ??= document.hidden ? 0 : 3e3;
+    if (turn !== done) wait ? later(wait) : go();
   }
   document.addEventListener('visibilitychange', () => document.hidden && go());
   for (const e of ['beforeunload', 'pagehide']) addEventListener(e, go); // 等到 pagehide，外壳已经没了
@@ -104,7 +105,6 @@ export async function run(page) {
   document.body.replaceChildren(...doc.body.childNodes);
   for (let old; old = line.shift(); line.unshift(...fresh.splice(0))) if (old.isConnected) await new Promise(next => {
     const s = give(document.createElement('script'), old);
-    s.async = false;
     s.textContent = old.textContent;
     for (const e of ['load', 'error']) s.addEventListener(e, next); // 外面的进不来，跳过
     old.replaceWith(s, mark);
