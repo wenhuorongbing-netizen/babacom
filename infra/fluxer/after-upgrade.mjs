@@ -25,13 +25,22 @@ const get = async path => {
 const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
 const page = (await get('/app')).body
-for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
-for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html']) {
+for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
+for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
 const relay = await get('/easy/play/')
 say(relay.status === 200 && relay.body.includes('"ok":true'), `小程序的中继 ${relay.status} ${relay.body.toString().slice(0, 80)}`)
+
+// Discord 登录：没开就不查。开着时 Fluxer 和登录服务要都在，网址要对得上。
+const json = async path => { try { return JSON.parse((await get(path)).body.toString()) } catch { return {} } }
+const sso = await json('/api/v1/auth/sso/status')
+say(typeof sso.enabled === 'boolean', `Discord 登录${sso.enabled ? '开着' : '没开'}`)
+if (sso.enabled) {
+  const { issuer } = await json('/oidc/.well-known/openid-configuration')
+  say(issuer === `${site}/oidc`, `登录服务 ${issuer || '没有回答'}`)
+}
 
 // 2. 字体文件名带哈希，升级后可能换名。看文件头 wOF2，不看状态码，理由同上。
 const fontCss = (await get('/easy/style/fonts.css')).body.toString()
@@ -44,8 +53,7 @@ for (const f of fonts) {
 say(fonts.length > 0 && !gone.length, `字体 ${fonts.length - gone.length}/${fonts.length} ${gone.join(' ')}`)
 
 // 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）。
-let branding = {}
-try { branding = JSON.parse((await get('/.well-known/fluxer')).body.toString()).app_public.branding } catch { /* 不是 Fluxer 或没启动，下一行会报 */ }
+const branding = (await json('/.well-known/fluxer')).app_public?.branding || {}
 say(!!branding.custom_css, '后台自定义 CSS 已填')
 const ours = { 'looks.js': (await get('/easy/looks/looks.js')).body.toString(), 'looks.css': (await get('/easy/looks/looks.css')).body.toString(), 'custom.css': branding.custom_css || '' }
 const used = new Map()
@@ -54,6 +62,7 @@ for (const [file, text] of Object.entries(ours))
 // p2p.js 按前半或后半找，所以这里写全名。
 for (const name of ['voice.voice-p2p-consent-modal.modal-root', 'voice.voice-p2p-consent-modal.button.p2p', 'voice.voice-p2p-consent-modal.button.standard', 'voice.voice-p2p-peer-failed-modal.modal-root',
   'voice.voice-p2p-peer-failed-modal.button.switch', 'voice.incoming-call-ui.card', 'ui.form.switch.container', 'ui.form.switch.label', 'ui.form.switch.description', 'ui.form.switch.switch-thumb']) used.set(name, ['p2p.js'])
+for (const name of ['auth.sso-callback-page.login-notice', 'auth.sso-callback-page.sso-back-button.back-to-login', 'auth.login-page.container-carousel']) used.set(name, ['login.js'])
 say(used.size > 0, `找到 ${used.size} 个 data-flx 名字`)
 
 // 4. 网站的 JS：先取首页列出的，再取它们提到的按需加载的分块。
