@@ -1,6 +1,7 @@
 // 升级 Fluxer 后跑一次：node after-upgrade.mjs https://app.beidi.games
 // 只发公开的 GET，不登录。
 import dns from 'node:dns'
+import fs from 'node:fs'
 import { packs } from './easy/looks/looks.js'
 const site = (process.argv[2] || '').replace(/\/$/, '')
 if (!site) { console.error('用法：node after-upgrade.mjs https://网址'); process.exit(2) }
@@ -43,11 +44,12 @@ for (const f of fonts) {
 }
 say(fonts.length > 0 && !gone.length, `字体 ${fonts.length - gone.length}/${fonts.length} ${gone.join(' ')}`)
 
-// 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）。
+// 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）、Windows 壳。
 let branding = {}
 try { branding = JSON.parse((await get('/.well-known/fluxer')).body.toString()).app_public.branding } catch { /* 不是 Fluxer 或没启动，下一行会报 */ }
 say(!!branding.custom_css, '后台自定义 CSS 已填')
-const ours = { 'looks.js': (await get('/easy/looks/looks.js')).body.toString(), 'looks.css': (await get('/easy/looks/looks.css')).body.toString(), 'custom.css': branding.custom_css || '' }
+const ours = { 'looks.js': (await get('/easy/looks/looks.js')).body.toString(), 'looks.css': (await get('/easy/looks/looks.css')).body.toString(), 'custom.css': branding.custom_css || '',
+  'Windows 壳': fs.readFileSync(new URL('../apps/windows/Program.cs', import.meta.url), 'utf8') }
 const used = new Map()
 for (const [file, text] of Object.entries(ours))
   for (const m of text.matchAll(/data-flx\s*[\^$*]?=\s*\\?["']([^"'\\]+)/g)) used.set(m[1], [...(used.get(m[1]) || []), file])

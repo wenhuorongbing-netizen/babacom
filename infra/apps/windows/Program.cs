@@ -95,6 +95,18 @@ sealed class Shell : Window
     try { dispatchEvent(new KeyboardEvent(type, { ...key, bubbles: true, cancelable: true })) } finally { window.setTimeout = later }
     if (missed && !held) { missed = false; if (!document.hasFocus()) dispatchEvent(new Event('blur')) }
   })
+  // 藏掉“按住说话要网页有焦点”和“下载桌面应用”，在壳里都不对。升级 Fluxer 后，infra/fluxer/after-upgrade.mjs 会查这些名字还在不在。
+  const css = new CSSStyleSheet(), ptt = `[data-flx='app.confirm-modal.modal-root']:has([data-flx='user.voice-tab.set-push-to-talk-enabled.p'])`
+  css.replaceSync(`
+    [data-flx='app.app-layout.nagbar-container.container'] > :has([data-flx='app.app-layout.nagbars.desktop-download-nagbar.platform-icons']),
+    [data-flx^='app.sidebar-nav.download-button'],
+    [data-flx='voice.screen-share-picker-modal.download-cta'],
+    [data-flx='user.voice-tab.render-ptt-controls.warning-alert'],
+    ${ptt} [data-flx='app.modal.header.h3'],
+    ${ptt} [data-flx='app.confirm-modal.button.primary-click'],
+    [data-flx='user.voice-tab.set-push-to-talk-enabled.p'] > * { display: none !important }
+    [data-flx='user.voice-tab.set-push-to-talk-enabled.p']::after { content: '在这个应用里，切到别的窗口也能按住说话。用哪个键，在托盘图标的菜单里改。' }`)
+  document.adoptedStyleSheets.push(css)
   // 从 service worker 发的通知，壳收不到。让它失败，Fluxer 就改用 new Notification()，那种收得到。
   ServiceWorkerRegistration.prototype.showNotification = () => Promise.reject(new Error('BabaCom'))
 })()";
