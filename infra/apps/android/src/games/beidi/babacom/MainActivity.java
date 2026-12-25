@@ -103,10 +103,11 @@ public final class MainActivity extends Activity {
         if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
     }
 
-    /** 点了通知，或者点了来电上的“接听”。 */
+    /** 点了通知，或者点了来电上的“接听”。桌面图标和别的应用走的是 MainActivity 这个入口，它们带来的参数不理。 */
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (intent.getComponent() == null || !intent.getComponent().getClassName().equals(Notes.ENTRY)) return;
         if (intent.hasExtra("click")) tell("click", intent.getIntExtra("click", 0));
         if (intent.hasExtra("answer")) tell("answer", true);
     }

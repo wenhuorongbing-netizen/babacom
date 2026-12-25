@@ -14,6 +14,7 @@ import android.os.Build;
 /** 三种系统通知：常驻的、消息、来电。 */
 final class Notes {
     static final int KEEP = -1, RING = -2; // 消息用网页给的号，从 1 开始
+    static final String ENTRY = "games.beidi.babacom.FromNote"; // 清单里不对外的那个入口
 
     private Notes() {}
 
@@ -80,6 +81,6 @@ final class Notes {
     }
 
     private static PendingIntent activity(Context c, int code, Intent i) {
-        return PendingIntent.getActivity(c, code, i.setClass(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return PendingIntent.getActivity(c, code, i.setClassName(c, ENTRY), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 }
