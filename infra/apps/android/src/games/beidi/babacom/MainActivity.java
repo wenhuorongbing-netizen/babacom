@@ -43,6 +43,7 @@ public final class MainActivity extends Activity {
     private Uri home;
     private WebView web;
     private WebMessagePort port;
+    private boolean signIn; // 正在用 Discord 登录
     private PermissionRequest micAsked;
     private ValueCallback<Uri[]> filesAsked;
 
@@ -211,9 +212,15 @@ public final class MainActivity extends Activity {
     private final class Pages extends WebViewClient {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest r) {
-            if (!r.isForMainFrame() || isHome(r.getUrl())) return false;
-            openOutside(r.getUrl());
-            return true;
+            if (!r.isForMainFrame()) return false;
+            Uri u = r.getUrl();
+            // 登录从本站的 /oidc/ 转去 Discord，再转回来。只有这条路上的 Discord 留在壳里，不然登录完回不来
+            if (isHome(u)) signIn = u.getPath().startsWith("/oidc/");
+            else if (!signIn || !"https".equals(u.getScheme()) || !"discord.com".equals(u.getHost())) {
+                openOutside(u);
+                return true;
+            }
+            return false;
         }
 
         @Override
@@ -221,7 +228,10 @@ public final class MainActivity extends Activity {
             port = null;
             KeepAlive.call = false; // 换了网页，通话就没了
             KeepAlive.update(MainActivity.this);
-            if (isHome(Uri.parse(url))) connect();
+            if (isHome(Uri.parse(url))) {
+                signIn = false; // 登录完了，或者按返回键回来了
+                connect();
+            }
         }
 
         @Override
