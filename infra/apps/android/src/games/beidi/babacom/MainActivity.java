@@ -109,7 +109,7 @@ public final class MainActivity extends Activity {
         super.onNewIntent(intent);
         if (intent.getComponent() == null || !intent.getComponent().getClassName().equals(Notes.ENTRY)) return;
         if (intent.hasExtra("click")) tell("click", intent.getIntExtra("click", 0));
-        if (intent.hasExtra("answer")) tell("answer", true);
+        if (intent.hasExtra(Notes.ANSWER)) tell(Notes.ANSWER, true);
     }
 
     private boolean isHome(Uri u) {

@@ -1,5 +1,5 @@
 // 壳在每次打开我们的网页时跑这一段。它只经过壳给的一个消息口说话，能说的就这几句：
-//   {call: 真假}                     有没有连着的通话 → 前台服务
+//   {call: 真假}                     有没有连着的通话 → 前台服务；按了通知上的“挂断”，壳回 {hangup: 1}
 //   {ask: 1}                        网页要通知权限 → 壳回 {may: 真假}
 //   {note: 号, title, body}、{gone: 号}  弹出、收起一条通知；点了，壳回 {click: 号}
 //   {ring: 名字或 null}               有人打来、不响了；壳回 {answer: 真假} 是接或挂
@@ -17,6 +17,7 @@
     port.onmessage = ({ data }) => {
       const m = JSON.parse(data)
       if ('may' in m) { Note.permission = m.may ? 'granted' : 'denied'; asks.splice(0).forEach(f => f(Note.permission)) }
+      if (m.hangup) hang()
       if (m.click) notes.get(m.click)?.dispatchEvent(new Event('click', { cancelable: true }))
       if ('answer' in m) document.querySelectorAll(card + ' button')[m.answer ? 1 : 0]?.click()
     }
@@ -35,6 +36,22 @@
     }
     close() { super.close(); drop(this) }
   }
+
+  // 挂断走 Fluxer 自己的语音引擎，它挂在 window 上。升级 Fluxer 后要再试一遍
+  const engine = () => window._mediaEngineFacade
+  const hang = () => engine()?.disconnectFromVoiceChannel('user').then(count)
+  // 私信通话里只剩自己满 3 分钟，挂断。看的是谁在通话里，不是有没有声音，所以对方静音不算走。
+  // 社区的语音频道有 guildId，独自待着不管
+  let alone = 0
+  setInterval(() => {
+    const e = engine(), all = e?.channelId && !e.guildId ? e.getAllVoiceStatesInChannel('@me', e.channelId) : {}
+    const me = all[e?.connectionId]?.user_id, now = performance.now()
+    if (!e?.channelId) count() // 已经挂断，不用等上面那 30 秒
+
+    if (!me || Object.values(all).some(v => v.user_id !== me)) alone = 0
+    else if (!alone) alone = now
+    else if (now - alone >= 18e4) { alone = 0; hang() }
+  }, 2000)
 
   // 通知：WebView 没有这个接口，补一个。Fluxer 照常决定哪些该提醒。
   class Note extends EventTarget {

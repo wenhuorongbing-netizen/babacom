@@ -47,8 +47,8 @@ public final class KeepAlive extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int id) {
         show();
-        // 来电通知上的“挂断”
-        if (intent != null && intent.hasExtra("decline") && MainActivity.open != null) MainActivity.open.tell("answer", false);
+        String what = intent == null ? null : intent.getAction(); // 按了通知上的“挂断”
+        if (what != null && MainActivity.open != null) MainActivity.open.tell(what, what.equals(Notes.HANGUP));
         return START_NOT_STICKY;
     }
 

@@ -15,19 +15,25 @@ import android.os.Build;
 final class Notes {
     static final int KEEP = -1, RING = -2; // 消息用网页给的号，从 1 开始
     static final String ENTRY = "games.beidi.babacom.FromNote"; // 清单里不对外的那个入口
+    static final String HANGUP = "hangup", ANSWER = "answer"; // 挂断通话；接听或拒接来电。和网页说的也是这两个词
 
     private Notes() {}
 
     static Notification keep(Context c, boolean call) {
-        manager(c).createNotificationChannel(new NotificationChannel("keep", "保持连接", NotificationManager.IMPORTANCE_LOW));
-        return new Notification.Builder(c, "keep")
+        // 级别低的通知系统不放在锁屏上，那样锁着屏就按不到“挂断”。所以通话时换一个高一档、不出声的
+        NotificationChannel channel = call ? new NotificationChannel("call", "通话中", NotificationManager.IMPORTANCE_DEFAULT)
+                : new NotificationChannel("keep", "保持连接", NotificationManager.IMPORTANCE_LOW);
+        channel.setSound(null, null);
+        manager(c).createNotificationChannel(channel);
+        Notification.Builder b = new Notification.Builder(c, channel.getId())
                 .setSmallIcon(R.drawable.talk)
                 .setContentTitle(call ? "通话中" : "在等新消息")
                 .setContentText(call ? "锁屏后声音不断。点这里回到通话" : "关掉这一条就收不到提醒")
                 .setContentIntent(activity(c, KEEP, new Intent()))
                 .setOngoing(true)
-                .setGroup("keep") // 不和消息并成一组
-                .build();
+                .setGroup("keep"); // 不和消息并成一组
+        if (call) b.addAction(new Notification.Action.Builder(null, "挂断", service(c, HANGUP)).build());
+        return b.build();
     }
 
     static void message(Context c, int id, String title, String body) {
@@ -49,9 +55,9 @@ final class Notes {
                 new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build());
         channel.enableVibration(true);
         manager(c).createNotificationChannel(channel);
-        PendingIntent answer = activity(c, RING, new Intent().putExtra("answer", true));
+        PendingIntent answer = activity(c, RING, new Intent().putExtra(ANSWER, true));
         PendingIntent look = activity(c, RING - 1, new Intent());
-        PendingIntent decline = PendingIntent.getForegroundService(c, 0, new Intent(c, KeepAlive.class).putExtra("decline", true), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent decline = service(c, ANSWER);
         Notification.Builder b = new Notification.Builder(c, "ring")
                 .setSmallIcon(R.drawable.talk)
                 .setContentTitle(who)
@@ -78,6 +84,11 @@ final class Notes {
 
     private static NotificationManager manager(Context c) {
         return c.getSystemService(NotificationManager.class);
+    }
+
+    /** 按了不用打开应用的按钮：告诉前台服务。 */
+    private static PendingIntent service(Context c, String what) {
+        return PendingIntent.getForegroundService(c, 0, new Intent(what, null, c, KeepAlive.class), PendingIntent.FLAG_IMMUTABLE);
     }
 
     private static PendingIntent activity(Context c, int code, Intent i) {
