@@ -48,11 +48,12 @@ export const plates = {
   bars: [gold, lines(gold, `<path d='${[2, 4, 3, 7, 11, 6, 9, 14, 8, 12, 5, 9, 4].map((r, i) => `M${64 + i * 4} ${20 - r}v${2 * r}`).join('')}' stroke-width='1.6' stroke-linecap='round'/>`), 1.45],
   beam: [silver, `linear-gradient(118deg,transparent calc(100% - 66px),rgba(${silver},.3) calc(100% - 65px),transparent calc(100% - 18px))`, '76px'], // 这道光从右边量，多宽和行高无关
 };
-const right = 'background-size:auto calc(100%*var(--bb-z,1));background-position:100%;background-repeat:no-repeat;'; // 画靠右，和铭牌一样高，不平铺
+const tall = 'calc(100%*var(--bb-z,1))'; // 画和铭牌一样高；比 --bb-max 宽的画由 --bb-z 缩小
+const right = `background-size:auto ${tall};background-position:100%;background-repeat:no-repeat;`; // 画靠右，不平铺
 // --bb-max 是一行里的画最多做到行高的几倍（looks.css），更宽的画按比例缩小
 const reach = wide => (typeof wide === 'number' ? `--bb-z:min(1,var(--bb-max,9)/${wide});--bb-w:${wide}*var(--bb-z)*var(--bb-h);` : wide ? `--bb-w:${wide};` : '');
 export const sheen = name => {
-  if (sets[name]) { const { top, dark, wide } = sets[name].plate; return `${reach(wide)}background:${[top, dark].filter(Boolean).map(art => art + ' 100%/auto calc(100%*var(--bb-z)) no-repeat')};`; }
+  if (sets[name]) { const { top, dark, wide } = sets[name].plate; return `${reach(wide)}background:${[top, dark].filter(Boolean).map(art => `${art} 100%/auto ${tall} no-repeat`)};`; }
   const [c, extra, wide] = plates[name];
   return `${reach(wide)}background-image:${extra ? extra + ',' : ''}linear-gradient(rgba(${c},.22) 1px,transparent 1px),linear-gradient(90deg,rgba(${c},.07),rgba(${c},.24));${extra?.startsWith('url') ? right : ''}`;
 };

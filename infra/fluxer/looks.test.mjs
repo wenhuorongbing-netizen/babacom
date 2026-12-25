@@ -221,11 +221,12 @@ test('有画的铭牌都写了画有多宽，长名字靠它截断', () => {
 
 // 成员名单一行 248 宽，名字以外占 52。名字样式最宽的一款每个字 17，连省略号 7 个字是 119，所以画不能超过 77
 test('成员名单里每款铭牌的画前面都放得下 6 个汉字', () => {
-  const max = +readFileSync(new URL('easy/looks/looks.css', import.meta.url), 'utf8').match(/--bb-max: ([\d.]+)/)[1]
+  const sheet = readFileSync(new URL('easy/looks/looks.css', import.meta.url), 'utf8'), max = +sheet.match(/--bb-max: ([\d.]+)/)[1]
+  const room = 248 - sheet.match(/--bb-rest: (\d+)px/)[1] - 7 * 17 // 这一栏宽 248，6 个汉字加省略号每个 17，剩下的才是画的
   for (const [plate, wide] of [...Object.entries(L.plates).map(([k, v]) => [k, v[2]]), ...L.packs.map(k => [k, L.sets[k].plate.wide])]) {
     if (!wide) continue
     if (typeof wide === 'number') assert.match(L.css([[JIA, { plate }]]), new RegExp(`--bb-z:min\\(1,var\\(--bb-max,9\\)/${wide}\\)`), plate)
-    for (const row of [40, 44]) assert.ok((typeof wide === 'number' ? Math.min(wide, max) * row : parseFloat(wide)) <= 77, plate)
+    for (const row of [40, 44]) assert.ok((typeof wide === 'number' ? Math.min(wide, max) * row : parseFloat(wide)) <= room, plate)
   }
 })
 
