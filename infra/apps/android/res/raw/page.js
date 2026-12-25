@@ -18,7 +18,7 @@
       const m = JSON.parse(data)
       if ('may' in m) { Note.permission = m.may ? 'granted' : 'denied'; asks.splice(0).forEach(f => f(Note.permission)) }
       if (m.hangup) hang()
-      if (m.click) notes.get(m.click)?.dispatchEvent(new Event('click', { cancelable: true }))
+      if (m.click) { notes.get(m.click)?.dispatchEvent(new Event('click', { cancelable: true })); notes.delete(m.click) }
       if ('answer' in m) document.querySelectorAll(card + ' button')[m.answer ? 1 : 0]?.click()
     }
     early.splice(0).forEach(tell)

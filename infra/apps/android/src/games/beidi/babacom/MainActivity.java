@@ -11,7 +11,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
-import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
@@ -86,8 +85,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (open == this) open = null;
-        KeepAlive.call = false;
-        KeepAlive.update(this);
+        pageGone();
         web.destroy();
         super.onDestroy();
     }
@@ -144,6 +142,14 @@ public final class MainActivity extends Activity {
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** 重新载入、换了网页、崩溃、窗口关了：通话和来电都跟着没了，网页自己来不及说。 */
+    private void pageGone() {
+        port = null;
+        Notes.close(this, Notes.RING);
+        KeepAlive.call = false;
+        KeepAlive.update(this);
     }
 
     private void connect() {
@@ -225,9 +231,7 @@ public final class MainActivity extends Activity {
 
         @Override
         public void onPageStarted(WebView view, String url, Bitmap icon) {
-            port = null;
-            KeepAlive.call = false; // 换了网页，通话就没了
-            KeepAlive.update(MainActivity.this);
+            pageGone();
             if (isHome(Uri.parse(url))) {
                 signIn = false; // 登录完了，或者按返回键回来了
                 connect();
