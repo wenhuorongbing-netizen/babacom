@@ -2,6 +2,7 @@
 // 页面上的记号和 Fluxer 里的一样，所以生效的是 css() 生成的同一份样式。
 import { badges, icons, sets, add, css } from '../../easy/looks/looks.js';
 import * as names from '../../easy/looks/names.js';
+import redo from './redo.js';
 
 const people = [], guilds = []; // 每一格是一个假的人
 const ink = { a: '#e2b36a', b: '#7fc4b4' };
@@ -16,7 +17,7 @@ const box = (tag, cls, ...inside) => { const e = el(tag, cls); e.append(...insid
 const pic = (who, id, size) => { const e = box('span', 'pic', face(who.split(' ')[0])); e.dataset.flxUserId = id; e.style.setProperty('--s', size + 'px'); return e; };
 const called = (id, words, data) => { const e = hook(box('b', 'name', words), 'channel.message-username.sample', { userId: id, ...data }); return e; };
 const said = (who, id, words) => { const p = box('p', '', called(id, who), el('br'), words); return box('div', 'said', pic(who, id, 40), p); };
-const member = (who, id) => hook(box('button', 'row', pic(who, id, 32), hook(box('span', 'names', hook(box('b', '', who), 'channel.member-list-item.name')), 'channel.member-list-item.name-container')), 'channel.member-list-item.button.context-menu');
+const member = (who, id, by = who) => hook(box('button', 'row', pic(by, id, 32), hook(box('span', 'names', hook(box('b', '', who), 'channel.member-list-item.name')), 'channel.member-list-item.name-container')), 'channel.member-list-item.button.context-menu');
 function card(who, id) {
   const top = hook(box('span', 'banner', face(who.split(' ')[0])), 'sample.banner-wrapper.');
   return hook(box('span', 'card', box('header', '', top, pic(who, id, 80)), box('i', '', hook(box('span', '', who), 'sample.name-button.display-name-click'))), 'sample.profile-card-layout.profile-card');
@@ -50,6 +51,24 @@ for (const [i, [k, title, who, badge]] of [['anime', '动漫', '小雨 Rain', 's
     box('div', 'sheet dark', box('div', '', el('h3', '', `${Object.keys(s.colors).length} 个颜色`), colors), box('div', '', el('h3', '', `${Object.keys(s.motifs).length} 个母题`), motifs),
       box('div', '', el('h3', '', '字'), word, el('small', '', s.title.say)), box('div', '', el('h3', '', '动法'), move)),
     box('div', 'walls', wall(k, who, id, 'dark'), wall(k, who, id, 'light')));
+  $('#sets').append(section);
+}
+
+/* 三套重做的方向，两个并排；下面和樱花、旧的一套摆在一起 */
+const long = '一二三四五六七八九十'.repeat(3) + '一二';
+const outfit = k => wear({ frame: k, plate: k, badge: 'star' });
+const board = (who, id, shade) => box('div', `wall ${shade}`, box('div', 'pair', pic(who, id, 120), pic(who, id, 40), pic(who, id, 32)), box('div', 'rows', member(who, id), member(long, id, who)));
+for (const { of, title, who, ways } of redo) {
+  const ids = {}, section = box('section', 'set redo long');
+  section.id = 'redo-' + of;
+  for (const { k } of ways) { add(k, (await import(`./sets/${k}.js`)).default); ids[k] = outfit(k); }
+  const way = ({ k, motif, light, refs }, i) => { const s = sets[k]; return box('div', 'way', el('h3', '', `方向 ${'AB'[i]} · ${s.name}`), board(who, ids[k], 'dark'), board(who, ids[k], 'light'),
+    box('dl', '', ...[['母题', motif], ['材质和光', light], ['动法', `${s.move}，${s.time} 秒。系统关了动画就不动。`]].flatMap(([t, d]) => [el('dt', '', t), el('dd', '', d)]),
+      el('dt', '', '颜色'), box('dd', 'hues', ...Object.entries(s.colors).map(([hex, name]) => { const e = box('span', '', el('i'), name); e.firstChild.style.background = hex; return e; })),
+      el('dt', '', '参考'), box('dd', '', ...refs.map(([name, href, took]) => box('p', '', Object.assign(el('a', '', name), { href, target: '_blank', rel: 'noreferrer' }), '：' + took))))); };
+  const beside = [...ways.map(({ k }) => [sets[k].name, ids[k], who]), ['樱花（保留）', outfit('sakura'), who], ['现在的' + title, outfit(of), who]];
+  section.append(box('div', 'title', el('b'), el('h2', '', title + ' · 重做的两个方向'), el('p', '', '还没定，选一个再做全套')), box('div', 'ways', ...ways.map(way)),
+    ...['dark', 'light'].map(shade => box('div', `beside wall ${shade}`, ...beside.map(([name, id, who]) => box('figure', '', pic(who, id, 96), member(who, id), el('figcaption', '', name))))));
   $('#sets').append(section);
 }
 
