@@ -10,7 +10,8 @@ const STEPS = 1000;                               // 攒了这么多步，或者
 const DISK = 512 << 20;                           // 全部加起来
 const BURST = 40, PER_SECOND = 20, STREAMS = 8;   // 每个人：一下子最多几个请求、之后每秒几个、同时开几个房间
 const BEAT = 4000, LIFE = +process.env.LIFE || 600e3; // 多久发一次心跳；一条连接最多活多久，到点重连时重新查权限
-const TRUST = 60e3;                               // 查过的身份和权限用多久
+const TRUST = 60e3;                               // 查过的身份和权限用多久，假令牌也记这么久
+const WRONG = 20;                                 // 同一个来源连着这么多个假令牌，就歇 TRUST 这么久再替它问
 const IDLE = 90 * DAY;                            // 房间多久没人动就删
 
 const { hash } = require(path.resolve(APPS, 'sdk.js')); // 和小程序里算局面哈希的是同一个
@@ -18,7 +19,10 @@ const { hash } = require(path.resolve(APPS, 'sdk.js')); // 和小程序里算局
 class No extends Error { constructor(status) { super(status); this.status = status; } }
 
 // ---------- 你是谁，看得到这个频道吗 ----------
-const known = new Map(); // 令牌的哈希 → 这个人
+const known = new Map(); // 令牌的哈希 → 这个人，假的也记着
+const wrong = new Map(); // 来源 → 连着几个假令牌
+// 前面的 nginx 写上了对方的地址，对方自己写的会被盖掉。IPv6 一家人有一整段，算同一个来源
+const source = req => { const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || ''; return ip.includes('.') ? ip : ip.split('::')[0].split(':').slice(0, 4).join(':'); };
 async function ask(token, what) {
   const r = await fetch(FLUXER + '/api/v1' + what, { headers: { Authorization: token }, signal: AbortSignal.timeout(5000) }).catch(() => { throw new No(502); });
   if (r.ok) return r.json();
@@ -31,9 +35,14 @@ async function who(req) {
   const key = createHash('sha256').update(token).digest('base64');
   let p = known.get(key);
   if (!p || p.until < Date.now()) {
+    const from = source(req), old = wrong.get(from), bad = old?.until > Date.now() ? old : { n: 0 };
+    if (bad.n >= WRONG) throw new No(429);
+    bad.n++; // 先算错的，问到了再清掉，免得一起来的都放过去
+    bad.until = Date.now() + TRUST;
+    wrong.set(from, bad);
     p = { until: Date.now() + TRUST, sees: new Map() };
     p.me = ask(token, '/users/@me').then(u => ({ id: u.id, name: String(u.global_name || u.username).slice(0, 40) }));
-    p.me.catch(() => known.delete(key));
+    p.me.then(() => wrong.delete(from), e => { if (e.status === 502) { known.delete(key); bad.n--; } }); // Fluxer 没答上来，不怪他
     known.set(key, p);
   }
   const me = await p.me;
@@ -288,7 +297,7 @@ setInterval(() => { for (const r of rooms.values()) if (r.streams.size) { tell(r
 setInterval(() => { // 忘掉没人用的
   const now = Date.now();
   for (const [k, r] of rooms) if (!r.streams.size && now - r.used > TRUST) rooms.delete(k);
-  for (const [k, p] of known) if (p.until < now) known.delete(k);
+  for (const m of [known, wrong]) for (const [k, p] of m) if (p.until < now) m.delete(k);
   for (const [k, b] of buckets) if (now - b.at > TRUST) buckets.delete(k);
 }, TRUST);
 function sweep() { // 删掉很久没人动的房间，存档不删

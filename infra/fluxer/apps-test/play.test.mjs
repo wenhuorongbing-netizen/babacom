@@ -18,9 +18,10 @@ for (let i = 0; i < 48; i++) people['token-of-user' + i] = 'user' + i;
 const listen = s => new Promise(ok => s.listen(0, '127.0.0.1', () => ok(s.address().port)));
 const until = async (ok, what, ms = 15e3) => { for (const end = Date.now() + ms; !ok();) { if (Date.now() > end) assert.fail('等不到：' + what); await new Promise(r => setTimeout(r, 2)); } };
 
-let asked = 0;
+let asked = 0, sick = false;
 const fluxer = http.createServer((req, res) => {
   asked++;
+  if (sick) return res.destroy();
   const who = people[req.headers.authorization], say = (status, body = {}) => { res.writeHead(status); res.end(JSON.stringify(body)); };
   if (!who) return say(401);
   if (req.url === '/api/v1/users/@me') return say(200, { id: '9000' + who, username: who, global_name: who.toUpperCase() });
@@ -173,7 +174,7 @@ test('有人算得不一样：先从头重算，还不一样就报出来', async
   a.close(); b.close(); c.close();
 });
 
-const call = (what, token = 'token-of-alice', method = 'GET', body) => fetch(`http://127.0.0.1:${port}/easy/play/${what}`, { method, headers: { Authorization: token }, body: body && (typeof body === 'string' ? body : JSON.stringify(body)) }).then(async r => { const v = { status: r.status, value: r.headers.get('content-type')?.includes('ndjson') ? await r.body.cancel() : await r.text() }; return v; });
+const call = (what, token = 'token-of-alice', method = 'GET', body, from = '127.0.0.1') => fetch(`http://127.0.0.1:${port}/easy/play/${what}`, { method, headers: { Authorization: token, 'X-Forwarded-For': from }, body: body && (typeof body === 'string' ? body : JSON.stringify(body)) }).then(async r => { const v = { status: r.status, value: r.headers.get('content-type')?.includes('ndjson') ? await r.body.cancel() : await r.text() }; return v; });
 test('座位：坐下的人才能动，别人的操作不记', async () => {
   const id = '100000000000000001-sit', rest = '/' + id, file = path.join(box, 'data', 'rooms', 'table~main~' + id);
   const post = async (who, body) => (await call('room/table/main' + rest, 'token-of-' + who, 'POST', { id: crypto.randomUUID(), ...body })).status;
@@ -382,6 +383,31 @@ test('谁能进来', async () => {
   assert.equal(await at('room/list/main/..%2F..%2Fx'), 404);
   assert.ok(!logs.includes('token-of-'), '令牌不进日志');
   assert.ok(!fs.readdirSync(path.join(box, 'data', 'rooms')).some(f => f.includes('02-abc')), '没人走过的房间不落盘');
+});
+test('乱编的令牌：同一个只问一次 Fluxer，同一个来源连着错太多次就不问了', async () => {
+  const at = async (token, from) => (await call('save/one', token, 'GET', undefined, from)).status;
+  asked = 0;
+  assert.deepEqual(new Set(await Promise.all(Array.from({ length: 50 }, () => at('made-up-token', '10.0.0.1')))), new Set([401]));
+  for (let i = 0; i < 50; i++) assert.equal(await at('made-up-token', '10.0.0.1'), 401);
+  assert.equal(asked, 1);
+  // 每次换一个，一起来
+  const many = await Promise.all(Array.from({ length: 100 }, (_, i) => at('made-up-token-' + i, '10.0.0.2')));
+  assert.equal(many.filter(s => s === 401).length, 20);
+  assert.equal(many.filter(s => s === 429).length, 80);
+  assert.equal(asked, 21);
+  assert.equal(await at('token-of-user1', '10.0.0.1'), 200);
+  assert.equal(await at('token-of-user1', '10.0.0.2'), 200, '已经认识的人照常');
+  assert.equal(await at('token-of-user40', '10.0.0.2'), 429, '没见过的要等一会儿');
+  assert.equal(await at('token-of-user40', '10.0.0.3'), 200, '别的来源不受影响');
+  // 中间对过一次就重新数
+  for (let i = 0; i < 38; i++) assert.equal(await at(i === 19 ? 'token-of-user41' : 'made-up-again-' + i, '10.0.0.4'), i === 19 ? 200 : 401);
+  // IPv6 换后半段没用
+  for (let i = 0; i < 21; i++) assert.equal(await at('made-up-six-' + i, `2001:db8:1:2:${i}::1`), i < 20 ? 401 : 429);
+  // Fluxer 没答上来不算错，也不记住
+  sick = true;
+  for (let i = 0; i < 25; i++) assert.equal(await at('token-of-user42', '10.0.0.5'), 502);
+  sick = false;
+  assert.equal(await at('token-of-user42', '10.0.0.5'), 200);
 });
 test('限制', async () => {
   const room = 'room/list/main/100000000000000001-max', post = (b, who = 'token-of-carol') => call(room, who, 'POST', b);
