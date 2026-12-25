@@ -15,3 +15,5 @@ button[data-flx^="channel.member-list-item"]:has([data-flx$="custom-status.text"
   --bb-room: calc(100cqw - var(--bb-rest) - (var(--bb-w))); max-width: var(--bb-room);
   @supports (max-width: calc-size(max-content, size)) { max-width: calc-size(max-content, max(var(--bb-room), (var(--bb-keep, 8.6em) - size) * 9999)) }
 }
+/* 私聊的第二行，消息预览或者状态，不管多长都到画前面为止。没有画的人算出来比整行还宽，等于没限 */
+:is([data-flx*="dm-item-subtext"], [data-flx*="dm-item-custom-status"]) { max-width: min(100%, 100cqw - var(--bb-rest) - (var(--bb-w, -100cqw))) }

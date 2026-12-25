@@ -240,8 +240,8 @@ const setFrame = (ids, k) => {
 ${who(ids)}{--bb-frame:${k};isolation:isolate;&:not([data-flx-size="16"],[data-flx^="channel.channel-header"] *){&::before,&::after{content:"";position:absolute;inset:-30%;pointer-events:none;background:center/100% no-repeat}&::before{${under ? `z-index:-1;background-image:${back}` : `background:${paper};mask:${back} center/100%`}}&::after{background-image:${front}}${under ? '' : `html.theme-light &::before{background:${ink}}`}
 @media(prefers-reduced-motion:no-preference){html:not(.reduced-motion) &${hot}{&::before{animation:bb-${k}-back ${time}s ${ease}}&::after{animation:bb-${k}-front ${time}s ${ease}}}}}}`;
 };
-// 状态文字长到压在铭牌的画上时，字的下面垫一层名单的底色，字才看得清。底色只有字那么宽，没碰到画就看不出来
-const under = `${member} [data-flx="channel.compact-member-custom-status.text"]{background:color-mix(in srgb,var(--background-secondary-lighter) var(--bb-s,0%),transparent)}`;
+// 状态文字长到压在铭牌的画上时，字的下面垫一层名单的底色，字才看得清。底色只有字那么宽，没碰到画就看不出来。私聊那行右边的时间总在画上，也垫
+const under = `:is(${member} [data-flx="channel.compact-member-custom-status.text"],${dm} [data-flx*="dm-item-timestamp"]){border-radius:3px;background:color-mix(in srgb,var(--background-secondary-lighter) var(--bb-s,0%),transparent)}`;
 const setPlate = (ids, k) => {
   const { top, dark, light, wide, badge } = sets[k].plate, put = art => `background-image:${top ? 'var(--bb-t),' : ''}${art}`;
   return `${bars(ids)}{${reach(wide)}--bb-s:80%;--bb-c:${triple(badge)};${top ? `--bb-t:${top};` : ''}${put(dark)};${right}${light ? `html.theme-light &{${put(light)}}` : ''}}`;
