@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -37,15 +38,21 @@ import android.widget.TextView;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLConnection;
 import java.util.Scanner;
 
 /** 一个窗口打开我们的网页，再补上网页自己做不到的：麦克风权限、返回键、选文件、通知、锁屏时保持通话。 */
 public final class MainActivity extends Activity {
     static final String TAG = "BabaCom";
     private static final int MIC = 1, NOTIFY = 2, FILES = 3;
+    private static final long DAY = 24 * 3600 * 1000;
 
     /** 通知上的按钮要找到开着的网页。只在主线程用。 */
     static MainActivity open;
+
+    private static volatile long lookAgain; // 开机后多久才再查新版本
 
     private Uri home;
     private WebView web;
@@ -115,6 +122,38 @@ public final class MainActivity extends Activity {
         pageGone();
         web.destroy();
         super.onDestroy();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (!mayNotify() || SystemClock.elapsedRealtime() < lookAgain) return;
+        lookAgain = SystemClock.elapsedRealtime() + DAY;
+        new Thread(this::lookForUpdate).start();
+    }
+
+    /** 第一行是最新的版本号，第二行是下载页，没有就不提醒。只告诉人去哪下，自己不下载。 */
+    private void lookForUpdate() {
+        try {
+            URLConnection c = new URL(new URL(home.toString()), "/easy/android.txt").openConnection();
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(20000);
+            try (Scanner s = new Scanner(c.getInputStream(), "UTF-8")) {
+                String latest = s.nextLine().trim(), page = s.hasNextLine() ? s.nextLine().trim() : "";
+                String mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                if (page.startsWith("https://") && number(latest) > number(mine)) Notes.update(this, latest, Uri.parse(page));
+                else Notes.close(this, Notes.UPDATE);
+            }
+        } catch (IOException | RuntimeException | PackageManager.NameNotFoundException e) {
+            Log.w(TAG, "没查到新版本：" + e);
+            lookAgain = 0;
+        }
+    }
+
+    /** 0.2 是 2，1.0 是 100。和 build.sh 里的算法一样。 */
+    private static int number(String version) {
+        String[] n = version.split("\\.");
+        return Integer.parseInt(n[0]) * 100 + Integer.parseInt(n[1]);
     }
 
     @Override

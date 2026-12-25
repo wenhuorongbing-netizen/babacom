@@ -9,11 +9,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 
-/** 三种系统通知：常驻的、消息、来电。 */
+/** 四种系统通知：常驻的、消息、来电、新版本。 */
 final class Notes {
-    static final int KEEP = -1, RING = -2; // 消息用网页给的号，从 1 开始
+    static final int KEEP = -1, RING = -2, UPDATE = -3; // 消息用网页给的号，从 1 开始
     static final String ENTRY = "games.beidi.babacom.FromNote"; // 清单里不对外的那个入口
     static final String HANGUP = "hangup", ANSWER = "answer"; // 挂断通话；接听或拒接来电。和网页说的也是这两个词
 
@@ -76,6 +77,17 @@ final class Notes {
         Notification n = b.build();
         n.flags |= Notification.FLAG_INSISTENT; // 一直响到收起
         manager(c).notify(RING, n);
+    }
+
+    static void update(Context c, String version, Uri page) {
+        manager(c).createNotificationChannel(new NotificationChannel("update", "新版本", NotificationManager.IMPORTANCE_LOW));
+        manager(c).notify(UPDATE, new Notification.Builder(c, "update")
+                .setSmallIcon(R.drawable.talk)
+                .setContentTitle("有新版本 " + version)
+                .setContentText("点这里打开下载页")
+                .setContentIntent(PendingIntent.getActivity(c, UPDATE, new Intent(Intent.ACTION_VIEW, page), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
+                .setAutoCancel(true)
+                .build());
     }
 
     static void close(Context c, int id) {

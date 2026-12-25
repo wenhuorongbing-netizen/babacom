@@ -11,6 +11,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 kind=${1:-release}
 url=${URL:-https://app.beidi.games/}   # 打开的网址只写在这一处
+version=0.1   # 两段数字，第二段到 99 为止。发新版只改这一处
 local=$here/../../fluxer/.local
 out=${OUT:-$local/apk}
 sdk=${ANDROID_SDK_ROOT:-$LOCALAPPDATA/Android/Sdk}
@@ -47,7 +48,7 @@ fi
 
 "$tools/aapt2" compile --dir "$work/res" -o "$work/res.zip"
 "$tools/aapt2" link -I "$jar" --manifest "$here/AndroidManifest.xml" --java "$work/gen" -o "$work/raw.apk" \
-  --min-sdk-version 26 --target-sdk-version 35 --version-code 1 --version-name 0.1 "${flags[@]}" "$work/res.zip"
+  --min-sdk-version 26 --target-sdk-version 35 --version-code $((${version%.*} * 100 + ${version#*.})) --version-name $version "${flags[@]}" "$work/res.zip"
 javac -Xlint:all,-deprecation,-serial -encoding UTF-8 --release 17 -cp "$jar" -d "$work/classes" $(find "$here/src" "$work/gen" -name '*.java')
 "$tools/d8.bat" --$kind --min-api 26 --lib "$jar" --output "$work/dex" $(find "$work/classes" -name '*.class')
 (cd "$work/dex" && jar -uf ../raw.apk classes.dex)
