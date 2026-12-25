@@ -5,17 +5,23 @@ import { createHash } from 'node:crypto'
 
 const apps = new URL('easy/apps/', import.meta.url)
 const text = value => JSON.stringify(value, null, 2) + '\n'
+// 一个小程序目录里的文件（连子目录）和它用到的共用库 → 哈希
+export function hashes(dir) {
+  const files = {}
+  const add = (name, url) => { files[name] = createHash('sha256').update(fs.readFileSync(url)).digest('hex') }
+  const all = fs.readdirSync(dir, { recursive: true }).map(n => n.replaceAll('\\', '/'))
+  for (const name of all.filter(n => n !== 'manifest.json' && fs.statSync(new URL(n, dir)).isFile()).sort()) {
+    add(name, new URL(name, dir))
+    if (name.endsWith('.js')) for (const [, lib] of fs.readFileSync(new URL(name, dir), 'utf8').matchAll(/from 'app\/(vendor\/[\w.-]+)'/g)) add(lib, new URL('../' + lib, apps))
+  }
+  return files
+}
 // 返回该写的内容：文件 → 文字。测试拿它和现在的比。
 export function pack() {
   const out = new Map(), list = {}
   for (const { name: app } of fs.readdirSync(apps, { withFileTypes: true }).filter(d => d.isDirectory())) {
-    const dir = new URL(app + '/', apps), at = new URL('manifest.json', dir), m = JSON.parse(fs.readFileSync(at)), files = {}
-    const add = (name, url) => { files[name] = createHash('sha256').update(fs.readFileSync(url)).digest('hex') }
-    for (const name of fs.readdirSync(dir).filter(n => n !== 'manifest.json').sort()) {
-      add(name, new URL(name, dir))
-      if (name.endsWith('.js')) for (const [, lib] of fs.readFileSync(new URL(name, dir), 'utf8').matchAll(/from 'app\/(vendor\/[\w.-]+)'/g)) add(lib, new URL('../' + lib, apps))
-    }
-    out.set(at, text({ ...m, files }))
+    const dir = new URL(app + '/', apps), at = new URL('manifest.json', dir), m = JSON.parse(fs.readFileSync(at))
+    out.set(at, text({ ...m, files: hashes(dir) }))
     list[app] = m.choices
   }
   return out.set(new URL('list.json', apps), text(list))

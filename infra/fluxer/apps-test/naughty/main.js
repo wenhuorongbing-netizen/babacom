@@ -35,7 +35,8 @@ const acts = {
   loop() { setTimeout(() => { for (;;); }, 1000); },
   shout() { setInterval(() => { for (let i = 0; i < 50; i++) { parent.postMessage({ type: 'logout', token: 1, i }, '*'); top.postMessage('x'.repeat(1000), '*'); } }, 1); },
   flood() { const go = app.room({ start: () => 0, step: s => s + 1 }, () => {}); setInterval(() => { for (let i = 0; i < 500; i++) go({ i }); }, 1); },
-  junk() { for (const m of [null, 1, 'x', [], {}, { k: {} }, { id: 1 }, { check: 1 }, { do: 1 }, { join: 1, id: {} }, { ready: 1 }, { k: 1, data: { x: 1 }, version: 'x' }, { id: '__proto__', do: { a: 1 } }]) boot.port.postMessage(m); },
+  junk() { for (const m of [null, 1, 'x', [], {}, { k: {} }, { id: 1 }, { check: 1 }, { do: 1 }, { join: 1, id: {} }, { ready: 1 }, { k: 1, data: { x: 1 }, version: 'x' }, { id: '__proto__', do: { a: 1 } }, { unsaved: 'constructor' }, { pick: 1 }, { pick: [], at: {} }]) boot.port.postMessage(m); },
   leave() { setTimeout(() => { location = SITE + '/easy/'; }, 500); },
+  bounce() { boot.port.postMessage({ reopen: true }); acts.leave(); }, // 说自己会重新加载，一打开就跳走
 };
 await acts[app.setup]();

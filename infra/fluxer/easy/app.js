@@ -733,6 +733,9 @@ $('#open-apps').onclick = async () => {
 $('#apps-list .no').onclick = () => $('#apps-list').close();
 async function playNew(app, setup, name) {
   $('#apps-list').close();
+  const m = await fetch(`apps/${app}/manifest.json`).then(r => r.json()).catch(() => null);
+  if (!m) return toast('没读到，请看看网通不通');
+  if (m.kind === 'solo') return (await import('./apps/shell.js')).open(app, setup); // 单人的不用约人
   const room = `${open.id}-${crypto.randomUUID().slice(0, 8)}`;
   send(open.id, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
   (await import('./apps/shell.js')).open(app, setup, room);

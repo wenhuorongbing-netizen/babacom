@@ -5,6 +5,8 @@ import { serve } from './link.js';
 const HERE = '/easy/apps/', NOW = { cache: 'no-cache' };
 const ICONS = { side: 'M3 3h10v10H3zM9 3v10', close: 'M4 4l8 8M12 4l-8 8' };
 const WHY = { 401: '登录过期了，请重新登录', 403: '你看不到这个频道，所以进不去', 404: '没有这个小程序', 409: '这个房间记满了，请开一个新的', 413: '这一步太大，没记下来', 507: '服务器存不下了，这一步没记下来' };
+// 存档没存上，进度还在小程序的内存里
+const UNSAVED = { 0: '网不通，进度还没存上。先别关，网好了会自己存', 401: '登录过期了，进度存不上，关掉就没了', 413: '存档太大，进度存不上，关掉就没了', 507: '服务器存不下了，进度还没存上。先别关，会自己再试' };
 const OLD = '这个房间是旧版开的，现在打不开了，请开一个新的', BAD = '小程序出错了，已经关掉';
 
 // 和 fluxer.js 的 savedToken 一样只读不写。那个文件会往网页上放很多全局的名字，不能放进 Fluxer 的网页。
@@ -74,7 +76,7 @@ export async function open(app, setup, room) {
   root.append(h('header', {}, title, net, crowd, side, button('close', '关掉', close)), stage, say); // 断网的话写在标题栏里，棋盘不能挪，不然会点错格子
   host.className = big ? 'big' : '';
   for (const e of ['keydown', 'keyup', 'keypress', 'paste']) host.addEventListener(e, x => x.stopPropagation()); // 别让 Fluxer 当成在打字
-  let end, pulse, slow, closed = false, missed = 0, asked;
+  let end, pulse, slow, closed = false, missed = 0, asked, since, reopen = false;
 
   function stop() { // 小程序没了，外壳还在
     end?.();
@@ -104,11 +106,23 @@ export async function open(app, setup, room) {
     stage.replaceChildren(h('div', { id: 'note' }, h('p', {}, words), h('button', { className: 'main', onclick: again ? () => open(app, setup, room) : close }, again ? '重新打开' : '关掉')));
   }
   let hush;
-  function tell(words) {
+  function tell(words, stay) {
     clearTimeout(hush);
     say.textContent = words;
-    say.hidden = false;
-    hush = setTimeout(() => { say.hidden = true; }, 6000);
+    say.hidden = !words;
+    if (!stay) hush = setTimeout(() => { say.hidden = true; }, 6000);
+  }
+  // 两台设备都存了，让人选一份。选之前两份都在：一份在服务器上，一份在小程序的内存里
+  function pick(frame, sizes, at, mine) {
+    if (frame.inert) return;
+    const size = i => `${Math.ceil(sizes[i] / 1024)} KB`;
+    const box = h('div', { id: 'pick', role: 'alertdialog', ariaLabel: '选一份进度', tabIndex: -1 },
+      h('p', {}, '另一台设备也在玩，两边的进度接不上了。选一份接着玩，另一份就没有了。不选就关掉，留下的是另一台的。'),
+      h('button', { className: 'ghost', onclick() { box.remove(); frame.inert = false; frame.focus(); mine(); } }, `用这台的，${size(0)}，现在`),
+      h('button', { className: 'ghost', onclick: () => open(app, setup, room) }, `用另一台的，${size(1)}，${new Date(at).toLocaleString('zh-CN')} 存的`));
+    say.hidden = frame.inert = true;
+    stage.append(box);
+    box.focus();
   }
   // 小程序直接喊父页面。拦不住，但 Fluxer 只听自己来源的话，它的来源是 null，喊了没用。喊得太多会拖慢网页，就关掉
   let shouts = 0;
@@ -126,7 +140,9 @@ export async function open(app, setup, room) {
     const auth = { headers: { Authorization: token } };
     const frame = h('iframe', { src: HERE + 'frame.html', title: '小程序', referrerPolicy: 'no-referrer' });
     frame.setAttribute('sandbox', 'allow-scripts');
-    const loaded = new Promise(ok => { frame.onload = () => { frame.onload = () => fail(BAD); ok(); }; }); // 再加载一次，就是它想跳去别处
+    // 再加载一次，就是它想跳去别处。放进来的网页游戏会重新加载自己，说过的就重开；刚打开就跳的不算，免得没完没了
+    const moved = () => reopen && Date.now() - since > 3000 ? open(app, setup, room) : fail(BAD);
+    const loaded = new Promise(ok => { frame.onload = () => { frame.onload = moved; ok(); }; });
     const pack = get(`${HERE}${app}/manifest.json`, NOW, 'json').then(async m => {
       if (!Object.hasOwn(m.choices, setup)) throw Object.assign(Error(), { status: 404 });
       return [m, Object.fromEntries(await Promise.all(Object.entries(m.files).map(([name, hash]) => file(app, name, hash))))];
@@ -160,11 +176,14 @@ export async function open(app, setup, room) {
         if (l.lost) tell(WHY[l.status] || '这一步没记下来');
       }
       else if (said.pong) missed = 0;
-      else if (said.ready) { clearTimeout(slow); frame.classList.add('ready'); frame.focus(); }
+      else if (said.ready) { since = Date.now(); clearTimeout(slow); frame.classList.add('ready'); frame.focus(); }
       else if (said.failed) fail('小程序出错了，打不开');
       else if (said.flood) fail(BAD);
       else if (said.esc) close();
       else if (said.split) tell('大家的局面不一样了，请都关掉再打开');
+      else if (said.reopen) { reopen = true; frame.classList.add('web'); }
+      else if (said.pick) pick(frame, said.pick, said.at, () => port1.postMessage({ picked: true }));
+      else if ('unsaved' in said) tell(said.unsaved === undefined ? '' : UNSAVED[said.unsaved] || '进度还没存上。先别关，会自己再试', true);
     });
     // 每 2 秒问一声。连着 4 次不答，就是卡死了
     pulse = setInterval(() => {
