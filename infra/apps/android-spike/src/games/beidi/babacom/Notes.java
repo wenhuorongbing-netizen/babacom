@@ -1,0 +1,85 @@
+package games.beidi.babacom;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Person;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.os.Build;
+
+/** 三种系统通知：常驻的、消息、来电。 */
+final class Notes {
+    static final int KEEP = -1, RING = -2; // 消息用网页给的号，从 1 开始
+
+    private Notes() {}
+
+    static Notification keep(Context c, boolean call) {
+        manager(c).createNotificationChannel(new NotificationChannel("keep", "保持连接", NotificationManager.IMPORTANCE_LOW));
+        return new Notification.Builder(c, "keep")
+                .setSmallIcon(R.drawable.talk)
+                .setContentTitle(call ? "通话中" : "在等新消息")
+                .setContentText(call ? "锁屏后声音不断。点这里回到通话" : "关掉这一条就收不到提醒")
+                .setContentIntent(activity(c, KEEP, new Intent()))
+                .setOngoing(true)
+                .setGroup("keep") // 不和消息并成一组
+                .build();
+    }
+
+    static void message(Context c, int id, String title, String body) {
+        manager(c).createNotificationChannel(new NotificationChannel("message", "消息", NotificationManager.IMPORTANCE_HIGH));
+        manager(c).notify(id, new Notification.Builder(c, "message")
+                .setSmallIcon(R.drawable.talk)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setContentIntent(activity(c, id, new Intent().putExtra("click", id)))
+                .setAutoCancel(true)
+                .build());
+    }
+
+    static void ring(Context c, String who) {
+        NotificationChannel channel = new NotificationChannel("ring", "来电", NotificationManager.IMPORTANCE_HIGH);
+        channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build());
+        channel.enableVibration(true);
+        manager(c).createNotificationChannel(channel);
+        PendingIntent answer = activity(c, RING, new Intent().putExtra("answer", true));
+        PendingIntent look = activity(c, RING - 1, new Intent());
+        PendingIntent decline = PendingIntent.getForegroundService(c, 0, new Intent(c, KeepAlive.class).putExtra("decline", true), PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = new Notification.Builder(c, "ring")
+                .setSmallIcon(R.drawable.talk)
+                .setContentTitle(who)
+                .setContentText("打来语音通话")
+                .setCategory(Notification.CATEGORY_CALL)
+                .setContentIntent(look)
+                .setFullScreenIntent(look, true)
+                .setGroup("ring") // 四条以上系统会并组折起来，接听就点不到了
+                .setOngoing(true);
+        if (Build.VERSION.SDK_INT >= 31) {
+            b.setStyle(Notification.CallStyle.forIncomingCall(new Person.Builder().setName(who).setImportant(true).build(), decline, answer));
+        } else {
+            b.addAction(new Notification.Action.Builder(null, "挂断", decline).build());
+            b.addAction(new Notification.Action.Builder(null, "接听", answer).build());
+        }
+        Notification n = b.build();
+        n.flags |= Notification.FLAG_INSISTENT; // 一直响到收起
+        manager(c).notify(RING, n);
+    }
+
+    static void close(Context c, int id) {
+        manager(c).cancel(id);
+    }
+
+    private static NotificationManager manager(Context c) {
+        return c.getSystemService(NotificationManager.class);
+    }
+
+    private static PendingIntent activity(Context c, int code, Intent i) {
+        return PendingIntent.getActivity(c, code, i.setClass(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+}
