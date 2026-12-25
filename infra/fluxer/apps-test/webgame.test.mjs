@@ -17,7 +17,7 @@ const pass = async ms => { for (; ms > 0; ms -= 500) { mock.timers.tick(Math.min
 
 // 服务器上的一份，和 apps-server.js 一样按版本收
 const server = () => ({ version: 0, data: null, puts: 0, down: false, full: false, mute: false, max: 1000 });
-async function open(s) {
+async function open(s, first) {
   let version = 0;
   const fail = status => { throw Object.assign(Error('存不上'), { status }); };
   const c = { said: [], asked: [] };
@@ -32,7 +32,7 @@ async function open(s) {
       if (s.mute) fail(0);
       version = s.version;
     },
-  }, why => c.said.push(why), (other, mine) => new Promise(ok => c.asked.push({ other: other.data.items, mine: { ...mine }, ok })));
+  }, why => c.said.push(why), (other, mine) => new Promise(ok => c.asked.push({ other: other.data.items, mine: { ...mine }, ok })), first);
   return c;
 }
 const hide = async () => { document.hidden = true; document.dispatchEvent(new Event('visibilitychange')); await settle(); document.hidden = false; };
@@ -168,6 +168,16 @@ test('网页和样式里的网址找得到包里的文件', () => {
   for (const same of ['img/none.png', 'https://cdn.test/img/a.png', 'data:image/png;base64,AA', 'blob:a', '../main.js', '/img/a.png', 'http://']) assert.equal(at(same), same);
   const css = restyle('a{background:url(../img/a.png)}b{src:url( "../img/a.png?#ie" ),url(\'data:x,(1)\')}c{background:url(https://cdn.test/i.png)}', url => at(url, 'css/x.css'));
   assert.equal(css, 'a{background:url(blob:a)}b{src:url("blob:a"),url(\'data:x,(1)\')}c{background:url(https://cdn.test/i.png)}');
+});
+
+test('first 是一开始就有的，存档里有同名的用存档的', async () => {
+  const s = server(), a = await open(s, { lang: 'zh_cn' });
+  assert.equal(a.local.lang, 'zh_cn');
+  await pass(5000);
+  assert.equal(s.puts, 0, '没玩过就不存');
+  a.local.lang = 'en';
+  await pass(5000);
+  assert.equal((await open(s, { lang: 'zh_cn' })).local.lang, 'en');
 });
 
 test('打包连子目录一起', () => {

@@ -16,10 +16,11 @@ export const storage = (items, changed) => new Proxy(Object.assign(Object.create
 });
 
 // say 报没存上的原因，不带就是存上了。ask 让人选一份，选了这台的才回来
-export async function saves({ load, save }, say, ask) {
+// first 是一开始就有的，存档里有同名的就用存档的
+export async function saves({ load, save }, say, ask, first) {
   let id = crypto.randomUUID(), turn = 0, done = 0, busy, rush, timer;
   const calm = () => document.hidden ? 3e4 : 3e3; // 攒多久存一次。藏起来的时候一直在变，也不连着传
-  const local = storage((await load()).data?.items, () => { turn++; later(calm()); });
+  const local = storage({ ...first, ...(await load()).data?.items }, () => { turn++; later(calm()); });
   const later = ms => { timer ??= setTimeout(go, ms); };
   async function go() {
     timer = clearTimeout(timer);
@@ -62,7 +63,7 @@ export const finder = (urls, home, root) => (url, from = '') => {
 export const restyle = (css, at) => css.replace(/url\(\s*(["']?)(.*?)\1\s*\)/g, (_, q, url) => `url(${q}${at(url)}${q})`);
 
 // note 给存档写一句说明，两台设备接不上时让人看着选
-export async function run(page, { note } = {}) {
+export async function run(page, { note, first } = {}) {
   const { urls, later } = boot, root = page.replace(/[^/]*$/, ''), LATE = 'later:'; // 还没下的，网址先写成 later:名字
   const all = { ...urls, ...Object.fromEntries(later.map(n => [n, LATE + n])) }, at = finder(all, new URL('.', location).href, root);
   const late = url => String(url).startsWith(LATE), bring = async url => all[url = url.slice(LATE.length)] = await app.file(url);
@@ -74,7 +75,7 @@ export async function run(page, { note } = {}) {
     return { size: new Blob([JSON.stringify(items)]).size, note: typeof said === 'string' ? said : undefined };
   };
   let state = 'loading';
-  own(self, 'localStorage', { value: await saves(app, app.unsaved, ({ data, at }, local) => app.pick(side(local), side(data.items), at)) });
+  own(self, 'localStorage', { value: await saves(app, app.unsaved, ({ data, at }, local) => app.pick(side(local), side(data.items), at), first) });
   document.querySelector('style').remove(); // 我们的样式不能碰游戏
   app.reopen(); // 游戏会重新加载自己
   for (const name in urls) if (name.endsWith('.css')) sheets[urls[name]] = restyle(await read(name), url => at(url, name.slice(root.length)));
