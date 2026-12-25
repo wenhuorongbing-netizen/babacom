@@ -1,5 +1,6 @@
 // 升级 Fluxer 后跑一次：node after-upgrade.mjs https://app.beidi.games
 // 只发公开的 GET，不登录。
+import { createHash } from 'node:crypto'
 import dns from 'node:dns'
 import fs from 'node:fs'
 import { packs } from './easy/looks/looks.js'
@@ -27,10 +28,13 @@ const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
 const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
-for (const p of ['/easy/', '/easy/windows.txt', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html']) {
+for (const p of ['/easy/', '/easy/windows.txt', '/easy/windows/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
+const release = fs.readFileSync(new URL('easy/windows.txt', import.meta.url), 'utf8')
+say((await get('/easy/windows.txt')).body.toString() === release, '/easy/windows.txt 和仓库里的一样')
+say(createHash('sha256').update((await get('/easy/windows/BabaCom.zip')).body).digest('hex') === release.split('\n')[2], 'Windows 壳的 zip 就是本机构建的那一份')
 const relay = await get('/easy/play/')
 say(relay.status === 200 && relay.body.includes('"ok":true'), `小程序的中继 ${relay.status} ${relay.body.toString().slice(0, 80)}`)
 
