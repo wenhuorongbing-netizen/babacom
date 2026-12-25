@@ -96,7 +96,7 @@ flowchart LR
 - `style/fonts.css` 用的是 Fluxer 自带的字体文件，升级 Fluxer 后文件名会变，要重抄一次；不抄就退回系统字体。
 - “音效板”用的是 Fluxer 的“入场音效”，声音存在每个人自己的账号里。每人最多 8 个，每个最长 5 秒，每人每个频道 30 秒放 3 次，这些是 Fluxer 的限制。
 - 音效板最下面的“按键声”默认关，只记在这台设备上，只有自己听得到。声音是 `wide.js` 现算的，没有音频文件。
-- 改完把 `easy/` 传到服务器的 `/opt/fluxer-trial/easy`，不用重启。改了 `looks/looks.js`、`looks-server.js` 或 `easy.conf` 要重启 `easy` 容器。
+- 改完把 `easy/` 传到服务器的 `/opt/fluxer-trial/easy`，不用重启。改了 `looks/looks.js`、`looks/sets/` 里的 `.js`、`looks-server.js` 或 `easy.conf` 要重启 `easy` 容器。不要删掉 `easy/` 再传，盖上去就行：别的脚本会往里面写 `status.txt`，浏览器里存着的旧网页也还要用旧文件。
 
 ## 私聊通话默认走直连
 
