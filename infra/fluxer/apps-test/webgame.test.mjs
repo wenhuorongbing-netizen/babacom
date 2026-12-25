@@ -76,6 +76,29 @@ test('攒一会儿存一次；要被隐藏或关掉时马上存', async () => {
   assert.equal((await open(s)).local.n, '13', '换一台设备接着玩');
 });
 
+test('隐藏着一直在变：30 秒存一次；回来、关掉时马上存，正忙也补上', async () => {
+  const s = server(), a = await open(s);
+  let n = 0;
+  const grow = async ms => { for (; ms > 0; ms -= 500) { a.local.n = ++n; await pass(500); } };
+  a.local.n = ++n;
+  document.hidden = true; document.dispatchEvent(new Event('visibilitychange')); await settle();
+  assert.deepEqual([s.puts, s.data.items.n], [1, '1'], '藏起来的那一下马上存');
+  await grow(120e3);
+  assert.equal(s.puts, 5, '两分钟里存 4 次');
+  a.local.n = ++n;
+  page.dispatchEvent(new Event('pagehide')); await settle();
+  assert.equal(s.data.items.n, String(n), '藏着的时候关掉，也马上存');
+  a.local.n = ++n;
+  document.hidden = false; document.dispatchEvent(new Event('visibilitychange')); await settle();
+  assert.equal(s.data.items.n, String(n), '回来的那一下存');
+  // 正在存的时候又变了，又藏起来：存完马上再存
+  a.local.n = ++n; page.dispatchEvent(new Event('beforeunload')); a.local.n = ++n;
+  await hide(); await settle();
+  assert.equal(s.data.items.n, String(n));
+  const puts = s.puts;
+  a.local.n = ++n; await pass(2500); assert.equal(s.puts, puts); await pass(500); assert.equal(s.puts, puts + 1, '看得见的时候还是 3 秒');
+});
+
 test('两台设备都改了：问，选之前两份都在，选哪份就是哪份', async () => {
   const s = server(), a = await open(s), b = await open(s);
   a.local.n = 'a'; await pass(3000);
@@ -173,12 +196,12 @@ test('打开以后才下的：要几次只下一次，没进展就重来，名�
   t.after(async () => { cut.abort(); end(); port2.close(); await pass(1000); });
   const got = Promise.all(names.map(n => app.file(n))), again = app.file(names[0]);
   await pass(30e3);
+  assert.deepEqual(said, []);
   assert.equal(new Set(await got).size, 300);
   assert.equal(await again, app.url(names[0]));
   assert.equal(loads.filter(n => n === 'img/0.png').length, 1);
   assert.equal(loads.filter(n => n === 'img/7.png').length, 3, '断了自己再试');
   assert.equal(loads.filter(n => n === 'img/8.png').length, 2, '20 秒没进展就重来');
-  assert.deepEqual(said, []);
   await assert.rejects(app.file('../../secret'), { status: 404, message: '没下到 ../../secret' });
   loads.length = 0;
   files.rest(); await pass(1000);

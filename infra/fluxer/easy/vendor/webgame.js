@@ -17,13 +17,15 @@ export const storage = (items, changed) => new Proxy(Object.assign(Object.create
 
 // say 报没存上的原因，不带就是存上了。ask 让人选一份，选了这台的才回来
 export async function saves({ load, save }, say, ask) {
-  let id = crypto.randomUUID(), turn = 0, done = 0, busy, timer;
-  const local = storage((await load()).data?.items, () => { turn++; later(3e3); }); // 攒 3 秒存一次
+  let id = crypto.randomUUID(), turn = 0, done = 0, busy, rush, timer;
+  const calm = () => document.hidden ? 3e4 : 3e3; // 攒多久存一次。藏起来的时候一直在变，也不连着传
+  const local = storage((await load()).data?.items, () => { turn++; later(calm()); });
   const later = ms => { timer ??= setTimeout(go, ms); };
   async function go() {
     timer = clearTimeout(timer);
     if (busy || turn === done) return;
     busy = true;
+    rush = false;
     let wait, now = turn;
     try {
       await save({ id, items: { ...local } });
@@ -41,11 +43,12 @@ export async function saves({ load, save }, say, ask) {
       }
     }
     busy = false;
-    wait ??= document.hidden ? 0 : 3e3;
+    wait ??= rush ? 0 : calm();
     if (turn !== done) wait ? later(wait) : go();
   }
-  document.addEventListener('visibilitychange', () => document.hidden && go());
-  for (const e of ['beforeunload', 'pagehide']) addEventListener(e, go); // 等到 pagehide，外壳已经没了
+  const hurry = () => { rush = busy; go(); }; // 正在存的话，存完马上再存一次
+  document.addEventListener('visibilitychange', hurry);
+  for (const e of ['beforeunload', 'pagehide']) addEventListener(e, hurry); // 等到 pagehide，外壳已经没了
   return local;
 }
 
