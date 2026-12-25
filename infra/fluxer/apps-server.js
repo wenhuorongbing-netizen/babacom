@@ -267,7 +267,7 @@ function listen(r, me, after, res) {
   res.me = { id: me.id, name: me.name };
   r.streams.add(res);
   crowd(r);
-  const end = setTimeout(() => res.end(), LIFE);
+  const end = setTimeout(() => { r.streams.delete(res); res.end(); }, LIFE); // 先拿掉：他要是收得慢，end 以后再往里写，整个中继会退出
   res.on('close', () => {
     clearTimeout(end);
     r.streams.delete(res);
