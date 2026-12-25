@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="games.beidi.babacom">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 没连上时，网好了自己重试 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 通话时切换听筒、扬声器，WebView 自己要用 -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

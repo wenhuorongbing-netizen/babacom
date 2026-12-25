@@ -7,24 +7,32 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.Uri;
+import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebMessage;
 import android.webkit.WebMessagePort;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -41,6 +49,8 @@ public final class MainActivity extends Activity {
 
     private Uri home;
     private WebView web;
+    private TextView offline; // 没连上时盖住网页
+    private boolean failed; // 这一次没连上
     private WebMessagePort port;
     private boolean front = true; // 应用在眼前。锁屏、回桌面就不在
     private boolean signIn; // 正在用 Discord 登录
@@ -62,6 +72,13 @@ public final class MainActivity extends Activity {
             }
         };
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        offline = new TextView(this);
+        offline.setGravity(Gravity.CENTER);
+        offline.setTextSize(20);
+        offline.setBackgroundColor(getColor(R.color.back));
+        offline.setVisibility(View.GONE);
+        offline.setOnClickListener(v -> retry());
+        root.addView(offline);
         setContentView(root);
         // Android 15 起应用总是铺满全屏，要自己让开状态栏和键盘。旧系统靠清单里的 adjustResize
         if (Build.VERSION.SDK_INT >= 30) {
@@ -86,6 +103,7 @@ public final class MainActivity extends Activity {
         web.setDownloadListener((url, agent, disposition, type, size) -> openOutside(Uri.parse(url)));
 
         web.loadUrl(home.toString());
+        getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(network);
         KeepAlive.update(this);
         onNewIntent(getIntent());
     }
@@ -93,6 +111,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (open == this) open = null;
+        getSystemService(ConnectivityManager.class).unregisterNetworkCallback(network);
         pageGone();
         web.destroy();
         super.onDestroy();
@@ -117,6 +136,20 @@ public final class MainActivity extends Activity {
         if (intent.getComponent() == null || !intent.getComponent().getClassName().equals(Notes.ENTRY)) return;
         if (intent.hasExtra("click")) tell("click", intent.getIntExtra("click", 0));
         if (intent.hasExtra(Notes.ANSWER)) tell(Notes.ANSWER, true);
+    }
+
+    /** 网好了，或者换了一个网，就再试一次。 */
+    private final ConnectivityManager.NetworkCallback network = new ConnectivityManager.NetworkCallback() {
+        @Override
+        public void onAvailable(Network n) {
+            runOnUiThread(MainActivity.this::retry);
+        }
+    };
+
+    private void retry() {
+        if (offline.getVisibility() != View.VISIBLE) return;
+        offline.setText("正在连接…");
+        web.reload();
     }
 
     private boolean isHome(Uri u) {
@@ -239,11 +272,35 @@ public final class MainActivity extends Activity {
 
         @Override
         public void onPageStarted(WebView view, String url, Bitmap icon) {
+            failed = false;
             pageGone();
             if (isHome(Uri.parse(url))) {
                 signIn = false; // 登录完了，或者按返回键回来了
                 connect();
             }
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest r, WebResourceError why) {
+            if (r.isForMainFrame()) noLuck();
+        }
+
+        /** 证书不对就不连。多半是 Wi-Fi 要先登录，把网页换成了它自己的。 */
+        @Override
+        public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError why) {
+            handler.cancel();
+            if (port == null || failed) noLuck(); // 已经开着的网页里少一张图，不算没连上
+        }
+
+        private void noLuck() {
+            failed = true;
+            offline.setText("没连上，点这里重试");
+            offline.setVisibility(View.VISIBLE);
+        }
+
+        @Override
+        public void onPageCommitVisible(WebView view, String url) {
+            if (!failed) offline.setVisibility(View.GONE); // 出错的那一页画出来时也会走到这里
         }
 
         @Override
