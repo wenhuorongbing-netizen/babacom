@@ -114,11 +114,11 @@ export async function open(app, setup, room) {
   // 打开的时候，20 秒没有一点进展才算失败。有进展就重新数
   const alive = () => { clearTimeout(slow); slow = setTimeout(() => fail('没读到，网可能太慢'), 20e3); };
   let hush;
-  function tell(words, stay) {
+  function tell(words, stay, status) { // 占满了的，给一个去删房间的链接，另开一页，这里不断
     clearTimeout(hush);
-    say.textContent = words;
+    say.replaceChildren(words, ...status === 402 ? ['　', h('a', { href: HERE + '#rooms', target: '_blank' }, '去腾地方')] : []);
     say.hidden = !words;
-    if (!stay) hush = setTimeout(() => { say.hidden = true; }, 6000);
+    if (!stay) hush = setTimeout(() => { say.hidden = true; }, status === 402 ? 20e3 : 6000);
   }
   // 小程序直接喊父页面。拦不住，但 Fluxer 只听自己来源的话，它的来源是 null，喊了没用。喊得太多会拖慢网页，就关掉
   let shouts = 0;
@@ -179,7 +179,7 @@ export async function open(app, setup, room) {
         if (l.here) { crowd.textContent = l.here.length > 1 ? `${l.here.length} 人` : ''; crowd.title = l.here.map(p => p.name).join('，'); }
         if ('online' in l) net.hidden = l.online;
         if (l.refused) return fail(WHY[l.refused] || '打不开', false);
-        if (l.lost) tell(WHY[l.status] || '这一步没记下来');
+        if (l.lost) tell(WHY[l.status] || '这一步没记下来', false, l.status);
       }
       else if (said.pong) missed = 0;
       else if (said.ready) { since = Date.now(); clearTimeout(slow); slow = 0; load.remove(); frame.classList.add('ready'); frame.focus(); if (extra) extra.then(x => x.rest()); }

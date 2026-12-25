@@ -34,7 +34,7 @@ export function solo({ root, frame, tell, again, names, load, signal }) {
   });
   return {
     rest,
-    unsaved: why => tell(why === null ? '' : UNSAVED[why] || '进度还没存上。先别关，会自己再试', true),
+    unsaved: why => tell(why === null ? '' : UNSAVED[why] || '进度还没存上。先别关，会自己再试', true, why),
     answer: m => 'pick' in m ? pick(m) : bring(m.file),
   };
 }

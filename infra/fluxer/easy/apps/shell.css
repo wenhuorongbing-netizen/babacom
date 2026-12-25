@@ -14,11 +14,12 @@ iframe.ready { opacity: 1; }
 iframe.web { background: #fff; } /* 没写底色的网页，在浏览器里是白的 */
 #net { white-space: nowrap; color: var(--status-danger); }
 #note { display: grid; place-content: center; justify-items: center; gap: 1.6em; height: 100%; padding: 1.2em; color: var(--text-primary); text-align: center; }
-#note .main { height: 2.8em; font-size: 1em; }
+#note .main { height: max(2.8em, 44px); font-size: 1em; }
 #load { position: absolute; top: 50%; left: 50%; display: grid; justify-items: center; gap: .6em; white-space: nowrap; transform: translate(-50%, -50%); animation: show 0s .5s both; } /* 开得快就不闪一下 */
 #load progress { width: 16em; accent-color: var(--accent-titanium); }
 @keyframes show { from { opacity: 0; } }
 #say { position: absolute; pointer-events: none; left: 50%; bottom: 1.6em; width: max-content; max-width: calc(100% - 2em); padding: .7em 1.2em; border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); background: var(--bg-surface-2); color: var(--text-primary); transform: translateX(-50%); }
+#say a { display: inline-flex; align-items: center; min-height: 44px; margin: -.7em 0; pointer-events: auto; color: var(--accent-titanium); }
 /* 缩到一边：左边照常聊天。窄屏放不下，不给这个按钮 */
 :host(.side) { left: auto; width: 420px; border-left: 1px solid var(--border-hairline); }
 @media (max-width: 900px) { [aria-label="缩到一边"] { display: none; } :host(.side) { width: auto; left: 0; border: 0; } }
