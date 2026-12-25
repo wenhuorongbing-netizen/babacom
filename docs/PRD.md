@@ -62,20 +62,20 @@ Jack 2026-12-24 定了要做下面这些，都不挡发布。还没决定做的�
 
 | 编号 | 功能 | 现状 |
 |---|---|---|
-| F1 | Discord 登录 | 2026-12-24 开工，见[登录](#登录) |
+| F1 | Discord 登录 | 做完了，没上线（[#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212)）。等 Jack 定用哪个 Discord 服务器把关，见[登录](#登录) |
 | F2 | QQ 和微信登录 | 先不做。卡在域名备案，见[登录](#登录) |
-| F3 | [小程序](#小程序)：在应用里打开，热加载，同步，旁观 | 先做网页版和老人版。官方 Windows 应用放不进去，[自己的 Windows 壳](#安卓和-windows-应用)里能用，2026-12-25 试过 |
-| F4 | 象棋和国际象棋 | 第一个小程序，用它验证 F3 |
-| F5 | 现成的放置游戏 | 先放许可清楚的 2 到 3 个 |
+| F3 | [小程序](#小程序)：在应用里打开，热加载，同步，旁观 | 网页版和老人版做完了，没上线（[#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)）。官方 Windows 应用放不进去，[自己的 Windows 壳](#安卓和-windows-应用)里能用，2026-12-25 试过 |
+| F4 | 象棋和国际象棋 | 做完了，没上线（[#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)）。两个人下，别人能看 |
+| F5 | 现成的放置游戏 | 放游戏的适配层做完了，里面还没有游戏（[#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)）。先放许可清楚的 2 到 3 个 |
 | F6 | 自己的农场游戏 | 美术先做，由 Jack 自己设计 |
 | F7 | 面板，成员可以自己做 | 没开工 |
-| F8 | [安卓应用和 Windows 版](#安卓和-windows-应用) | Windows 壳 2026-12-25 试过，走不走等 Jack 定。安卓还没试 |
+| F8 | [安卓应用和 Windows 版](#安卓和-windows-应用) | Windows 壳 2026-12-25 试过，当天按薄壳开工，这是 Claude 取的默认，Jack 还没明说。安卓还没试 |
 
 #### 登录
 
-Fluxer 只能接一个 OpenID Connect 登录服务，所以要在中间另搭一个，由它去接 Discord、QQ 和微信。打算用 [Casdoor](https://github.com/casdoor/casdoor)。用户名和密码登录保留。
+Fluxer 只能接一个 OpenID Connect 登录服务，所以要在中间另搭一个，由它去接 Discord、QQ 和微信。这个服务是自己写的，跑在现有的 nginx 镜像上，没用 [Casdoor](https://github.com/casdoor/casdoor) 或 Dex：它们都不查 Discord 服务器的成员，用了也还得自己写把关的代码（比较见 [#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212)）。用户名和密码登录保留。
 
-**Discord** 是普通的 OAuth 登录，只取昵称和头像。国内打不开 Discord，所以只对国外的朋友有用。
+**Discord** 是普通的 OAuth 登录。只有指定的那个 Discord 服务器的成员能登录，还要通过了入群验证、邮箱在 Discord 验证过。账号按 Discord 的用户号对应，不看邮箱，所以不能靠邮箱冒领别人的账号。已有账号的人要先登录，在设置里关联 Discord，否则会多出一个新账号。授权页会写要读取邮箱：只用来看它验证过没有，读完不存。头像不带过来，Fluxer 不导入。国内打不开 Discord，所以只对国外的朋友有用。
 
 **QQ 和微信** 先不做（Jack 2026-12-24）。当天查了官方页面。三条正规的路都要求域名有 ICP 备案，我们的域名没有：
 
@@ -152,7 +152,7 @@ prototype 在 <https://app.beidi.games/easy/>，有账号的人都能打开。�
 
 ### 打扮
 
-**现在是 prototype，不挡发布。** Discord 要付费会员才有的打扮，在这里人人免费。
+**现在是 prototype，不挡发布。** Discord 要付费会员才有的打扮，在这里人人免费。补全的款式和四套成套的风格做完了，没上线，等 Jack 看过再定（[#210](https://github.com/wenhuorongbing-netizen/babacom/pull/210)）。
 
 | Discord 会员有的 | 这里 |
 |---|---|
@@ -193,7 +193,7 @@ Jack 2026-12-24 看过第一批款式，说“不够帅气”。打扮要有成�
 
 ### 小程序
 
-**计划中，没开工，不挡发布。** Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
+**第一轮做完了，没上线，不挡发布。** 运行时和两种棋在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，放现成网页游戏的适配层在 [#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
 
 小程序是在 BabaCom 里直接打开的小应用，不跳到浏览器。下棋、放置游戏、农场和面板都是小程序，共用下面这一套：
 
@@ -230,7 +230,7 @@ Jack 2026-12-24 同意在他的电脑上装官方 Windows 应用，来确认上�
 - **填表。** 选一个样式，填内容，不写代码。
 - **自己写。** 用我们的控件和样式写一个小程序，像 JavaFX 那样拼界面。写好后由有“管理社区”权限的人发布。
 
-怎样算做好，这几条是草案，开工前再定：
+怎样算做好。第一轮就是按这几条验的，结果和没过的地方在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)：
 
 - 第二次打开同一个小程序，1 秒内能操作。
 - 下棋的两个人和看的人，棋盘任何时候都一样。
@@ -240,7 +240,7 @@ Jack 2026-12-24 同意在他的电脑上装官方 Windows 应用，来确认上�
 
 ### 安卓和 Windows 应用
 
-**Windows 壳 2026-12-25 试过，走不走等 Jack 定。安卓还没试。不挡发布。** Jack 2026-12-24：“软件和网页必须维持小众,毕竟你要做的是轻量化的,热加载, 此外你要准备开始做安卓app和windows版本”。
+**Windows 壳 2026-12-25 试过，当天按薄壳开工，这是 Claude 取的默认，Jack 还没明说。安卓还没试。不挡发布。** Jack 2026-12-24：“软件和网页必须维持小众,毕竟你要做的是轻量化的,热加载, 此外你要准备开始做安卓app和windows版本”。
 
 要的是两个小的应用：安装包小，界面和小程序从服务器加载，更新不用重装。
 
@@ -414,6 +414,10 @@ M1 不通过就先停下来修。旧版服务停着没删，M2 通过后再删�
 2. 成套的风格只用在个人打扮上，界面本身的点缀色仍然只有钛金，对吗？
 3. 农场做不做偷菜。Claude 倾向不做，只做浇水和送东西，25 个熟人里偷菜容易伤感情。
 4. 小程序用 JavaScript 写，不用 Java 和 Python，可以吗？
-5. 安卓应用和 Windows 版用哪种做法。Windows 2026-12-25 试过，Claude 建议走薄壳。一起要定的是买不买代码签名证书，Claude 建议先不买。
+5. 安卓应用和 Windows 版用哪种做法。Windows 2026-12-25 试过，Claude 建议走薄壳，当天已按薄壳开工，Jack 说不行就停。一起要定的是买不买代码签名证书，Claude 建议先不买。
+6. Discord 登录用哪个 Discord 服务器把关。里面的每个成员都能得到 BabaCom 账号；也可以改成只给已有账号的人当登录方式。
+7. 四套成套的打扮上不上线，哪套要改。
+8. 同意下载 A Dark Room 的源码来试吗？适配层要有一款真游戏才算验过。
+9. 同意下载微软的 `Microsoft.Web.WebView2` 包吗？Windows 壳正式发出去要用它。
 
 已经定下的事记在 [DECISIONS](DECISIONS.md)。进度看 [Issues](https://github.com/wenhuorongbing-netizen/babacom/issues)。

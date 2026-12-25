@@ -100,5 +100,8 @@
 - **2026-12-24**　自选的名字样式和身份组颜色谁盖过谁，由每个社区的管理员设定（[PRD](PRD.md#打扮)）。来源：Claude 问“自选的名字样式会盖过身份组颜色，和 Discord 相反，可以吗”，2026-12-24 Jack“让服务器管理员来决定 每个社区单独设定”。
 - **2026-12-24**　农场的美术由 Jack 自己设计，他直接和做农场美术的 Agent 谈。来源：2026-12-24 Jack“农场美术我回头来设计,但是主要是得我来设计,我去和农场美术自己聊”。
 - **2026-12-24**　Discord 登录开工，QQ 和微信登录先不做。#192 到 #208 现在合并。可以在 Jack 的电脑上装 Fluxer 的 Windows 应用来试。来源：Claude 依次问了这四件事，2026-12-24 Jack“开工 qq微信先不做 现在合并 可以”。
+- **2026-12-25**　每个分支都要有任务在做；没有任务的，或者已经做完的，就合并。来源：2026-12-25 Jack“每个branch都安排任务,没有任务或者开发完毕的就合并”。
+  - 做完的除了 #192 到 #208，还有 [#210](https://github.com/wenhuorongbing-netizen/babacom/pull/210)、[#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)、[#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212)、[#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。合并不等于上线：四套打扮、Discord 登录和小程序上不上线，仍然各自等 Jack 定。这是 Claude 的理解，Jack 还没确认。
+  - 农场美术（[#209](https://github.com/wenhuorongbing-netizen/babacom/pull/209)）按 2026-12-24“农场的美术由 Jack 自己设计”留给 Jack，不在这次合并里。这是 Claude 的理解，Jack 还没确认。
 
 旧裁决、签认和证据出处（含 G0–G6 门禁、迁移规格、旧原型规格）已归档，用 git 标签 `archive/2026-12-docs` 查：`git show archive/2026-12-docs:docs/archive/04-open-decisions.md`。
