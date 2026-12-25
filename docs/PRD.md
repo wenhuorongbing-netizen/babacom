@@ -66,10 +66,10 @@ Jack 2026-12-24 定了要做下面这些，都不挡发布。还没决定做的�
 | F2 | QQ 和微信登录 | 先不做。卡在域名备案，见[登录](#登录) |
 | F3 | [小程序](#小程序)：在应用里打开，热加载，同步，旁观 | 网页版和老人版做完了，没上线（[#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)）。官方 Windows 应用放不进去，[自己的 Windows 壳](#安卓和-windows-应用)里能用，2026-12-25 试过 |
 | F4 | 象棋和国际象棋 | 做完了，没上线（[#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，座位和长期房间在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)）。两个人下，别人能看 |
-| F5 | 现成的放置游戏 | 放游戏的适配层做完了，里面还没有游戏（[#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)，大的游戏先开后下在 [#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)）。先放许可清楚的 2 到 3 个 |
+| F5 | 现成的放置游戏 | 放游戏的适配层（[#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)、[#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)）和第一款 A Dark Room（[#226](https://github.com/wenhuorongbing-netizen/babacom/pull/226)）做完了，没上线。还要再放 1 到 2 款许可清楚的，下载前要 Jack 同意 |
 | F6 | 自己的农场游戏 | 美术先做，由 Jack 自己设计 |
 | F7 | 面板，成员可以自己做 | 这一轮不做（Jack 2026-12-25） |
-| F8 | [安卓应用和 Windows 版](#安卓和-windows-应用) | Jack 2026-12-25 同意两边都按薄壳做。Windows 壳在 [#215](https://github.com/wenhuorongbing-netizen/babacom/pull/215)，还没发给任何人。安卓壳在草稿 [#218](https://github.com/wenhuorongbing-netizen/babacom/pull/218)：待命时锁屏约 5 分半后收不到通知，修好前不合并；真机没试 |
+| F8 | [安卓应用和 Windows 版](#安卓和-windows-应用) | Jack 2026-12-25 同意两边都按薄壳做。Windows 壳在 [#215](https://github.com/wenhuorongbing-netizen/babacom/pull/215)，下载页和压缩包在 [#224](https://github.com/wenhuorongbing-netizen/babacom/pull/224)，还没发给任何人。安卓壳在草稿 [#218](https://github.com/wenhuorongbing-netizen/babacom/pull/218)：待命时锁屏约 5 分半后收不到通知，修好前不合并；真机没试 |
 
 #### 登录
 
@@ -154,7 +154,7 @@ prototype 在 <https://app.beidi.games/easy/>，有账号的人都能打开。�
 
 ### 打扮
 
-**现在是 prototype，不挡发布。** Discord 要付费会员才有的打扮，在这里人人免费。补全的款式和四套成套的风格做完了，没上线（[#210](https://github.com/wenhuorongbing-netizen/babacom/pull/210)）。Jack 2026-12-25 看过四套，要重做；同一天定了换成四套新的，旧樱花也换掉（[#223](https://github.com/wenhuorongbing-netizen/babacom/pull/223)，没上线）。
+**现在是 prototype，不挡发布。** Discord 要付费会员才有的打扮，在这里人人免费。补全的款式和四套成套的风格做完了，没上线（[#210](https://github.com/wenhuorongbing-netizen/babacom/pull/210)）。Jack 2026-12-25 看过四套，要重做；同一天定了换成四套新的，旧樱花也换掉（[#223](https://github.com/wenhuorongbing-netizen/babacom/pull/223)，没上线）。看过新的四套，他说“还是不太好看,但是可以将就”，让 GPT Astra 重画；画已经全部换掉（[#225](https://github.com/wenhuorongbing-netizen/babacom/pull/225)，没上线），等他看。
 
 | Discord 会员有的 | 这里 |
 |---|---|
@@ -183,7 +183,7 @@ Jack 2026-12-25 看过四套，说“都要改除了樱花,太丑太土了”。
 - 网页版和官方 Windows 应用都看得到。2026-12-25 在装好的官方应用里看过：头像框、铭牌和徽章都在，但样式有更新时要重启应用才看到。其他限制在[部署说明](../infra/fluxer/README.md#打扮)。
 - 四款头像框跟着真实音量动，在“打扮”网页和老人版的通话里看得到。Fluxer 的聊天里只有静止的淡光，说话时变亮，因为那里只能用 CSS，拿不到音量。
 - 只存选项，不收图片，所以没有人能借它放别的东西。
-- 铭牌不能把名字挤掉。8 个字以内的名字整个显示，更长的在画之前变成省略号（[#217](https://github.com/wenhuorongbing-netizen/babacom/pull/217)，没上线）。Jack 2026-12-25 要再改两处，都已在 #217 改完：每款铭牌下，长名字在成员名单里至少显示 6 个字，Jack 说够；手机私聊第二行的“名字: 消息”预览不再压在画上。同一天他又定了两处，还没做：成员名单里的状态行也在画之前截断；手机上的成员名单也画铭牌。
+- 铭牌不能把名字挤掉。8 个字以内的名字整个显示，更长的在画之前变成省略号（[#217](https://github.com/wenhuorongbing-netizen/babacom/pull/217)，没上线）。Jack 2026-12-25 要再改两处，都已在 #217 改完：每款铭牌下，长名字在成员名单里至少显示 6 个字，Jack 说够；手机私聊第二行的“名字: 消息”预览不再压在画上。同一天他又定了两处，也做完了（[#228](https://github.com/wenhuorongbing-netizen/babacom/pull/228)，没上线）：成员名单里的状态行也在画之前截断；手机上的成员名单也画铭牌。
 
 ### 两个人通话走直连
 
@@ -198,7 +198,7 @@ Jack 2026-12-25 看过四套，说“都要改除了樱花,太丑太土了”。
 
 ### 小程序
 
-**第一轮做完了，没上线，不挡发布。** 运行时和两种棋在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，放现成网页游戏的适配层在 [#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。第二轮也做完了，没上线：座位、长期房间和每人的空间上限在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)，大的单人游戏先开后下在 [#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)，限制写在各自的 PR 里。Jack 2026-12-25 同意：每人最多占 32 MB；成员能删自己开的房间，已在 [#220](https://github.com/wenhuorongbing-netizen/babacom/pull/220) 做完，没上线。房间算谁开的，#220 里是走第一步的人；Jack 同一天定了“谁点击开启这个活动谁的”，也就是谁在聊天里点开小程序、发出卡片就算谁的，还没改；`sdk.js` 和 `webgame.js` 的大小上限提到 8 KB；房间和存档只在同一台服务器上每天备份，不传到异地。Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
+**第一轮做完了，没上线，不挡发布。** 运行时和两种棋在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，放现成网页游戏的适配层在 [#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。第二轮也做完了，没上线：座位、长期房间和每人的空间上限在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)，大的单人游戏先开后下在 [#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)，限制写在各自的 PR 里。Jack 2026-12-25 同意：每人最多占 32 MB；成员能删自己开的房间，已在 [#220](https://github.com/wenhuorongbing-netizen/babacom/pull/220) 做完，没上线。房间算谁开的，#220 里是走第一步的人；Jack 同一天定了“谁点击开启这个活动谁的”，也就是谁在聊天里点开小程序、发出卡片就算谁的，已在 [#227](https://github.com/wenhuorongbing-netizen/babacom/pull/227) 改完，没上线；`sdk.js` 和 `webgame.js` 的大小上限提到 8 KB；房间和存档只在同一台服务器上每天备份，不传到异地。Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
 
 小程序是在 BabaCom 里直接打开的小应用，不跳到浏览器。下棋、放置游戏、农场和面板都是小程序，共用下面这一套：
 
@@ -286,11 +286,11 @@ Jack 2026-12-24 同意在他的电脑上装官方 Windows 应用，来确认上�
 
 另外量到的：已登录时从启动到能打字约 1.5 秒。内存两次量到独占 290 到 370 MB、合计 690 到 820 MB，几乎都是网页本身。
 
-发给朋友之前还差三样：微软的正式文件（下面第一条），一个放压缩包的下载页，上表里要真人试的几项。Jack 2026-12-25 定了下载页和压缩包放在 `app.beidi.games` 上。先不买代码签名，这一项他没单独说，是 Claude 按同意理解的。
+微软的正式文件和下载页已在 [#224](https://github.com/wenhuorongbing-netizen/babacom/pull/224) 做完，没上传。发给朋友之前只差上表里要真人试的几项。Jack 2026-12-25 定了下载页和压缩包放在 `app.beidi.games` 上。先不买代码签名，这一项他没单独说，是 Claude 按同意理解的。
 
 Windows 壳的已知限制，完整的写在 #215 里：
 
-- **正式做要先下载微软的一个包。** NuGet 上的 `Microsoft.Web.WebView2`，约 9.4 MB。测试借用了这台电脑上别的软件带的同名文件，不能拿去发。Jack 2026-12-25 同意下载，还没下。
+- **压缩包不能重新构建。** 每次构建的哈希都不同，会和已提交的 `windows.txt` 对不上，所以只能上传 [#224](https://github.com/wenhuorongbing-netizen/babacom/pull/224) 里登记的那一份。
 - **靠 Fluxer 现在的做法。** 壳是把按键转给网页，Fluxer 开始检查按键是不是真人按的就失效。失去焦点不断麦和通知也靠改网页的行为，所以每次升级 Fluxer 后要各试一次。
 - **不支持鼠标侧键。** 选中的键被壳占用，别的软件和游戏收不到。游戏以管理员身份运行时，壳可能读不到按键，这条是推断，没试过。
 - **朋友要在网页里设两样。** 打开浏览器通知，再录一次和壳一样的按键。
