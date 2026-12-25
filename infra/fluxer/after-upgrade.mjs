@@ -53,8 +53,7 @@ for (const f of fonts) {
 say(fonts.length > 0 && !gone.length, `字体 ${fonts.length - gone.length}/${fonts.length} ${gone.join(' ')}`)
 
 // 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）。
-let branding = {}
-try { branding = JSON.parse((await get('/.well-known/fluxer')).body.toString()).app_public.branding } catch { /* 不是 Fluxer 或没启动，下一行会报 */ }
+const branding = (await json('/.well-known/fluxer')).app_public?.branding || {}
 say(!!branding.custom_css, '后台自定义 CSS 已填')
 const ours = { 'looks.js': (await get('/easy/looks/looks.js')).body.toString(), 'looks.css': (await get('/easy/looks/looks.css')).body.toString(), 'custom.css': branding.custom_css || '' }
 const used = new Map()
