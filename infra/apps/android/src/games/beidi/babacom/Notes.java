@@ -46,6 +46,7 @@ final class Notes {
                 .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setCategory(Notification.CATEGORY_MESSAGE)
                 .setContentIntent(activity(c, id, new Intent().putExtra("click", id)))
+                .setGroup("message" + id) // 四条以上系统会并成一摞，点那一摞只打开应用，不进聊天，还把里面的全清掉
                 .setAutoCancel(true)
                 .build());
     }
