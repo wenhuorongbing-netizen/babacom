@@ -14,10 +14,9 @@ export const packs = ['sakura', 'astral', 'neon', 'dossier'];
 export const sets = {};
 export const add = (k, make) => { sets[k] = make(tools); };
 const triple = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join(', '); // #RRGGBB 换成浏览器写在页面上的样子
-// 画图用的几样：小图形、art/ 里的插画、带透明度的颜色、以 (x, y) 为圆心 deg 度方向上的点
+// 写一套用的两样：art/ 里的插画、带透明度的颜色
 const tools = {
-  svg, art: name => `url("/easy/looks/art/${name}.webp")`, a: (hex, o) => `rgba(${triple(hex)}, ${o})`,
-  on: (r, deg, x = 0, y = 0) => [x + r * Math.cos(deg * Math.PI / 180), y + r * Math.sin(deg * Math.PI / 180)].map(n => +n.toFixed(1)).join(' '),
+  art: name => `url("/easy/looks/art/${name}.webp")`, a: (hex, o) => `rgba(${triple(hex)}, ${o})`,
 };
 
 // ---------- 头像框 ----------
@@ -243,7 +242,7 @@ const setFrame = (ids, k) => {
   const lit = spots.map(([x, y, r, c]) => `radial-gradient(${r}% ${r}% at ${x}% ${y}%,${c} 40%,transparent)`), shape = spots.map(([x, y, r]) => `radial-gradient(${r}% ${r}% at ${x}% ${y}%,#000 12%,rgb(0 0 0/.4) 45%,transparent)`);
   const hole = (at, r) => `mask:radial-gradient(${[r, r].map(n => `${(n / whole).toFixed(1)}%`).join(' ')} at ${[at, at].map(n => `${((inset + n) / whole).toFixed(1)}%`).join(' ')},transparent 96%,#000)`;
   return `${who(ids)}{--bb-frame:${k};isolation:isolate;&:not([data-flx-size="16"],[data-flx^="channel.channel-header"] *){&::before,&::after{content:"";position:absolute;inset:-${inset}%;pointer-events:none}
-&::after{z-index:1;background:${tools.art('frame-' + k)} center/100% no-repeat}:is(${member},${dm}) &::after{${hole(86, 22)}}${card} header &::after{${hole(84.5, 14)}}
+&::after{z-index:1;background:${tools.art('frame-' + k)} center/100% no-repeat}html.theme-light &::after{filter:drop-shadow(0 0 1px rgb(0 0 0/.5))}:is(${member},${dm}) &::after{${hole(86, 22)}}${card} header &::after{${hole(84.5, 14)}}
 &::before{z-index:2;mix-blend-mode:screen;opacity:calc(${rest} + ${+(1 - rest).toFixed(2)}*var(--bb-level,0));background:${lit},linear-gradient(90deg,${glow} 40%,${other} 60%);mask:${shape},radial-gradient(closest-side,${[stop(0, -7), stop(.9, 0), stop(.42, 7), stop(.14, 16), stop(0, 29)]})}
 &${hot}:not([style*="--bb-level"])::before{opacity:1}
 @media(prefers-reduced-motion:no-preference){html:not(.reduced-motion) &{&::before{transition:opacity .16s ease-out}&:is([class*="Speaking"],[class*="Speaking"] *):not([style*="--bb-level"])::before{animation:bb-breath .9s ease-in-out infinite alternate}}}}}
@@ -258,12 +257,12 @@ const glass = k => {
 };
 // 套系的铭牌在浅色界面里也是深色玻璃，所以那一行的字换成浅的。--bb-glass 告诉名字样式：这里用深色界面的那份颜色
 const setPlate = (ids, k) => `${bars(ids)}{--bb-s:80%;--bb-c:${triple(sets[k].plate.badge)};${glass(k)}html.theme-light &{--text-primary:#f3f4f6;--text-secondary:#c3c7ce;--text-tertiary:#a4a9b2;--text-primary-muted:#c3c7ce;--text-tertiary-muted:#a4a9b2;--background-secondary-lighter:#17181c;color:var(--text-secondary);--bb-l:max(l,.62);--bb-glass: ;}}`;
-// 特效三层：far 是横幅上的景，near 是景前面动的东西，base 是卡片底上淡淡的延续，往下淡出去。from 是动之前的样子，then 是半路上的几个样子
+// 特效三层：far 是横幅上的景，near 是景前面动的东西；base 是同一张景铺在卡片底上，和横幅对齐，往下淡出去，所以横幅下面没有一道硬边。from 是动之前的样子，then 是半路上的几个样子
 const setEffect = (ids, k) => {
-  const { effect, ease, time } = sets[k], parts = ['base', 'far', 'near'];
+  const { effect: { far, near }, ease, time } = sets[k], effect = { base: { css: `background:${tools.art('scene-' + k)} 0 0/100% auto no-repeat`, from: 'opacity:0', time: far.time }, far, near }, parts = Object.keys(effect);
   const coat = part => `{${effect[part].css};animation:bb-${k}-${part} ${effect[part].time || time}s ${effect[part].ease || ease} backwards}`;
   return `${parts.map(part => `@keyframes bb-${k}-${part}{0%{${effect[part].from}}${effect[part].then || ''}}`).join('')}
-${profile(ids)}{&::before${coat('base')}&::before{mask:linear-gradient(#000 30%,transparent 70%)}& ${banner}::before${coat('far')}& ${banner}::after${coat('near')}html.theme-light &::before{display:none}}`;
+${profile(ids)}{&::before${coat('base')}&::before{mask:linear-gradient(#000 38%,transparent 66%)}& ${banner}{mask:linear-gradient(#000 calc(100% - 3px),transparent calc(100% - 1px))}& ${banner}::before${coat('far')}& ${banner}::after${coat('near')}html.theme-light &::before{display:none}}`;
 };
 const setName = (ids, k) => {
   const { font, css, dark, light, hot: glow } = sets[k].title;
