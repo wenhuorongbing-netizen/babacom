@@ -47,17 +47,22 @@
     const e = engine(), all = e?.channelId && !e.guildId ? e.getAllVoiceStatesInChannel('@me', e.channelId) : {}
     const me = all[e?.connectionId]?.user_id, now = performance.now()
     if (!e?.channelId) count() // 已经挂断，不用等上面那 30 秒
-
     if (!me || Object.values(all).some(v => v.user_id !== me)) alone = 0
     else if (!alone) alone = now
     else if (now - alone >= 18e4) { alone = 0; hang() }
   }, 2000)
 
+  // 页面顶上劝人下载应用的横幅，壳里不用看。横幅没有各自的名字，只能认上面的商店按钮；别的横幅照常显示
+  const bar = '[data-flx="app.app-layout.nagbar-container.container"]'
+  const unbar = () => {
+    for (const b of document.querySelectorAll(bar + ' button')) if (b.textContent === 'Google Play') b.closest(bar + ' > *').style.display = 'none'
+  }
+
   // 通知：WebView 没有这个接口，补一个。Fluxer 照常决定哪些该提醒。
   class Note extends EventTarget {
     static permission = MAY ? 'granted' : 'default'
     static requestPermission() { return new Promise(ok => { asks.push(ok); tell({ ask: 1 }) }) }
-    constructor(title, { body = '' } = {}) { super(); notes.set(this.id = ++last, this); tell({ note: this.id, title: String(title), body: String(body) }) }
+    constructor(title, { body = '' } = {}) { super(); notes.set(this.id = ++last, this); this.title = String(title); this.body = String(body); if (!double(this)) tell({ note: this.id, title: this.title, body: this.body }) }
     close() { if (notes.delete(this.id)) tell({ gone: this.id }) }
   }
   window.Notification = Note
@@ -68,8 +73,13 @@
   // 对方不打了，卡片先标上 inert 再退场；锁屏时退场动画走不完，卡片会一直留着，所以 inert 的不算
   const card = '[data-incoming-call]:not([inert])'
   let ringing = null
+  // 打来时 Fluxer 还会发一条“某某发起了通话”的消息提醒。已经在响铃了，这条不弹
+  const double = n => ringing && n.title === ringing && n.body.includes(ringing)
   new MutationObserver(() => {
+    unbar()
     const e = document.querySelector(card), who = e && (e.querySelector('bdi')?.textContent || '有人')
-    if (who !== ringing) tell({ ring: ringing = who })
+    if (who === ringing) return
+    tell({ ring: ringing = who })
+    for (const n of notes.values()) if (double(n)) n.close()
   }).observe(document, { childList: true, subtree: true, attributeFilter: ['inert'] })
 })()
