@@ -249,7 +249,7 @@ const setFrame = (ids, k) => {
 @media(prefers-reduced-motion:no-preference){html:not(.reduced-motion) &{&::before{transition:opacity .16s ease-out}&:is([class*="Speaking"],[class*="Speaking"] *):not([style*="--bb-level"])::before{animation:bb-breath .9s ease-in-out infinite alternate}}}}}
 @keyframes bb-breath{0%{opacity:${+(rest + (1 - rest) * .3).toFixed(2)}}}`;
 };
-// 状态文字长到压在铭牌的画上时，字的下面垫一层底色，字才看得清。底色只有字那么宽，没碰到画就看不出来。私聊那行右边的时间总在画上，也垫
+// 成员名单的状态和私聊右边的时间，字下面垫一层底色，字才看得清。底色只有字那么宽。时间总在画上；状态到画前面就截断了，垫的只是玻璃的底色
 const under = `:is(${member} [data-flx="channel.compact-member-custom-status.text"],${dm} [data-flx*="dm-item-timestamp"]){border-radius:3px;background:color-mix(in srgb,var(--background-secondary-lighter) var(--bb-s,0%),transparent)}`;
 // 铭牌是几层叠起来的：layers 从上往下写，每层是 [图, 位置, 大小]，大小写 'tall' 的和铭牌一样高
 const glass = k => {

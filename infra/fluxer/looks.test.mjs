@@ -211,12 +211,12 @@ test('样式的括号是成对的，删掉一款就等于没穿', () => {
   assert.deepEqual(L.clean({ frame: '删掉的那一款', plate: 'mist' }), { plate: 'mist' })
 })
 
-test('有画的铭牌都写了画有多宽，长名字靠它截断', () => {
+test('有画的铭牌都写了画有多宽，长名字和名字下面那行靠它截断', () => {
   const plain = Object.keys(L.plates).filter(k => !L.plates[k][1]), shared = readFileSync(new URL('easy/looks/looks.css', import.meta.url), 'utf8')
   for (const plate of [...Object.keys(L.plates), ...L.packs]) assert.equal(/--bb-w:[^;]*\d/.test(L.css([[JIA, { plate }]])), !plain.includes(plate), plate)
   assert.match(shared, /max-width:[^;]*var\(--bb-room\)/)
   assert.match(shared, /--bb-room:[^;]*var\(--bb-w\)/)
-  assert.match(shared, /dm-item-subtext[^{]*\{[^}]*max-width:[^;}]*var\(--bb-w/)
+  for (const line of ['dm-item-subtext', 'dm-item-custom-status', 'member-custom-status.content']) assert.match(shared, new RegExp(`${line}"[^{]*\\{[^}]*max-width:[^;}]*var\\(--bb-w`), line)
 })
 
 // 成员名单一行 248 宽，名字以外占 52。名字样式最宽的一款每个字 17，连省略号 7 个字是 119，所以画不能超过 77
