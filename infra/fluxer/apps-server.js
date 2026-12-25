@@ -172,9 +172,9 @@ function put(r, what) {
   return o.n;
 }
 // 加到文件后面，头一次带上房间那一行。写一半失败就退回原样
-function write(r, line, by, always) {
+function write(r, line, by, unchecked) {
   const first = !r.size, text = first ? r.head + '\n' + line : line, size = Buffer.byteLength(text), more = first ? size + BLOCK : size;
-  if (!always) { // 换规则的那一行不拦，不然满了的房间再也打不开
+  if (!unchecked) { // 换规则的那一行不拦，不然满了的房间再也打不开
     if (r.size + size > LOG) throw new No(409);
     fits(by === r.by && r.by, more); // 开房间的人占满了，只拦他，别人在这里照常
   }
