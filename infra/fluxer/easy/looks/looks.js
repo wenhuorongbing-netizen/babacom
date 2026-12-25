@@ -46,12 +46,13 @@ export const plates = {
   titanium: [gold], grey: ['166,172,184'], mist: ['104,142,190'], moss: ['116,160,124'],
   contour: [sage, lines(sage, `<path d='M120 8c-9-2-17 1-17 7s9 10 17 9M120 2c-15-4-28 2-29 12s15 18 29 17M108 0C92 1 80 7 79 16s14 20 30 24M92 0C76 4 67 10 67 19s10 17 22 21M76 0C62 5 54 12 54 21s6 14 14 19'/>`), 1.7],
   bars: [gold, lines(gold, `<path d='${[2, 4, 3, 7, 11, 6, 9, 14, 8, 12, 5, 9, 4].map((r, i) => `M${64 + i * 4} ${20 - r}v${2 * r}`).join('')}' stroke-width='1.6' stroke-linecap='round'/>`), 1.45],
-  beam: [silver, `linear-gradient(118deg,transparent 58%,rgba(${silver},.3) 58.3%,transparent 78%)`, '51cqw'], // 这道光多宽看行宽，不看行高
+  beam: [silver, `linear-gradient(118deg,transparent calc(100% - 66px),rgba(${silver},.3) calc(100% - 65px),transparent calc(100% - 18px))`, '76px'], // 这道光从右边量，多宽和行高无关
 };
-const right = 'background-size:auto 100%;background-position:100%;background-repeat:no-repeat;'; // 画靠右，和铭牌一样高，不平铺
-const reach = wide => (wide ? `--bb-w:${typeof wide === 'number' ? wide + '*var(--bb-h)' : wide};` : '');
+const right = 'background-size:auto calc(100%*var(--bb-z,1));background-position:100%;background-repeat:no-repeat;'; // 画靠右，和铭牌一样高，不平铺
+// --bb-max 是一行里的画最多做到行高的几倍（looks.css），更宽的画按比例缩小
+const reach = wide => (typeof wide === 'number' ? `--bb-z:min(1,var(--bb-max,9)/${wide});--bb-w:${wide}*var(--bb-z)*var(--bb-h);` : wide ? `--bb-w:${wide};` : '');
 export const sheen = name => {
-  if (sets[name]) { const { top, dark, wide } = sets[name].plate; return `${reach(wide)}background:${[top, dark].filter(Boolean).map(art => art + ' 100%/auto 100% no-repeat')};`; }
+  if (sets[name]) { const { top, dark, wide } = sets[name].plate; return `${reach(wide)}background:${[top, dark].filter(Boolean).map(art => art + ' 100%/auto calc(100%*var(--bb-z)) no-repeat')};`; }
   const [c, extra, wide] = plates[name];
   return `${reach(wide)}background-image:${extra ? extra + ',' : ''}linear-gradient(rgba(${c},.22) 1px,transparent 1px),linear-gradient(90deg,rgba(${c},.07),rgba(${c},.24));${extra?.startsWith('url') ? right : ''}`;
 };
