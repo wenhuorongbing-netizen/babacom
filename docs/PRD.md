@@ -77,7 +77,7 @@ Fluxer 只能接一个 OpenID Connect 登录服务，所以要在中间另搭一
 
 **Discord** 是普通的 OAuth 登录，只给已经有 BabaCom 账号的人当另一种登录方式，不给新的人建账号（Jack 2026-12-25：“只给已有帐号的用”）。先用密码登录，在设置里关联 Discord，以后才能用 Discord 登录；没关联过的 Discord 账号登不进来。账号按 Discord 的用户号对应，不看邮箱，所以不能靠邮箱冒领别人的账号。头像不带过来，Fluxer 不导入。国内打不开 Discord，所以只对国外的朋友有用。
 
-[#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212) 是第一版，会自动建账号、读邮箱、查 Discord 服务器的成员；[#219](https://github.com/wenhuorongbing-netizen/babacom/pull/219) 把这三样都去掉了。两个要一起上线，不能只上 #212。只在本机用假的 Discord 试过，真的还没试。还要不要查他在不在某个 Discord 服务器里，[Jack 还没说](#11-要-jack-决定的)。
+[#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212) 是第一版，会自动建账号、读邮箱、查 Discord 服务器的成员；[#219](https://github.com/wenhuorongbing-netizen/babacom/pull/219) 把这三样都去掉了。两个要一起上线，不能只上 #212。只在本机用假的 Discord 试过，真的还没试。不查他在不在某个 Discord 服务器里（Jack 2026-12-25“不用”）。
 
 **QQ 和微信** 先不做（Jack 2026-12-24）。当天查了官方页面。三条正规的路都要求域名有 ICP 备案，我们的域名没有：
 
@@ -198,7 +198,7 @@ Jack 2026-12-25 看过四套，说“都要改除了樱花,太丑太土了”。
 
 ### 小程序
 
-**第一轮做完了，没上线，不挡发布。** 运行时和两种棋在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，放现成网页游戏的适配层在 [#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。第二轮也做完了，没上线：座位、长期房间和每人的空间上限在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)，大的单人游戏先开后下在 [#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)，限制写在各自的 PR 里。Jack 2026-12-25 同意：每人最多占 32 MB；成员能删自己开的房间，正在做；`sdk.js` 和 `webgame.js` 的大小上限提到 8 KB。Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
+**第一轮做完了，没上线，不挡发布。** 运行时和两种棋在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，放现成网页游戏的适配层在 [#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。第二轮也做完了，没上线：座位、长期房间和每人的空间上限在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)，大的单人游戏先开后下在 [#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)，限制写在各自的 PR 里。Jack 2026-12-25 同意：每人最多占 32 MB；成员能删自己开的房间，正在做；`sdk.js` 和 `webgame.js` 的大小上限提到 8 KB；房间和存档只在同一台服务器上每天备份，不传到异地。Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
 
 小程序是在 BabaCom 里直接打开的小应用，不跳到浏览器。下棋、放置游戏、农场和面板都是小程序，共用下面这一套：
 
@@ -331,7 +331,7 @@ Windows 壳的已知限制，完整的写在 #215 里：
 
 - 每个人要在 Fluxer 设置里手动开一次通知。通知栏里一直有一条“在等新消息”，Jack 2026-12-25 同意。
 - 从最近任务里划掉应用，通话和通知都会停。来电通知 2 秒内收起是试过的，通话会停是读代码得出的。WebView 不能共享屏幕。
-- 现在用的是调试签名。正式签名的密钥发布后不能换，丢了大家就得卸载重装。密钥由 Jack 保管（2026-12-25），不入仓。
+- 现在用的是调试签名。正式签名的密钥发布后不能换，丢了大家就得卸载重装。密钥由 Jack 保管，放在他自己的电脑上（2026-12-25），不入仓。
 - 没试的：真机、人声、蓝牙和听筒切换、回声、旧版 WebView、一晚掉多少电。新的鸿蒙系统装不了 APK。
 - 国产手机的后台限制只读到一部分官方说法。[小米的开发者文档](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1624)写明应用默认不能自启动，要用户手动允许。华为只找到智慧屏的说明。小米另外三页和 OPPO 的两页打不开。vivo 找到的两页，一页讲的是关掉自启动，一页是社区帖子。所以要靠真机试。
 
@@ -457,9 +457,6 @@ M1 不通过就先停下来修。旧版服务停着没删，M2 通过后再删�
 1. 成套的风格只用在个人打扮上，界面本身的点缀色仍然只有钛金，对吗？
 2. 农场做不做偷菜。Claude 倾向不做，只做浇水和送东西，25 个熟人里偷菜容易伤感情。
 3. 小程序用 JavaScript 写，不用 Java 和 Python，可以吗？
-4. Discord 登录只给已有账号的人用以后，还要不要查他在不在指定的 Discord 服务器里。Claude 建议不查：能关联的人本来就有账号。
-5. 用哪台没有 Google 服务的小米或华为手机来试安卓壳。
-6. 小程序的房间和存档要不要加密传到异地。现在的备份和它们在同一台服务器上（[#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)）。
-7. 合并由谁做：Jack 自己运行合并命令，还是 Jack 去掉禁止合并的那条设置、由 Claude 合。2026-12-25 答了“可以”，没说选哪个。
+4. 用哪台没有 Google 服务的小米或华为手机来试安卓壳。Jack 2026-12-25：“暂时没有,晚点有”。
 
 已经定下的事记在 [DECISIONS](DECISIONS.md)。进度看 [Issues](https://github.com/wenhuorongbing-netizen/babacom/issues)。
