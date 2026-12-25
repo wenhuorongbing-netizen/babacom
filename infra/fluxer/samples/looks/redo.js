@@ -2,15 +2,15 @@
 // refs 是 [作品, 链接, 从里面学了什么画法]。只学画法，图都是自己画的。
 const cite = {
   storybook: ['My Little Storybook，Lusion（Awwwards SOTD）', 'https://www.awwwards.com/sites/my-little-storybook'],
-  nomadic: ['Nomadic Tribe，makemepulse（Awwwards SOTM）', 'https://www.awwwards.com/sites/nomadic-tribe'],
+  nomadic: ['Nomadic Tribe，makemepulse（Awwwards SOTD）', 'https://www.awwwards.com/sites/nomadic-tribe'],
   dracarys: ['Dracarys（Awwwards SOTD）', 'https://www.awwwards.com/sites/dracarys'],
   silk: ['The Art of Silk，STUDIOGUSTO（Awwwards SOTD）', 'https://www.awwwards.com/sites/the-art-of-silk'],
   bird: ['The Power of Storytelling，Noomo Agency（Awwwards 收录，没查到奖级）', 'https://www.awwwards.com/inspiration/bird-fly-through-animation-the-power-of-storytelling'],
-  pieces: ['In Pieces，Bryan James（Awwwards SOTM）', 'https://www.awwwards.com/sites/in-pieces'],
+  pieces: ['In Pieces，BryBry（Awwwards SOTD）', 'https://www.awwwards.com/sites/in-pieces'],
   prometheus: ['Prometheus Fuels，Active Theory（Awwwards SOTD）', 'https://www.awwwards.com/sites/prometheus-fuels'],
   igloo: ['Igloo Inc，abeto（Awwwards SOTD）', 'https://www.awwwards.com/sites/igloo-inc'],
   shell: ['Interstellar Lab（Awwwards SOTD）', 'https://www.awwwards.com/sites/interstellar-lab'],
-  theory: ['Active Theory v4（Awwwards SOTM）', 'https://www.awwwards.com/sites/active-theory-v4'],
+  theory: ['Active Theory v4（Awwwards SOTD）', 'https://www.awwwards.com/sites/active-theory-v4'],
   sea: ['The Sea We Breathe，Unseen Studio（Awwwards SOTD）', 'https://www.awwwards.com/sites/the-sea-we-breathe'],
   medusae: ['Medusae，Cristina Tarquini、Robert Borghesi（Awwwards 荣誉提名）', 'https://www.awwwards.com/sites/medusae'],
   sakura: ['Jack 给的樱花参考', 'https://oneshot-sakura.vercel.app/'],

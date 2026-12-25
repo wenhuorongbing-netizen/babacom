@@ -61,8 +61,7 @@
 .redo .beside { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .beside figure { justify-items: center !important; gap: 34px; padding-top: 28px; }
 .beside figcaption { margin-top: -20px; }
-@media (max-width: 1240px) { .ways, .redo .wall { grid-template-columns: minmax(0, 1fr); } .redo .beside { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 1240px) { .sheet { grid-template-columns: 1fr 1fr; } .walls { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1240px) { .sheet, .redo .beside { grid-template-columns: 1fr 1fr; } .walls, .ways, .redo .wall { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 860px) {
   .sheet, .wall { grid-template-columns: minmax(0, 1fr); }
   .dozen, .wide, .cards { grid-template-columns: 1fr 1fr; gap: 32px 16px; }
