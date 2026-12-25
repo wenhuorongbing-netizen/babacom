@@ -3,6 +3,8 @@ turnserver.conf
 compose.yaml
 /backup-r2.key
 /looks/
+/apps-data/
+/apps-backups/
 /easy/status.txt
 login.env
 .local/

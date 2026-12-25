@@ -35,24 +35,31 @@ function freeze(x) {
   return x;
 }
 
-const WHY = { 0: '网不通，没存上', 409: '另一台设备先存了，请重新读', 413: '存档太大了', 507: '服务器存不下了' };
+const WHY = { 400: '外壳不认这句话', 0: '网不通，没存上', 402: '你占的地方满了', 409: '另一台设备先存了，请重新读', 413: '存档太大了', 507: '服务器存不下了' };
 
-export function connect(port, { me, kind, setup, urls = {} }) {
-  const asks = new Map();
+const whole = n => Number.isInteger(n) && n >= 0;
+const need = (ok, words) => { if (!ok) throw TypeError(words); };
+
+export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
+  const asks = new Map(), coming = {};
   let count = 0, version = 0, saving = Promise.resolve(), hear = () => {};
   const ask = m => new Promise((ok, bad) => { asks.set(++count, { ok, bad }); port.postMessage({ k: count, ...m }); });
   port.addEventListener('message', ({ data }) => {
     if (!Array.isArray(data)) return;
     if (!data[0]?.k) return hear(data);
-    const { k, value, status } = data[0], { ok, bad } = asks.get(k);
-    asks.delete(k);
-    value ? ok(value) : bad(Object.assign(Error(WHY[status] || '没存上'), { status }));
+    const { k, value, status } = data[0], { ok, bad } = asks.get(k) ?? {};
+    if (!asks.delete(k)) return;
+    status === undefined ? ok(value) : bad(Object.assign(Error(WHY[status] || '没存上'), { status }));
   });
   port.start?.();
 
   return {
     me, kind, setup,
     url: file => urls[file],
+    // 清单里写了 later 的文件：要的时候才下，下好了给网址
+    async file(name) {
+      return urls[name] ??= await (coming[name] ??= ask({ file: name }).then(URL.createObjectURL, ({ status }) => { throw Object.assign(Error('没下到 ' + name), { status }); }).finally(() => { delete coming[name]; }));
+    },
     // 存档：每人一份，存在服务器上。at 是上次存的时间，now 是现在，都是服务器的钟。
     async load() {
       const { data, at, now, ...v } = await ask({});
@@ -64,39 +71,66 @@ export function connect(port, { me, kind, setup, urls = {} }) {
       saving = one.catch(() => {});
       return one;
     },
-    // 房间：rules 是 { start, step }，draw 在局面变了以后调用。返回的函数用来走一步。
+    // 下面三句只有单人的能用，外壳会再查一遍
+    // 没存上：status 是原因，不写就是存上了，提示收起来
+    unsaved(status) {
+      need(status === undefined || whole(status), 'unsaved(status)：status 是存档失败的状态码');
+      port.postMessage({ unsaved: status ?? null });
+    },
+    // 两台设备都存了，让人选一份：mine、other 是 { size, note }，字节数和一句说明，说明可以不写；at 是另一份存的时间。选了这台的才回来，选另一台的会重新打开
+    async pick(mine, other, at) {
+      need([mine, other].every(p => whole(p?.size) && ['undefined', 'string'].includes(typeof p.note)) && whole(at), 'pick({ size, note }, { size, note }, at)：size 是字节数，note 是一句话，at 是毫秒');
+      await ask({ pick: [mine, other].map(({ size, note }) => ({ size, note })), at });
+    },
+    // 会重新加载自己：再加载时外壳就重开一次，不当成出错
+    reopen() { port.postMessage({ reopen: true }); },
+    // 房间：rules 是 { start, step }，draw 在局面变了以后调用。返回的函数用来走一步，它的 sit(几号) 和 stand() 是坐下和起身。
     room({ start, step }, draw) {
       const view = { n: 0, here: [], online: false, waiting: [] }, sent = new Map();
-      let state, now = Infinity, splits = 0;
+      let state, now = Infinity, splits = 0, kept, since = 0, checks = 0;
+      let past, rules; // 以前各版的规则，第 1 版在 0 号；房间现在用第几版
+      const law = () => past[rules - 1] ?? { start, step };
       function take(m) {
         if (m.room) {
           now = m.now;
-          if (m.from) return;
-          view.n = 0;
-          state = pure(() => start({ setup, random: dice(parseInt(m.room.seed.slice(0, 8), 16)) }));
+          if (m.from && !('state' in m)) return;
+          view.n = m.from;
+          rules = m.room.rules;
+          state = m.from ? freeze(m.state) : pure(() => law().start({ setup, random: dice(parseInt(m.room.seed.slice(0, 8), 16)) }));
+          if (m.from) sent.clear(); // 压进快照的那些步不会再来了
         } else if (m.n) {
-          view.n = m.n;
-          sent.delete(m.id);
-          const { n, by, name, at } = m;
+          const { r, id, ...op } = m, { n } = op;
+          view.n = n;
+          sent.delete(id);
+          op.random = dice(r);
           try {
-            const next = pure(() => step(state, { n, by, name, at, do: m.do, random: dice(m.r) }));
-            if (next !== undefined) state = next;
+            if (m.rules) while (rules < m.rules) { state = pure(() => law().upgrade(state, op)); rules++; }
+            else state = pure(() => law().step(state, op)) ?? state;
           } catch (e) { console.error(`第 ${n} 步出错，跳过`, e); }
-          if (n % 10 === 0 && n > now - 10) port.postMessage({ check: { n, hash: hash(state) } });
-        } else if (m.here) view.here = m.here;
+          // 每 10 步对一次账。一秒里对过 5 次以后每 100 步一次，免得占掉自己的请求数
+          if (Date.now() - since > 1000) { since = Date.now(); checks = 0; }
+          if (n % (checks < 5 ? 10 : 100) === 0 && n > now - 10 || n === now) {
+            checks++;
+            kept = { n, state };
+            port.postMessage({ check: { n, hash: hash(state) } });
+          }
+        } else if (m.snap) port.postMessage({ snap: kept }); // 中继要把旧的步压掉，交上刚对过账的局面
+        else if (m.here) view.here = m.here;
         else if (m.lost) sent.delete(m.lost);
         else if ('online' in m) view.online = m.online;
         else if (m.split) port.postMessage(splits++ ? { split: m.split } : { again: true }); // 先从头重算一次，还不对就报出来
       }
       const show = () => { if (view.n >= now) draw(state, { ...view, waiting: [...sent.values()] }); };
       hear = lines => { lines.forEach(take); show(); };
-      port.postMessage({ join: true });
-      return what => {
+      Promise.all(old.map(file => import('app/' + file))).then(all => { past = all; port.postMessage({ join: true }); }, e => { console.error(e); port.postMessage({ failed: true }); });
+      const send = (what, shown) => {
         const id = crypto.randomUUID();
-        sent.set(id, what);
-        port.postMessage({ id, do: what });
+        sent.set(id, shown);
+        port.postMessage({ id, ...what });
         show();
       };
+      const sit = i => send({ sit: i }, { sit: i });
+      return Object.assign(what => send({ do: what }, what), { sit, stand: () => sit(null) });
     },
   };
 }

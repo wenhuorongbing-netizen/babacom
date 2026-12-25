@@ -8,13 +8,13 @@ ${mark}::before{content:"";width:16px;height:16px;background:#8B909A;clip-path:p
 ${mark}::after{content:attr(data-app);font-size:14.5px;font-weight:500;color:#F3F4F6}`);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
 
-  let names;
+  let names, list;
   const parts = a => a.href.slice(from.length + 1).split('/');
   new MutationObserver(async () => {
     const found = document.querySelectorAll(`a[href^="${from}#"]:not([data-app])`);
     if (!found.length) return;
     names ||= fetch(from + 'list.json').then(r => r.json()).catch(() => ({}));
-    const list = await names;
+    list = await names;
     for (const a of found) {
       const [app, setup] = parts(a);
       if (Object.hasOwn(list, app) && Object.hasOwn(list[app].choices, setup)) a.dataset.app = list[app].choices[setup];
@@ -26,9 +26,8 @@ ${mark}::after{content:attr(data-app);font-size:14.5px;font-weight:500;color:#F3
     if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    // 链接里没写房间，就用这条消息当房间
-    const m = a.closest('[data-message-id]')?.dataset, [app, setup, room = m && `${m.channelId}-${m.messageId}`] = parts(a);
-    import(from + 'link.js');
+    // 链接里没写房间，就用这条消息当房间。单人的没有房间
+    const m = a.closest('[data-message-id]')?.dataset, [app, setup, room = m && list[parts(a)[0]].kind !== 'solo' && `${m.channelId}-${m.messageId}`] = parts(a);
     import(from + 'shell.js').then(s => s.open(app, setup, room), () => { location = a.href; });
   }, true);
 })();
