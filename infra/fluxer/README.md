@@ -7,7 +7,7 @@
 | `compose.yaml`（不入仓） | [官方发布页](https://github.com/fluxerapp/fluxer/releases)下载的原文件，版本号就在里面 |
 | `compose.override.yaml` | 我们和官方不同的设置，另加 coturn（通话连不通时用的中继） |
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
-| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是几个网页共用的设计元素；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)；`login.js` 是 [Discord 登录](#discord-登录)失败时的那句说明。需求见 [PRD](../../docs/PRD.md) |
+| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是几个网页共用的设计元素；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)；`login.js` 是 [Discord 登录](#discord-登录)失败时的那句说明；`windows/` 是 [Windows 壳](../apps/windows/README.md#发新版)的下载页，地址 <https://app.beidi.games/easy/windows/>，版本和哈希在 `windows.txt`。需求见 [PRD](../../docs/PRD.md) |
 | `easy.conf`、`looks-server.js` | 上面这些网页的 nginx 设置，和“打扮”的读和存 |
 | `easy/apps/`、`apps-server.js`、`apps-pack.mjs`、`apps-test/` | [小程序](#小程序)：网页和接口、服务器上的中继、打包、测试 |
 | `backup-apps.sh`、`fluxer-backup-apps.*` | 每天[备份](#小程序)小程序的房间和存档 |
@@ -315,7 +315,7 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 
 恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
 
-升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继、Discord 登录服务和 `data-flx` 记号还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
+升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继、Discord 登录服务和 `data-flx` 记号还在不在，Windows 壳的 zip 是不是本机构建的那一份；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
 
 ## 退回旧 BabaCom
 
