@@ -68,6 +68,7 @@ final class Notes {
                 .setContentIntent(look)
                 .setFullScreenIntent(look, true)
                 .setGroup("ring") // 四条以上系统会并组折起来，接听就点不到了
+                .setTimeoutAfter(60000) // 响着时应用被系统关掉，没人来收，到点由系统收；平时网站约半分钟就停了
                 .setOngoing(true);
         if (Build.VERSION.SDK_INT >= 31) {
             b.setStyle(Notification.CallStyle.forIncomingCall(new Person.Builder().setName(who).setImportant(true).build(), decline, answer));
