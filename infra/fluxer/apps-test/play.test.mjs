@@ -152,6 +152,23 @@ test('断网、吃掉回音、中继重启：一步不丢，不重复，顺序�
   a.close(); b.close();
 });
 
+test('中间少了一步：不往下算，重连补上', async () => {
+  const asks = [], line = n => JSON.stringify({ n, id: 'op-' + n, do: n }) + '\n';
+  const holey = http.createServer((req, res) => {
+    const after = +new URL(req.url, 'http://x').searchParams.get('after');
+    asks.push(after);
+    let say = JSON.stringify({ room: {}, from: after, now: 3 }) + '\n';
+    for (let n = after + 1; n <= 3; n++) if (asks.length > 1 || n !== 2) say += line(n);
+    res.write(say); // 第一次漏掉第 2 步，也不断开。第 1、3 步在同一块里：第 1 步不能跟着丢
+  });
+  const got = [], skipping = join(`http://127.0.0.1:${await listen(holey)}/`, 'token', lines => got.push(...lines.filter(l => l.n).map(l => l.n)));
+  try {
+    await until(() => got.includes(3), '第 3 步');
+    assert.deepEqual(got, [1, 2, 3]);
+    assert.deepEqual(asks, [0, 1]);
+  } finally { skipping.close(); holey.closeAllConnections(); holey.close(); }
+});
+
 test('有人算得不一样：先从头重算，还不一样就报出来', async () => {
   const rest = '/100000000000000001-odd';
   let odd = true;
@@ -419,6 +436,9 @@ test('限制', async () => {
   assert.equal((await post({ check: { n: 9, hash: 'x' } })).status, 400);
   assert.deepEqual(await post({ id: 'abcdefgh', do: 1 }), await post({ id: 'abcdefgh', do: 1 }), '同一个编号只记一次');
   assert.equal(JSON.parse((await post({ id: 'abcdefgh', do: 2 }, 'token-of-bob')).value).n, 2, '别人的编号不算重复');
+  // 整个请求没超，但这一步自己超了：{"do":"…"} 正好 4096 字节收，多 1 字节不收
+  assert.equal((await post({ id: 'just-over', do: 'x'.repeat(4088) })).status, 413);
+  assert.equal((await post({ id: 'just-fits', do: 'x'.repeat(4087) })).status, 200);
   const many = await Promise.all(Array.from({ length: 80 }, () => post('{')));
   assert.ok(many.some(r => r.status === 429));
 });

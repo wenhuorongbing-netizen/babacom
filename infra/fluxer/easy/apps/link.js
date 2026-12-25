@@ -54,9 +54,10 @@ export function join(url, token, hear) {
           alive(QUIET);
           const lines = (rest + value).split('\n');
           rest = lines.pop();
-          const news = lines.filter(Boolean).map(l => JSON.parse(l)).filter(take);
+          const news = [];
+          try { for (const l of lines) { const m = l && JSON.parse(l); if (m && take(m)) news.push(m); } }
+          finally { if (news.length && !closed) hear(news); } // 半路少了一步，前面收下的也要交出去：重连不会再给
           if (closed) return;
-          if (news.length) hear(news);
         }
       } catch { if (!closed) tell(false); }
       clearTimeout(quiet);
