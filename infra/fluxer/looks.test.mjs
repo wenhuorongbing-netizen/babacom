@@ -111,7 +111,7 @@ test('多出来的字段不存，原型上的名字不算选项', async () => {
   assert.equal((await put(JIA, '{"frame":"pulse","EVIL":"x","__proto__":{"plate":"EVIL"},"name":{"style":"solid","font":"sans","a":"#ffffff","b":"#ffffff","EVIL":"x"}}')).status, 204)
   assert.ok(![...disk.values()].join().includes('EVIL'))
   // 套系的名字样式只存名字，跟着交上来的字体和颜色都扔掉
-  assert.deepEqual(L.clean({ name: { style: 'proxy', font: '}EVIL{', a: 'EVIL', b: { EVIL: 1 } } }), { name: { style: 'proxy' } })
+  assert.deepEqual(L.clean({ name: { style: 'neon', font: '}EVIL{', a: 'EVIL', b: { EVIL: 1 } } }), { name: { style: 'neon' } })
   for (const body of ['', '{', '"x"EVIL', 'EVIL']) assert.equal((await put(JIA, body)).status, 400)
   assert.equal((await put(JIA, 'null')).status, 400)
   const many = Array.from({ length: 13 }, () => ({ a: '#ffffff', b: '#ffffff' }))

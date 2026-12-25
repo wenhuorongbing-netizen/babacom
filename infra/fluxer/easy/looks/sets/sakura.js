@@ -1,4 +1,4 @@
-// 绯樱水墨。夜里的水墨云，月光斜着照下来，落几片樱花，角上一方朱红印。
+// 夜樱。夜里的水墨云，月光斜着照下来，落几片樱花，角上一方朱红印。
 // 花瓣、墨云和印章是切好的图，在 ../art/。
 export default ({ art, a }) => {
   const ink = '#181A1F', pink = '#F4A6BA', petal = '#FFD6E0', red = '#C93B2B', paper = '#F7EFEA';
@@ -6,8 +6,8 @@ export default ({ art, a }) => {
   // 月光：从右上斜着下来的两道，边是虚的
   const moon = `linear-gradient(125deg,transparent 40%,${a(paper, .05)} 46%,${a(paper, .22)} 52%,${a(paper, .06)} 57%,${a(paper, .14)} 61%,transparent 68%)`;
   return {
-    name: '绯樱水墨', note: '月光照着水墨云，落几片樱花',
-    colors: { [ink]: '墨', [petal]: '花瓣', [pink]: '绯樱', [red]: '朱印', [paper]: '月白' },
+    name: '夜樱', note: '月光照着水墨云，落几片樱花',
+    colors: { [ink]: '墨', [petal]: '花瓣', [pink]: '樱粉', [red]: '朱印', [paper]: '月白' },
     ease: soft, time: 3.2, move: '花瓣顺着月光飘下来，越来越慢，停在那里',
     frame: { inset: 30, rest: .2, glow: pink, spots: [[77, 21.5, 11, pink], [84, 66, 10, pink], [21, 78, 12, pink], [76, 83.5, 9, red]] },
     plate: {

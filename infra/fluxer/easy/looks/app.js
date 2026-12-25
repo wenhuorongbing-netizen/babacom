@@ -5,7 +5,7 @@ import { plates, badges, effects, borders, styles, fonts, icons, packs, sets, ad
 import * as names from './names.js';
 
 const NAME = { style: 'solid', font: 'sans', a: '#e2b36a', b: '#7fc4b4' }, CARD = { a: '#c8a96e', b: '#4f6fae' }, TAG = { text: '', mark: 'star', color: '#c8a96e' };
-const PACKS = { sakura: '绯樱水墨', astral: '星穹流光', proxy: '绳匠机能', dossier: '战术档案', plain: '素色' }, FOUR = { frame: '头像框', effect: '资料卡特效', plate: '铭牌', name: '名字' };
+const PACKS = { sakura: '夜樱', astral: '星轨', neon: '霓虹', dossier: '代号', plain: '素色' }, FOUR = { frame: '头像框', effect: '资料卡特效', plate: '铭牌', name: '名字' };
 let look, saved, clubs = [], tab; // clubs 是我在的社区，带着它们的标签和渐变身份组。tab 是现在翻到的那套
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [sheet];

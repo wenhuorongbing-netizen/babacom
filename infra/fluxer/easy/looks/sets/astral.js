@@ -1,4 +1,4 @@
-// 星穹流光。藏蓝的夜空，香槟金的星盘和星轨。
+// 星轨。藏蓝的夜空，香槟金的星盘和星轨。
 export default ({ svg, a, on }) => {
   const gold = '#E8D5B5', titan = '#C8A96E', blue = '#0B1324', deep = '#16223A', night = '#101114';
   // 四角星：每个角一半亮一半暗，像磨出来的
@@ -15,7 +15,7 @@ export default ({ svg, a, on }) => {
   const nebula = svg(100, 100, `${halo}<g transform='rotate(-21 58 18)'><ellipse cx='58' cy='19' rx='52' ry='8' fill='url(#h)'/><ellipse cx='66' cy='18' rx='34' ry='4' fill='url(#h)'/><ellipse cx='48' cy='21.500' rx='26' ry='2.200' fill='url(#h)'/></g>`);
   const wipe = 'linear-gradient(118deg,#000 42%,transparent 54%)';
   return {
-    name: '星穹流光', note: '藏蓝的夜空里，香槟金的星盘和星轨',
+    name: '星轨', note: '藏蓝的夜空里，香槟金的星盘和星轨',
     colors: { [gold]: '香槟金', [titan]: '钛金', [blue]: '藏蓝', [deep]: '夜空', [night]: '黑曜石' },
     ease: 'cubic-bezier(.3,.6,.2,1)', time: 2.4, move: '一颗流星划过去，星座一颗一颗亮起来',
     frame: { inset: 34.5, rest: .25, glow: titan, spots: [[22, 22.5, 13, gold], [77.7, 78.5, 8, gold]] },

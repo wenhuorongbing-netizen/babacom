@@ -1,4 +1,4 @@
-// 绳匠机能。黑色机壳，青和品红两道霓虹，条码和扫描线。
+// 霓虹。黑色机壳，青和品红两道霓虹，条码和扫描线。
 export default ({ svg, a }) => {
   const shell = '#1F242D', cyan = '#00F0FF', pink = '#FF2A85', hazard = '#F5D000', cold = '#F2F7FF';
   const bars = (x, y, h, widths) => { let at = x; return widths.map((w, i) => { const s = i % 2 ? '' : `M${+at.toFixed(1)} ${y}h${w}v${h}h-${w}z`; at += w; return s; }).join(''); };
@@ -10,7 +10,7 @@ export default ({ svg, a }) => {
   const marks = `<path d='M97 27.500v5.500h-5.500M3 7.500V3h4.500' stroke='${cold}' stroke-opacity='.8' stroke-width='.45'/><path d='M70 33h7M79 33h5M86 33h3.500' stroke='${cold}' stroke-opacity='.55' stroke-width='.35'/><path d='${bars(70, 29.6, 2, code.slice(0, 19).map(w => w * .7))}' fill='${cold}' fill-opacity='.6'/><path d='M9.500 3.600h6M9.500 5.200h3.500' stroke='${cold}' stroke-opacity='.4' stroke-width='.5'/>`;
   const wipe = 'linear-gradient(130deg,#000 45%,transparent 50%)', snap = 'cubic-bezier(.2,.9,.25,1)';
   return {
-    name: '绳匠机能', note: '黑色机壳上，青和品红两道霓虹',
+    name: '霓虹', note: '黑色机壳上，青和品红两道霓虹',
     colors: { [shell]: '机壳', [cyan]: '青', [pink]: '品红', [hazard]: '警示黄', [cold]: '冷白' },
     ease: snap, time: .45, move: '光刃一下扫过去，信号抖一抖就稳住',
     frame: { inset: 29, rest: .45, glow: cyan, other: pink, spots: [[86.3, 50, 9, pink]] },

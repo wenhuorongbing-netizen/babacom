@@ -5,9 +5,9 @@ import { clean, cleanGuild, css, known, guildKnown, icons, number, add } from 'l
 // 四套风格，一套一个文件。去掉一套，见 looks.js
 import sakura from 'sets/sakura.js';
 import astral from 'sets/astral.js';
-import proxy from 'sets/proxy.js';
+import neon from 'sets/neon.js';
 import dossier from 'sets/dossier.js';
-add('sakura', sakura); add('astral', astral); add('proxy', proxy); add('dossier', dossier);
+add('sakura', sakura); add('astral', astral); add('neon', neon); add('dossier', dossier);
 const dir = '/looks/';
 const read = (name, sift = clean) => { try { return sift(JSON.parse(fs.readFileSync(dir + name, 'utf8'))); } catch { return {}; } };
 const files = shape => fs.readdirSync(dir).filter(name => shape.test(name));

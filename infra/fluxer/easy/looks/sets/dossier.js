@@ -1,4 +1,4 @@
-// 战术档案。深灰的档案卡，等高线、校准刻度，一点橙色。
+// 代号。深灰的档案卡，等高线、校准刻度，一点橙色。
 export default ({ svg, a }) => {
   const steel = '#8A929E', silver = '#9CA3AF', orange = '#FF5A1F', white = '#F3F4F6', coal = '#0E1013';
   // 等高线：从一片随机起伏的地形算出来的，画布 200×72
@@ -10,7 +10,7 @@ export default ({ svg, a }) => {
   const marks = `<path d='M4 9V4h5M96 26v5h-5' stroke='${silver}' stroke-width='.45'/><path d='M70 4h13l2.500 2.500H92' stroke='${steel}' stroke-opacity='.7' stroke-width='.35'/><path d='M80 29.500h7v1.600h-7zM73 29.500h5v1.600h-5z' fill='${steel}' fill-opacity='.5'/><path d='M59 17.500h8M63 13.500v8' stroke='${silver}' stroke-opacity='.7' stroke-width='.3'/><circle cx='94.500' cy='6' r='2.600' fill='${orange}' fill-opacity='.22'/><circle cx='94.500' cy='6' r='1.150' fill='${orange}'/>`;
   const scan = 'cubic-bezier(.45,.1,.5,1)', shut = 'clip-path:inset(0 0 100%);background-position:0 -8%,0 0';
   return {
-    name: '战术档案', note: '深灰的档案卡，等高线和一点橙色',
+    name: '代号', note: '深灰的档案卡，等高线和一点橙色',
     colors: { [steel]: '枪灰', [silver]: '冷银', [orange]: '警戒橙', [white]: '白', [coal]: '炭黑' },
     ease: scan, time: .6, move: '一道扫描线从上到下，过完橙灯闪两下',
     frame: { inset: 20.5, rest: .15, glow: silver, spots: [[81.7, 18.3, 13, orange]] },

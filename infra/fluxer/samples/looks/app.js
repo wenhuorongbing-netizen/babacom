@@ -42,7 +42,7 @@ const column = (k, who, latin, long, words) => {
     part('成员名单，下面是长名字', box('div', 'rows', online(who, id), online(long, id, who))), part(`资料卡，点一下再看一遍。${s.move}`, card(who, id)));
 };
 const cards = [['sakura', '小满 Mandy', 'SAKURA', '春风十里不如你呀小满同学', ['樱花开了，周末去看吗', '我带相机']], ['astral', 'Kevin 凯', 'ASTRAL', '星河滚烫你是人间理想型', ['今晚有流星雨', '十点上线一起看']],
-  ['proxy', '阿哲 Zhe', 'NEON PROXY', '霓虹街深夜便利店的店长', ['新耳机到货了', '老地方见']], ['dossier', '小雨 Rain', 'DOSSIER', '后勤部夜班值班的调度员', ['作战记录整理好了', '03:20 集合']]];
+  ['neon', '阿哲 Zhe', 'NEON', '霓虹街深夜便利店的店长', ['新耳机到货了', '老地方见']], ['dossier', '小雨 Rain', 'DOSSIER', '后勤部夜班值班的调度员', ['作战记录整理好了', '03:20 集合']]];
 for (const [k] of cards) add(k, (await import(`../../easy/looks/sets/${k}.js`)).default);
 for (const shade of ['dark', 'light']) $('#sets').append(box('div', `looks long ${shade}`, ...cards.map(c => column(...c))));
 $('#sets').addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; c.classList.add('again'); void c.offsetWidth; c.classList.remove('again'); });
@@ -82,7 +82,7 @@ $('#club .dozen').append(
   cell(called(wear({ tag: '1', name: { style: 'split', font: 'serif', ...ink } }), '大刘'), ['标签和名字样式', '标签不跟着变']),
   cell(group('#d9705f', '开黑队长'), ['两色渐变', '身份组的名字']),
   cell(group('#5f93d9', '棋友 Chess'), ['三色渐变', '身份组的名字']),
-  ...['proxy', 'sakura'].flatMap(k => ['3', '4'].map(guildId => { const e = called(wear({ name: { style: k } }), '大刘 Liu', { guildId }); e.style.color = guildId === '3' ? '#9a9fa8' : '#5f93d9'; return cell(e, guildId === '3' ? ['名字样式优先', '默认。用自己选的颜色'] : ['身份组优先', '颜色换成身份组的蓝，字体和画法留着']); })));
+  ...['neon', 'sakura'].flatMap(k => ['3', '4'].map(guildId => { const e = called(wear({ name: { style: k } }), '大刘 Liu', { guildId }); e.style.color = guildId === '3' ? '#9a9fa8' : '#5f93d9'; return cell(e, guildId === '3' ? ['名字样式优先', '默认。用自己选的颜色'] : ['身份组优先', '颜色换成身份组的蓝，字体和画法留着']); })));
 
 /* 徽章 */
 const shape = (k, size) => `<svg class="badge" style="width:${size}px;height:${size}px" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" stroke="none" d="${badges[k]}"/></svg>`;

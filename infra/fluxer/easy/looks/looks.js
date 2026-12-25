@@ -10,7 +10,7 @@ const svg = (w, h, body, more = '') => `url("data:image/svg+xml,${`<svg xmlns='h
 // 一套四样：头像框、铭牌、资料卡特效、名字样式，共用一组颜色和动法。画在 sets/<名字>.js 里，插画在 art/ 里，这里只认名字。
 // 服务器四套都装（looks-server.js）；网页翻到哪套才取哪套，所以画进来之前 css() 当它没有。
 // 去掉一套：删 packs 里的名字、sets/ 和 art/ 里的文件、looks-server.js 里的一行，穿着它的人就等于没穿。
-export const packs = ['sakura', 'astral', 'proxy', 'dossier'];
+export const packs = ['sakura', 'astral', 'neon', 'dossier'];
 export const sets = {};
 export const add = (k, make) => { sets[k] = make(tools); };
 const triple = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join(', '); // #RRGGBB 换成浏览器写在页面上的样子
