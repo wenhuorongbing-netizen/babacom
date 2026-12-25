@@ -64,7 +64,7 @@ export function connect(port, { me, kind, setup, urls = {} }) {
       saving = one.catch(() => {});
       return one;
     },
-    // 房间：rules 是 { start, step }，draw 在局面变了以后调用。返回的函数用来走一步。
+    // 房间：rules 是 { start, step }，draw 在局面变了以后调用。返回的函数用来走一步，它的 sit(几号) 和 stand() 是坐下和起身。
     room({ start, step }, draw) {
       const view = { n: 0, here: [], online: false, waiting: [] }, sent = new Map();
       let state, now = Infinity, splits = 0;
@@ -77,9 +77,9 @@ export function connect(port, { me, kind, setup, urls = {} }) {
         } else if (m.n) {
           view.n = m.n;
           sent.delete(m.id);
-          const { n, by, name, at } = m;
+          const { n, by, name, at, sit } = m;
           try {
-            const next = pure(() => step(state, { n, by, name, at, do: m.do, random: dice(m.r) }));
+            const next = pure(() => step(state, { n, by, name, at, do: m.do, sit, random: dice(m.r) }));
             if (next !== undefined) state = next;
           } catch (e) { console.error(`第 ${n} 步出错，跳过`, e); }
           if (n % 10 === 0 && n > now - 10) port.postMessage({ check: { n, hash: hash(state) } });
@@ -91,12 +91,13 @@ export function connect(port, { me, kind, setup, urls = {} }) {
       const show = () => { if (view.n >= now) draw(state, { ...view, waiting: [...sent.values()] }); };
       hear = lines => { lines.forEach(take); show(); };
       port.postMessage({ join: true });
-      return what => {
+      const send = (what, shown) => {
         const id = crypto.randomUUID();
-        sent.set(id, what);
-        port.postMessage({ id, do: what });
+        sent.set(id, shown);
+        port.postMessage({ id, ...what });
         show();
       };
+      return Object.assign(what => send({ do: what }, what), { sit: i => send({ sit: i }, { sit: i }), stand: () => send({ sit: null }, { sit: null }) });
     },
   };
 }

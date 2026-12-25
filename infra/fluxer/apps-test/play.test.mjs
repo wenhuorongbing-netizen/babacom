@@ -27,7 +27,7 @@ const fluxer = http.createServer((req, res) => {
   say(req.url.endsWith('02') && who !== 'alice' ? 404 : 200);
 });
 const box = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-apps-'));
-for (const [app, m] of Object.entries({ chess: { kind: 'room', rules: 1, choices: { chess: '', xiangqi: '' } }, list: { kind: 'room', rules: 1, choices: { main: '' } }, one: { kind: 'solo', choices: { main: '' } } })) {
+for (const [app, m] of Object.entries({ chess: JSON.parse(fs.readFileSync(new URL('../easy/apps/chess/manifest.json', import.meta.url))), table: { kind: 'room', rules: 1, seats: 2, away: 1, choices: { main: '' } }, list: { kind: 'room', rules: 1, choices: { main: '' } }, one: { kind: 'solo', choices: { main: '' } } })) {
   fs.mkdirSync(path.join(box, 'apps', app), { recursive: true });
   fs.writeFileSync(path.join(box, 'apps', app, 'manifest.json'), JSON.stringify(m));
 }
@@ -73,9 +73,9 @@ for (const setup of ['chess', 'xiangqi']) test(`两个人下、第三个人看�
   const [a, b, c] = ['alice', 'bob', 'carol'].map(n => client(n, 'chess', setup, rules));
   const all = [a, b, c];
   await until(() => all.every(x => x.state), '三个人都进来');
-  a.act({ sit: 0 });
+  a.act.sit(0);
   await until(() => a.state.seats[0], '先手坐下');
-  b.act({ sit: 1 });
+  b.act.sit(1);
   let moved = 0, rounds = 1;
   const settle = async () => { const n = Math.max(...all.map(x => x.view.n)); await until(() => all.every(x => x.view.n >= n && !x.view.waiting.length), '第 ' + n + ' 步到齐'); };
   await until(() => a.state.seats[1], '后手坐下');
@@ -171,6 +171,79 @@ test('有人算得不一样：先从头重算，还不一样就报出来', async
 });
 
 const call = (what, token = 'token-of-alice', method = 'GET', body) => fetch(`http://127.0.0.1:${port}/easy/play/${what}`, { method, headers: { Authorization: token }, body: body && (typeof body === 'string' ? body : JSON.stringify(body)) }).then(async r => { const v = { status: r.status, value: r.headers.get('content-type')?.includes('ndjson') ? await r.body.cancel() : await r.text() }; return v; });
+test('座位：坐下的人才能动，别人的操作不记', async () => {
+  const id = '100000000000000001-sit', rest = '/' + id, file = path.join(box, 'data', 'rooms', 'table~main~' + id);
+  const post = async (who, body) => (await call('room/table/main' + rest, 'token-of-' + who, 'POST', { id: crypto.randomUUID(), ...body })).status;
+  const the = { start: () => [], step: (s, op) => [...s, [op.name, op.sit === undefined ? op.do : 'sit' + op.sit]] };
+  const a = client('alice', 'table', 'main', the, { rest }), b = client('bob', 'table', 'main', the, { rest, at: far }), c = client('carol', 'table', 'main', the, { rest });
+  await until(() => a.state && b.state && c.state, '都进来');
+  assert.equal(await post('alice', { do: 1 }), 428);
+  assert.ok(!fs.existsSync(file));
+  for (const sit of [-1, 2, 0.5, '0', true, []]) assert.equal(await post('alice', { sit }), 400);
+  assert.equal((await call('room/list/main' + rest, 'token-of-alice', 'POST', { id: 'abcdefgh', sit: 0 })).status, 400, '清单里没有座位');
+  a.act.sit(0);
+  await until(() => b.state.length === 1, 'alice 坐下');
+  assert.equal(await post('bob', { sit: 0 }), 423, '有人了');
+  assert.equal(await post('alice', { sit: 1 }), 423, '一人一个');
+  b.act.sit(1);
+  await until(() => b.state.length === 2, 'bob 坐下');
+  // 看的人
+  const size = fs.statSync(file).size;
+  c.act('我也来'); c.act.stand(); c.act.sit(1);
+  const lost = () => c.news.flatMap(m => m.lines ?? []).filter(l => l.lost).map(l => l.status);
+  await until(() => lost().length === 3 && !c.view.waiting.length, 'carol 知道没记下来');
+  assert.deepEqual(lost(), [428, 428, 423]);
+  assert.equal(fs.statSync(file).size, size);
+  assert.equal(c.state.length, 2);
+  // 掉线、中继重启，座位都还在
+  drop();
+  await until(() => !b.view.online, 'bob 断了');
+  await until(() => b.view.online, 'bob 接回');
+  b.act('还是我');
+  await until(() => a.state.length === 3, 'bob 还坐着');
+  relay.kill();
+  await new Promise(r => relay.on('exit', r));
+  await up();
+  b.act('重启也是我');
+  await until(() => a.state.length === 4, '重启以后 bob 还坐着');
+  assert.equal(await post('carol', { sit: 1 }), 423);
+  // 很久没人动，可以接着坐；起身就空出来
+  await new Promise(r => setTimeout(r, 1100));
+  c.act.sit(1);
+  await until(() => a.state.length === 5, 'carol 接着坐');
+  assert.equal(await post('bob', { do: 1 }), 428);
+  a.act.stand();
+  await until(() => a.state.length === 6, 'alice 起身');
+  assert.equal(await post('alice', { do: 1 }), 428);
+  assert.equal(await post('bob', { sit: 0 }), 200);
+  await until(() => [a, b, c].every(x => x.state.length === 7), '到齐');
+  assert.deepEqual(a.state, [['ALICE', 'sit0'], ['BOB', 'sit1'], ['BOB', '还是我'], ['BOB', '重启也是我'], ['CAROL', 'sit1'], ['ALICE', 'sitnull'], ['BOB', 'sit0']]);
+  assert.deepEqual([b.state, c.state], [a.state, a.state]);
+  a.close(); b.close(); c.close();
+});
+test('看的人算得不一样：只有他自己重算', async () => {
+  const rest = '/100000000000000001-see', starts = {};
+  const the = name => ({ start: () => { starts[name] = (starts[name] ?? 0) + 1; return []; }, step: (s, op) => name === 'carol' && starts.carol === 1 && op.n === 5 ? undefined : list.step(s, op) });
+  const [a, b, c] = ['alice', 'bob', 'carol'].map(n => client(n, 'table', 'main', the(n), { rest }));
+  await until(() => a.state && b.state && c.state, '都进来');
+  a.act.sit(0); b.act.sit(1);
+  for (let i = 0; i < 4; i++) { a.act(i); b.act(i); }
+  await until(() => a.view.n === 10 && c.state.length === 10, 'carol 重算以后对了');
+  assert.deepEqual(starts, { alice: 1, bob: 1, carol: 2 });
+  // 看的人先说，玩的人后说，也一样
+  const said = [], say = (who, hash) => call('room/table/main' + rest, 'token-of-' + who, 'POST', { check: { n: 7, hash } });
+  const hear = who => fetch(`http://127.0.0.1:${port}/easy/play/room/table/main${rest}?after=10`, { headers: { Authorization: 'token-of-' + who } }).then(async r => { for await (const d of r.body) if (Buffer.from(d).toString().includes('split')) said.push(who); }).catch(() => {});
+  hear('alice'); hear('carol');
+  await new Promise(r => setTimeout(r, 200));
+  await say('carol', 'wrong');
+  assert.deepEqual(said, []);
+  await say('alice', 'right'); await say('bob', 'right');
+  await until(() => said.length, 'carol 收到');
+  await new Promise(r => setTimeout(r, 200));
+  assert.deepEqual(said, ['carol']);
+  assert.ok(![a, b].some(x => x.news.some(m => m.split)));
+  a.close(); b.close(); c.close();
+});
 test('谁能进来', async () => {
   const at = async (...a) => (await call(...a)).status, id = 'abcdefgh', room = 'room/list/main/';
   assert.equal(await at(room + ROOM, 'token-of-nobody'), 401);

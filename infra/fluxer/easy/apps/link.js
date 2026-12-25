@@ -1,6 +1,6 @@
 // 宿主一侧的线：连着中继收每一步、发每一步，断了自己接回来。页面和测试都用它。
 const GONE = [400, 401, 403, 404, 405];   // 再试也没用
-const FULL = [409, 413, 507];             // 这一步不收，别的照常
+const FULL = [409, 413, 423, 428, 507];   // 这一步不收，别的照常
 const QUIET = 10e3;                       // 中继每 4 秒有一次心跳，这么久没声音就当断了
 const FIRST = 5000;                       // 接上以后中继马上会说话，这么久没有第一句就换一条线
 
@@ -71,7 +71,7 @@ export function join(url, token, hear) {
     while (out.size && !closed) {
       const [id, what] = out.entries().next().value;
       try {
-        const r = await post({ id, do: what });
+        const r = await post({ id, do: what.do, sit: what.sit });
         if (GONE.includes(r.status)) return close(r.status);
         if (FULL.includes(r.status)) hear([{ lost: id, status: r.status }]);
         else if (!r.ok) throw Error(r.status);
@@ -119,7 +119,7 @@ export function serve(port, { room, save, token }, other) {
     else if (m.again) line?.again();
     else if (m.check) line?.check(m.check);
     else if (m.k) wait(m);
-    else if ('do' in m) line?.do(String(m.id), m.do);
+    else if ('do' in m || 'sit' in m) line?.do(String(m.id), m);
     else other(m);
   };
   // 关掉以后再等一秒，让它把最后一次存档说完
