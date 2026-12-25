@@ -154,7 +154,7 @@ prototype 在 <https://app.beidi.games/easy/>，有账号的人都能打开。�
 
 ### 打扮
 
-**现在是 prototype，不挡发布。** Discord 要付费会员才有的打扮，在这里人人免费。补全的款式和四套成套的风格做完了，没上线（[#210](https://github.com/wenhuorongbing-netizen/babacom/pull/210)）。Jack 2026-12-25 看过四套，要重做；同一天定了换成四套新的，旧樱花也换掉（[#223](https://github.com/wenhuorongbing-netizen/babacom/pull/223)，没上线）。看过新的四套，他说“还是不太好看,但是可以将就”，让 GPT Astra 重画；画已经全部换掉（[#225](https://github.com/wenhuorongbing-netizen/babacom/pull/225)，没上线），等他看。
+**现在是 prototype，不挡发布。** Discord 要付费会员才有的打扮，在这里人人免费。补全的款式和四套成套的风格做完了，没上线（[#210](https://github.com/wenhuorongbing-netizen/babacom/pull/210)）。Jack 2026-12-25 看过四套，要重做；同一天定了换成四套新的，旧樱花也换掉（[#223](https://github.com/wenhuorongbing-netizen/babacom/pull/223)，没上线）。看过新的四套，他说“还是不太好看,但是可以将就”，让 GPT Astra 重画；四套的画（[#225](https://github.com/wenhuorongbing-netizen/babacom/pull/225)）、8 个应用图标和 6 款素色单品（[#229](https://github.com/wenhuorongbing-netizen/babacom/pull/229)）都换了。Jack 2026-12-25 看过样例页，说“可以了”，可以上线；还没上线。
 
 | Discord 会员有的 | 这里 |
 |---|---|
@@ -171,7 +171,7 @@ Jack 2026-12-24 要把 Discord 会员的打扮都做出来。上表里“去掉�
 
 Jack 2026-12-24 看过第一批款式，说“不够帅气”。打扮要有成套的风格：动漫、帅气、霓虹、樱花日式等，每套都有头像框、铭牌、资料卡特效和名字样式。先找参考、做设计元素，放在样例页上给 Jack 看，他点头后才上线。
 
-Jack 2026-12-25 看过四套，说“都要改除了樱花,太丑太土了”。樱花保留；动漫、帅气、霓虹三套重做，做完放在样例页上再给他看。同一天后来他确认：四套都换成新的，旧樱花也换（[#223](https://github.com/wenhuorongbing-netizen/babacom/pull/223)）。四套的名字他说“不好听,都不好听”，改成夜樱、星轨、霓虹、代号，这四个名字是 Claude 取的，Jack 还没看过。
+Jack 2026-12-25 看过四套，说“都要改除了樱花,太丑太土了”。樱花保留；动漫、帅气、霓虹三套重做，做完放在样例页上再给他看。同一天后来他确认：四套都换成新的，旧樱花也换（[#223](https://github.com/wenhuorongbing-netizen/babacom/pull/223)）。四套的名字他说“不好听,都不好听”，改成夜樱、星轨、霓虹、代号，这四个名字是 Claude 取的，就写在他点头的那张样例页上。
 
 - Jack 给的参考是 [SAKURA — Ink & Bloom](https://oneshot-sakura.vercel.app/)：和纸底、水墨、朱红印章、飘落的花瓣，衬线字配明朝体。它整页约 19 MB，主要是三段视频。我们只借画法，不用视频。
 - 图案都自己画，不用别人作品里的角色和素材。
