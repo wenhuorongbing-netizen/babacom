@@ -1,0 +1,7 @@
+{
+  "name": "测试放置",
+  "version": "1",
+  "kind": "solo",
+  "entry": "main.js",
+  "choices": { "main": "测试放置" }
+}

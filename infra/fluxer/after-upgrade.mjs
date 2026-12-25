@@ -1,6 +1,7 @@
 // 升级 Fluxer 后跑一次：node after-upgrade.mjs https://app.beidi.games
 // 只发公开的 GET，不登录。
 import dns from 'node:dns'
+import { packs } from './easy/looks/looks.js'
 const site = (process.argv[2] || '').replace(/\/$/, '')
 if (!site) { console.error('用法：node after-upgrade.mjs https://网址'); process.exit(2) }
 if (new URL(site).hostname.endsWith('.localhost')) {
@@ -23,11 +24,14 @@ const get = async path => {
 // 1. 我们的页面。Fluxer 对不认识的路径也回 200 和它自己的首页，所以要认内容，不能只看状态码。
 const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
-say((await get('/app')).body.includes('<script src="/easy/p2p.js"'), '网页里加了 p2p.js')
-for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/all.css', '/easy/p2p.js']) {
+const page = (await get('/app')).body
+for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
+for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/frame.html']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
+const relay = await get('/easy/play/')
+say(relay.status === 200 && relay.body.includes('"ok":true'), `小程序的中继 ${relay.status} ${relay.body.toString().slice(0, 80)}`)
 
 // 2. 字体文件名带哈希，升级后可能换名。看文件头 wOF2，不看状态码，理由同上。
 const fontCss = (await get('/easy/style/fonts.css')).body.toString()
@@ -75,6 +79,8 @@ if (partial.length) console.log(`     其中 ${partial.length} 个是运行时�
 const lost = [...used].filter(([name]) => !js.includes(name) && !built(name))
 for (const [name, files] of lost) say(false, `data-flx 没了：${name}（${[...new Set(files)].join('、')}）`)
 say(js.includes('in-call-behavior'), '设置里还有“通话中的行为”，P2P 开关加在那里')
+// 小程序用消息上的这两个记号定房间，从这个库里读登录
+for (const name of ['data-message-id', 'data-channel-id', 'FluxerAccounts']) say(js.includes(name), `小程序用到的 ${name}`)
 say(used.size > 0 && !lost.length, `data-flx ${used.size - lost.length}/${used.size}`)
 
 console.log(bad ? `${bad} 处有问题` : '全部正常')

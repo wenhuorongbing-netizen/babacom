@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="same-origin">
 <meta name="theme-color" content="#090A0C">
 <title>打扮</title>
@@ -18,7 +18,7 @@
 <p id="net" role="status" hidden>网断了，正在重连</p>
 <header>
   <a class="brand" href="/"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill-rule="evenodd" d="M104 24a48 48 0 0 1 48 48V213A168 168 0 1 1 288 488H104a48 48 0 0 1-48-48V72a48 48 0 0 1 48-48ZM302 190C308 248 372 276 372 346A82 82 0 0 1 208 346C208 306 232 288 246 260C252 280 264 288 275 286C292 264 284 226 302 190Z"/></svg>BabaCom</a>
-  <nav class="tabs"><a href="../sounds/">音效板</a><a href="./" aria-current="page">打扮</a></nav>
+  <nav class="tabs"><a href="../sounds/">音效板</a><a href="./" aria-current="page">打扮</a><a href="../apps/">小程序</a></nav>
   <a class="link" href="/">回到聊天</a>
 </header>
 <main id="look" hidden>
@@ -29,11 +29,39 @@
   </section>
   <div id="bench"></div>
   <p id="say">实时声纹起伏在装扮页与语音页生效，聊天列表内为轻量微光版。</p>
+  <div id="mine">
+  <div id="tabs" class="picks" role="group" aria-label="风格"></div>
+  <div id="pack" hidden>
+  <p><span id="about"></span> <button class="word" id="whole"></button></p>
+  <div id="four" class="picks"></div>
+  </div>
+  <div id="plain" hidden>
   <section class="choices"><h2>头像框</h2><div id="frame" class="picks"></div></section>
   <section class="choices"><h2>铭牌</h2><div id="plate" class="picks"></div></section>
+  <section class="choices"><h2>名字</h2><div id="style" class="picks"></div></section>
+  <section class="choices"><h2>名字的字体</h2><div id="font" class="picks"></div></section>
+  <section class="choices"><h2>名字的颜色</h2><div id="ink" class="inks"></div></section>
+  <section class="choices"><h2>资料卡特效</h2><div id="effect" class="picks"></div></section>
+  </div>
   <section class="choices"><h2>徽章</h2><div id="badge" class="picks"></div></section>
-  <section class="choices"><h2>资料卡</h2><div id="effect" class="picks"></div></section>
+  <section class="choices"><h2>资料卡边框</h2><div id="border" class="picks"></div></section>
+  <section class="choices"><h2>资料卡颜色</h2><div id="card" class="picks inks"></div></section>
+  <section class="choices"><h2>社区标签</h2><div id="tag" class="picks"></div></section>
   <footer id="acts"></footer>
+  </div>
+  <div id="device">
+  <h1>这台设备</h1>
+  <section class="choices"><h2>应用图标</h2><div id="icon" class="picks"></div><p>从浏览器把 BabaCom 装成应用时用这个图标，标签页也跟着换。已经装好的，删掉再装一次。Windows 应用换不了。</p></section>
+  <section class="choices"><h2>来电铃声</h2><div id="ring" class="picks"></div><p><span id="rings">点一下就试听，同时换上。</span> <button class="word" id="keep" hidden>存成文件</button></p></section>
+  </div>
+  <div id="clubs" hidden>
+  <h1>社区</h1>
+  <div id="club" class="picks"></div>
+  <section class="choices"><h2>标签</h2><div class="inks"><label class="field"><input id="tagText" maxlength="4" autocomplete="off" aria-label="标签上的字"><small id="tagHint"></small></label><div id="mark" class="picks"></div><div id="tagInk"></div></div><p>大家在上面的“社区标签”里自己选要不要戴，戴了就跟在名字后面。</p></section>
+  <section class="choices"><h2>身份组的颜色</h2><ul id="roles"></ul><p>第一个颜色是它在 Fluxer 里的颜色。在 Fluxer 里改了颜色，这里要重新选。</p></section>
+  <section class="choices"><h2>名字的颜色</h2><div id="over" class="picks"></div><p>给自己挑过名字样式的人，在这个社区里先用哪个颜色。身份组优先时，字体和画法还是各人自己的。</p></section>
+  <footer id="keepClub"></footer>
+  </div>
 </main>
 <main id="note" hidden><h1></h1><button class="main"></button></main>
 <div id="toast" class="specular" role="alert" hidden><span>没成功</span><button>再试</button></div>
@@ -41,6 +69,8 @@
 <script src="../wide.js" defer></script>
 <script src="../style/voice.js" defer></script>
 <script src="../style/parts.js" defer></script>
+<script src="../sounds/starters.js" defer></script>
+<script src="rings.js" defer></script>
 <script src="app.js" type="module"></script>
 </body>
 </html>
