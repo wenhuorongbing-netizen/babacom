@@ -222,9 +222,11 @@ test('没存上、选一份、会重新加载：说得对的才到外壳', async
   app.unsaved(0); app.unsaved(507); app.unsaved(); app.reopen();
   assert.equal(await app.pick({ size: 1 }, { size: 3 * 2 ** 20 }, AT), undefined);
   assert.deepEqual(heard, [{ unsaved: 0 }, { unsaved: 507 }, { unsaved: null }, { reopen: true }]);
-  assert.deepEqual(asked.map(m => m.pick), [[{ size: 1 }, { size: 3 * 2 ** 20 }]]);
+  assert.deepEqual(asked.map(m => m.pick), [[{ size: 1, note: undefined }, { size: 3 * 2 ** 20, note: undefined }]]);
+  await app.pick({ size: 1, note: '第 3 天' }, { size: 2 }, AT);
+  assert.equal(asked.pop().pick[0].note, '第 3 天');
   for (const bad of ['0', NaN, -1, null, {}]) assert.throws(() => app.unsaved(bad), TypeError);
-  for (const bad of [[], [{ size: 1 }], [{ size: 1 }, { size: NaN }, AT], [{ size: 1 }, { size: 2 }, 'x']]) await assert.rejects(app.pick(...bad), TypeError);
+  for (const bad of [[], [{ size: 1 }], [{ size: 1 }, { size: NaN }, AT], [{ size: 1 }, { size: 2 }, 'x'], [{ size: 1 }, { size: 2, note: 5 }, AT]]) await assert.rejects(app.pick(...bad), TypeError);
   assert.equal(asked.length, 1);
   await assert.rejects(pair(t).app.pick({ size: 1 }, { size: 2 }, AT), { status: 400 }, '不是单人的不能用');
 });
@@ -233,10 +235,18 @@ test('绕开 SDK 乱说的，外壳一句也不收', async t => {
   const { port, heard } = pair(t, sides), back = [];
   port.addEventListener('message', ({ data }) => back.push(...data));
   for (const m of [null, 1, 'x', [], {}, { ready: 1 }, { failed: 'x' }, { pong: {} }, { esc: 1 }, { reopen: 1 }, { split: '1' }, { unsaved: 'constructor' }, { unsaved: undefined }, { unsaved: 1.5 }, { flood: true }, { lines: [{ refused: 401 }] }, { picked: true }, { pick: [], at: 1 }]) port.postMessage(m);
-  const p = { size: 1 }, bad = [[1, AT], [[], AT], [[p], AT], [[p, p, p], AT], [[p, null], AT], [[p, {}], AT], [[p, { size: NaN }], AT], [[p, { size: -1 }], AT], [[p, { size: '9' }], AT], [[p, { size: 1e300 }], AT], [{ length: 2, 0: p, 1: p }, AT], [[p, p]], [[p, p], NaN], [[p, p], 'x'], [[p, p], 0], [[p, p], 1e300]];
+  const p = { size: 1 }, bad = [[1, AT], [[], AT], [[p], AT], [[p, p, p], AT], [[p, null], AT], [[p, {}], AT], [[p, { size: NaN }], AT], [[p, { size: -1 }], AT], [[p, { size: '9' }], AT], [[p, { size: 1e300 }], AT], [[p, { size: 1, note: {} }], AT], [[p, { size: 1, note: null }], AT], [{ length: 2, 0: p, 1: p }, AT], [[p, p]], [[p, p], NaN], [[p, p], 'x'], [[p, p], 0], [[p, p], 1e300]];
   bad.forEach(([pick, at], i) => port.postMessage({ k: i + 1, pick, at }));
   await settle();
   assert.deepEqual(heard, []);
   assert.deepEqual(back, bad.map((_, i) => ({ k: i + 1, status: 400 })));
   assert.deepEqual(sides({ pick: [{ size: 0 }, { size: 21e6 }], at: AT }), ['0 KB', '20.0 MB']);
+});
+
+test('进度的说明：游戏写的一句放在大小前面，只留一行，太长就截短', () => {
+  const say = note => sides({ pick: [{ size: 0, note }, { size: 0 }], at: AT })[0];
+  assert.equal(say('第 3 天，木头 120'), '第 3 天，木头 120，0 KB');
+  assert.equal(say('  一\n\n二\u202e\u200b三 '), '一 二 三，0 KB', '换行、倒着写、看不见的字都不留');
+  assert.equal(say(' \n'), '0 KB');
+  assert.equal(say('😀'.repeat(1e5)), '😀'.repeat(40) + '，0 KB');
 });

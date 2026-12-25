@@ -9,10 +9,11 @@ const CSS = `#pick { position: absolute; inset: 0; display: grid; place-content:
 const no = status => Object.assign(Error(), { status });
 const count = n => Number.isInteger(n) && n >= 0;
 
-// 让人选的两份进度：{ size } 是字节数。查过的只留认得的几样
+// 让人选的两份进度：size 是字节数，note 是游戏自己的一句说明，可以没有。说明只留一行 40 个字，排不了版
+const line = note => [...note.slice(0, 200).replace(/[\p{C}\p{Z}]+/gu, ' ').trim()].slice(0, 40).join('');
 export function sides({ pick, at }) {
-  if (!Array.isArray(pick) || pick.length !== 2 || !pick.every(p => count(p?.size) && p.size < 1e9) || !(count(at) && at > 1e12 && at < 1e13)) throw no(400);
-  return pick.map(p => size(p.size));
+  if (!Array.isArray(pick) || pick.length !== 2 || !pick.every(p => count(p?.size) && p.size < 1e9 && ['undefined', 'string'].includes(typeof p.note)) || !(count(at) && at > 1e12 && at < 1e13)) throw no(400);
+  return pick.map(p => [line(p.note ?? ''), size(p.size)].filter(Boolean).join('，'));
 }
 
 export function solo({ root, frame, tell, again, names, load, signal }) {

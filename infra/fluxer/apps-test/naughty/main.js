@@ -38,7 +38,7 @@ const acts = {
   junk() { for (const m of [null, 1, 'x', [], {}, { k: {} }, { id: 1 }, { check: 1 }, { do: 1 }, { join: 1, id: {} }, { ready: 1 }, { k: 1, data: { x: 1 }, version: 'x' }, { id: '__proto__', do: { a: 1 } }, { unsaved: 'constructor' }, { unsaved: 1.5 }, { unsaved: {} }, { split: '全散了' }, { failed: 1 }, { flood: true }, { lines: 1 }, { lines: [{ refused: 401 }, { lost: 1, status: 413 }, { here: [{ name: '假的' }, { name: '假的' }] }, { online: false }] }, { reopen: 'x' }]) boot.port.postMessage(m); acts.picks(); },
   picks() { // 选进度的框，单人的才有。哪一样不对都不该弹出来
     const p = { size: 1 }, at = Date.now();
-    [1, [], [p], [p, p, p], [p, null], [p, {}], [p, { size: NaN }], [p, { size: -1 }], [p, { size: '1' }], [p, { size: 1e300 }], { length: 2, 0: p, 1: p }].forEach((pick, i) => boot.port.postMessage({ k: 1e6 + i, pick, at }));
+    [1, [], [p], [p, p, p], [p, null], [p, {}], [p, { size: NaN }], [p, { size: -1 }], [p, { size: '1' }], [p, { size: 1e300 }], [p, { size: 1, note: {} }], { length: 2, 0: p, 1: p }].forEach((pick, i) => boot.port.postMessage({ k: 1e6 + i, pick, at }));
     [undefined, NaN, {}, 'x', 0, 1e300].forEach((at, i) => boot.port.postMessage({ k: 2e6 + i, pick: [p, p], at }));
   },
   leave() { setTimeout(() => { location = SITE + '/easy/'; }, 500); },

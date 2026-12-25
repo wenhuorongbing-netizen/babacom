@@ -77,10 +77,10 @@ export function connect(port, { me, kind, setup, urls = {} }) {
       need(status === undefined || whole(status), 'unsaved(status)：status 是存档失败的状态码');
       port.postMessage({ unsaved: status ?? null });
     },
-    // 两台设备都存了，让人选一份：mine、other 是 { size }，字节数；at 是另一份存的时间。选了这台的才回来，选另一台的会重新打开
+    // 两台设备都存了，让人选一份：mine、other 是 { size, note }，字节数和一句说明，说明可以不写；at 是另一份存的时间。选了这台的才回来，选另一台的会重新打开
     async pick(mine, other, at) {
-      need([mine, other].every(p => whole(p?.size)) && whole(at), 'pick({ size }, { size }, at)：size 是字节数，at 是毫秒');
-      await ask({ pick: [mine, other].map(({ size }) => ({ size })), at });
+      need([mine, other].every(p => whole(p?.size) && ['undefined', 'string'].includes(typeof p.note)) && whole(at), 'pick({ size, note }, { size, note }, at)：size 是字节数，note 是一句话，at 是毫秒');
+      await ask({ pick: [mine, other].map(({ size, note }) => ({ size, note })), at });
     },
     // 会重新加载自己：再加载时外壳就重开一次，不当成出错
     reopen() { port.postMessage({ reopen: true }); },
