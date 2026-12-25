@@ -16,12 +16,17 @@ export function hashes(dir) {
   }
   return files
 }
+// 旧房间靠以前各版的规则才打得开，少一份就不给打包
+export function whole({ rules = 1, old = [] }, files) {
+  if (old.length !== rules - 1 || old.some(f => !files[f])) throw Error(`rules 是 ${rules}，old 里要有前 ${rules - 1} 版的规则，一版一个文件`)
+  return files
+}
 // 返回该写的内容：文件 → 文字。测试拿它和现在的比。
 export function pack() {
   const out = new Map(), list = {}
   for (const { name: app } of fs.readdirSync(apps, { withFileTypes: true }).filter(d => d.isDirectory())) {
     const dir = new URL(app + '/', apps), at = new URL('manifest.json', dir), m = JSON.parse(fs.readFileSync(at))
-    out.set(at, text({ ...m, files: hashes(dir) }))
+    out.set(at, text({ ...m, files: whole(m, hashes(dir)) }))
     list[app] = { kind: m.kind, choices: m.choices }
   }
   return out.set(new URL('list.json', apps), text(list))

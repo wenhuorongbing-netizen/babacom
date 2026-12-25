@@ -16,7 +16,7 @@ export function join(url, token, hear) {
     waits.add(go);
   });
   const tell = on => { if (on !== online) hear([{ online: online = on }]); };
-  const post = what => fetch(url, { method: 'POST', headers: { Authorization: token }, body: JSON.stringify(what), signal: AbortSignal.timeout(FIRST) });
+  const post = (what, method = 'POST', ms = FIRST) => fetch(url, { method, headers: { Authorization: token }, body: JSON.stringify(what), signal: AbortSignal.timeout(ms) });
   function close(status) {
     if (closed) return;
     closed = true;
@@ -87,6 +87,7 @@ export function join(url, token, hear) {
   return {
     do(id, what) { out.set(id, what); send(); },
     check(what) { post({ check: what }).catch(() => {}); },
+    snap(what) { post(what, 'PUT', 30e3).catch(() => {}); }, // 没交上也不要紧，中继下次对账再要
     again() { last = 0; cut.abort(); wake(); }, // 从第一步重来
     close,
   };
@@ -118,6 +119,7 @@ export function serve(port, { room, save, token }, other) {
     if (m.join) { ready = true; if (told.length) port.postMessage(told); told = []; }
     else if (m.again) line?.again();
     else if (m.check) line?.check(m.check);
+    else if (m.snap) line?.snap(m.snap);
     else if (m.k) wait(m);
     else if ('do' in m || 'sit' in m) line?.do(String(m.id), m);
     else other(m);

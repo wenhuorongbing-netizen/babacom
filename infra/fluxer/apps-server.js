@@ -5,12 +5,15 @@ const { createHash, randomBytes, randomInt } = require('node:crypto');
 
 const { DATA = '/data', APPS = '/apps', FLUXER = 'http://fluxer:8080', PORT = '8080' } = process.env;
 const DAY = 864e5;
-const OP = 4096, LOG = 1 << 20, SAVE = 1 << 19;   // 一步、一个房间、一份存档最多多少字节
+const OP = 4096, LOG = 1 << 20, SAVE = 1 << 19;   // 一步、一个房间、一份存档或快照最多多少字节
+const STEPS = 1000;                               // 攒了这么多步，或者四分之一个房间，就该压成快照
 const DISK = 512 << 20;                           // 全部加起来
 const BURST = 40, PER_SECOND = 20, STREAMS = 8;   // 每个人：一下子最多几个请求、之后每秒几个、同时开几个房间
 const BEAT = 4000, LIFE = +process.env.LIFE || 600e3; // 多久发一次心跳；一条连接最多活多久，到点重连时重新查权限
 const TRUST = 60e3;                               // 查过的身份和权限用多久
 const IDLE = 90 * DAY;                            // 房间多久没人动就删
+
+const { hash } = require(path.resolve(APPS, 'sdk.js')); // 和小程序里算局面哈希的是同一个
 
 class No extends Error { constructor(status) { super(status); this.status = status; } }
 
@@ -55,6 +58,7 @@ function spend(id) {
 
 // ---------- 房间 ----------
 // 一个房间一个文件：第一行是房间本身，后面一行一步，只往后加。没人走过第一步的房间不落盘。
+// 压过的房间，第二行是压到第几步和那时的座位，第三行是那时的局面，后面接着是新的步。
 // 清单里写了 seats 的，坐下和起身也各是一步；没坐下的人是看的人，发不了操作。
 const ROOMS = path.join(DATA, 'rooms'), SAVES = path.join(DATA, 'saves');
 for (const d of [ROOMS, SAVES]) fs.mkdirSync(d, { recursive: true });
@@ -70,21 +74,33 @@ function room(app, setup, id) {
   if (rooms.has(key)) return rooms.get(key);
   const m = manifest(app);
   if (m.kind === 'solo' || !Object.hasOwn(m.choices, setup)) throw new No(404);
-  const r = { key, m, file: path.join(ROOMS, key), count: 0, size: 0, at: 0, seats: [], ids: new Map(), streams: new Set(), checks: new Map(), used: Date.now() };
-  const text = fs.existsSync(r.file) ? fs.readFileSync(r.file, 'utf8') : '';
+  const file = path.join(ROOMS, key), text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   const whole = text.slice(0, text.lastIndexOf('\n') + 1); // 写到一半断电的那一行不算
-  if (whole !== text) fs.truncateSync(r.file, Buffer.byteLength(whole));
-  const [head, ...ops] = whole.split('\n').slice(0, -1);
-  r.head = head || JSON.stringify({ app, setup, rules: m.rules, seed: randomBytes(16).toString('hex') });
-  for (const line of ops) mark(r, JSON.parse(line));
-  r.size = Buffer.byteLength(whole);
+  if (whole !== text) fs.truncateSync(file, Buffer.byteLength(whole));
+  const r = { key, m, file, streams: new Set(), checks: new Map(), used: Date.now(), ...read(whole || JSON.stringify({ app, setup, rules: m.rules, seed: randomBytes(16).toString('hex') }) + '\n') };
+  if (!whole) r.size = 0;
   rooms.set(key, r);
+  return r;
+}
+// 从文件里的字读出房间现在的样子。till：只读到第几步
+function read(text, till = Infinity) {
+  const lines = text.split('\n'), snap = JSON.parse(lines[1] || '{}').snap;
+  const r = { head: lines[0], rules: JSON.parse(lines[0]).rules, count: 0, at: 0, moved: 0, seats: [], ids: [], ...snap };
+  r.base = r.count;                                                // 压到第几步，没压过是 0
+  r.skip = snap ? 3 : 1;                                           // 前面几行不是步
+  r.size = Buffer.byteLength(text);
+  r.first = Buffer.byteLength(lines.slice(0, r.skip).join('\n')); // 它们占多少
+  r.ids = new Map(r.ids);
+  for (const line of lines.slice(r.skip, -1)) { const o = JSON.parse(line); if (o.n > till) break; mark(r, o); }
   return r;
 }
 // 记下了一步，房间跟着变
 function mark(r, o) {
   r.count = o.n;
   r.at = o.at;
+  if (o.rules) r.rules = o.rules;
+  if (!o.by) return; // 中继自己记的
+  r.moved = o.at;
   r.ids.set(o.by + ' ' + o.id, o.n);
   if (o.sit === undefined) return;
   if (o.sit === null) r.seats[r.seats.indexOf(o.by)] = null; else r.seats[o.sit] = o.by;
@@ -95,15 +111,18 @@ function allow(r, me, { sit }) {
   if (!r.m.seats && sit === undefined) return;
   if (sit === undefined || sit === null) { if (!plays(r, me.id)) throw new No(428); return; }
   if (!Number.isInteger(sit) || sit < 0 || !(sit < r.m.seats)) throw new No(400);
-  if (r.seats.includes(me.id) || r.seats[sit] && !(Date.now() - r.at > r.m.away * 1e3)) throw new No(423);
+  if (r.seats.includes(me.id) || r.seats[sit] && !(Date.now() - r.moved > r.m.away * 1e3)) throw new No(423);
 }
 function add(r, me, id, what) {
   const mine = me.id + ' ' + id;
   if (r.ids.has(mine)) return r.ids.get(mine); // 重发的，已经记过
   allow(r, me, what);
-  const o = { n: r.count + 1, id, by: me.id, name: me.name, at: Math.max(r.at, Date.now()), r: randomInt(2 ** 32), ...what }; // 时间只往前走
+  return put(r, { id, by: me.id, name: me.name, ...what });
+}
+function put(r, what) {
+  const o = { n: r.count + 1, at: Math.max(r.at, Date.now()), r: randomInt(2 ** 32), ...what }; // 时间只往前走
   const line = JSON.stringify(o) + '\n', text = r.count ? line : r.head + '\n' + line, size = Buffer.byteLength(text);
-  if (r.size + size > LOG) throw new No(409);
+  if (r.size + size > LOG && !what.rules) throw new No(409); // 满了也要能升级
   if (disk + size > DISK) throw new No(507);
   // 先记下来再发出去。写一半失败就退回原样。
   try { fs.appendFileSync(r.file, text); } catch { try { fs.truncateSync(r.file, r.size); } catch {} throw new No(507); }
@@ -144,18 +163,46 @@ function check(r, me, { n, hash }) {
     if (his !== c.hash) tell(r, split, id);
     c.said.delete(id);
   }
+  if (plays(r, me.id) && due(r) && agreed(r, n)) tell(r, JSON.stringify({ snap: n }) + '\n', me.id);
+}
+
+// ---------- 快照：把旧的步压成一份局面，房间就写不满，进来的人也不用从头算 ----------
+// 中继不懂规则，局面由玩的人交上来。两个玩的人算出来一样才收；只有一个玩的人在场，就信他。
+const due = r => r.count - r.base > STEPS || r.size - r.first > LOG / 4;
+function agreed(r, n) {
+  const c = r.checks.get(n), here = new Set([...r.streams].map(s => s.me.id).filter(id => plays(r, id)));
+  return c?.hash && !c.told && n > r.base && [...c.said].filter(([id, his]) => his === c.hash && plays(r, id)).length >= Math.min(2, here.size);
+}
+function shrink(r, { n, state }) {
+  if (!due(r) || !agreed(r, n)) throw new No(409);
+  if (state === undefined || hash(state) !== r.checks.get(n).hash) throw new No(400);
+  const text = fs.readFileSync(r.file, 'utf8'), old = read(text, n), last = new Map();
+  // 每个人最后几步的编号留着：他断线时发的那步可能已经压进去了，回来重发还要认得
+  for (const [id, at] of [...old.ids].reverse()) { const by = id.split(' ')[0], l = last.get(by) || []; if (l.length < 3) last.set(by, [...l, [id, at]]); }
+  const snap = { count: n, at: old.at, moved: old.moved, seats: old.seats, ids: [...last.values()].flat() };
+  const whole = [JSON.stringify({ ...JSON.parse(r.head), rules: old.rules }), JSON.stringify({ snap }), JSON.stringify(state), ...text.split('\n').slice(r.skip + n - r.base)].join('\n');
+  const size = Buffer.byteLength(whole);
+  if (size >= r.size) throw new No(413); // 局面比那些步还大，压了也没用
+  try { fs.writeFileSync(r.file + '.new', whole); fs.renameSync(r.file + '.new', r.file); } catch { throw new No(507); }
+  disk += size - r.size;
+  Object.assign(r, read(whole));
 }
 
 const streams = new Map(); // 用户 → 开着几条
 function listen(r, me, after, res) {
+  r.m = manifest(r.key.split('~')[0]);
+  if (r.m.rules > r.rules) put(r, { rules: r.m.rules }); // 小程序换了新规则：记一行，各端在这一行把局面换过去
+  tick(r);
   const open = (streams.get(me.id) || 0) + 1;
   if (open > STREAMS) throw new No(429);
   streams.set(me.id, open);
-  const from = after > 0 && after <= r.count ? after : 0;
+  const from = after >= r.base && after <= r.count ? after : r.base;
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
-  res.write(`{"room":${r.head},"from":${from},"now":${r.count}}\n`);
   // 读旧的和加入房间在同一轮里做完，中间不会漏掉新的一步
-  if (r.count > from) res.write(fs.readFileSync(r.file, 'utf8').split('\n').slice(from + 1).join('\n'));
+  const lines = r.count > from || r.base && after !== from ? fs.readFileSync(r.file, 'utf8').split('\n') : [];
+  const state = r.base && after !== from ? `,"state":${lines[2]}` : '';
+  res.write(`{"room":${r.head},"from":${from},"now":${r.count}${state}}\n`);
+  if (r.count > from) res.write(lines.slice(r.skip + from - r.base).join('\n'));
   res.me = { id: me.id, name: me.name };
   r.streams.add(res);
   crowd(r);
@@ -168,6 +215,11 @@ function listen(r, me, after, res) {
     left ? streams.set(me.id, left) : streams.delete(me.id);
     crowd(r);
   });
+}
+
+// 房间里的钟：清单里写了 tick 的，有人在、又这么多秒没有新的一步，就记一行现在几点
+function tick(r) {
+  if (r.count && Date.now() - r.at >= r.m.tick * 1e3) try { put(r, { tick: true }); } catch {} // 满了就不记
 }
 
 // ---------- 存档：每人每个小程序一份 ----------
@@ -206,17 +258,18 @@ async function answer(req, res) {
   if (url.pathname === '/easy/play/') return reply(res, { ok: true, rooms: rooms.size, disk });
   const at = url.pathname.match(ROOM), mine = url.pathname.match(MINE);
   if (!at && !mine) throw new No(404);
-  if (req.method !== 'GET' && req.method !== (at ? 'POST' : 'PUT')) throw new No(405);
+  if (req.method !== 'GET' && req.method !== 'PUT' && !(at && req.method === 'POST')) throw new No(405);
   const me = await who(req);
   if (mine) {
     manifest(mine[1]);
     return reply(res, write ? save(mine[1], me, await body(req, SAVE)) : { ...load(mine[1], me), now: Date.now() });
   }
   await me.sees(at[4]);
-  const m = write && await body(req, OP + 200);
+  const snap = req.method === 'PUT', m = write && await body(req, snap ? SAVE : OP + 200);
   if (res.destroyed) return; // 等的时候对方已经走了
   const r = room(at[1], at[2], at[3]);
   r.used = Date.now();
+  if (snap) return reply(res, shrink(r, m));
   if (!write) return listen(r, me, Number(url.searchParams.get('after')) || 0, res);
   if (m.check) return reply(res, check(r, me, m.check));
   const what = m.sit === undefined ? { do: m.do } : { sit: m.sit };
@@ -231,7 +284,7 @@ const server = http.createServer((req, res) => answer(req, res).catch(e => {
   res.end();
 }));
 
-setInterval(() => { for (const r of rooms.values()) tell(r, '\n'); }, BEAT);
+setInterval(() => { for (const r of rooms.values()) if (r.streams.size) { tell(r, '\n'); tick(r); } }, BEAT);
 setInterval(() => { // 忘掉没人用的
   const now = Date.now();
   for (const [k, r] of rooms) if (!r.streams.size && now - r.used > TRUST) rooms.delete(k);
