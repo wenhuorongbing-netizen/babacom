@@ -38,14 +38,52 @@ function follow() {
 }
 addEventListener('hashchange', () => { follow(); draw(); });
 
+// 我开的房间，大的在前。删之前在那一行里再问一次。小程序关掉后重新读，刚开的也就在里面
+let mine, asking;
+const where = at => [list[at[0]]?.choices[at[1]] ?? at[0], $('#where').querySelector(`[value="${at[2].split('-')[0]}"]`)?.text].filter(Boolean).join('，');
+async function rooms() {
+  const [r, { size }] = await Promise.all([fetch('/easy/play/rooms', { headers: { Authorization: token }, cache: 'no-store' }), import('./shell.js')]);
+  if (!r.ok) throw Error(r.status);
+  mine = { size, ...await r.json() };
+  mine.rooms.sort((a, b) => b.size - a.size);
+  drawRooms();
+}
+function drawRooms() {
+  const { size, used, most, rooms: all } = mine, saves = used - all.reduce((n, r) => n + r.size, 0), had = document.activeElement.dataset.at;
+  $('#used').textContent = `已用 ${size(used)}，最多 ${size(most)}${saves ? `。其中存档 ${size(saves)}，不能在这里删` : ''}`;
+  const b = (at, className, label, onclick, more) => { const e = h('button', { type: 'button', className, onclick, ...more }, label); e.dataset.at = at; return e; };
+  $('#rooms ul').replaceChildren(...[...all.slice(0, 100).map(({ at, size: n, moved }) => {
+    const name = where(at.split('/')), ask = to => { asking = to; drawRooms(); $(`[data-at="${to ? 'no' : 'del'} ${at}"]`).focus(); };
+    return at === asking ? h('li', { className: 'ask' }, h('p', {}, `删掉“${name}”？删了找不回来，在玩的人也会退出。备份只有管理员能用。`),
+      b('no ' + at, 'word', '留着', () => ask()), b('yes ' + at, 'main', '删掉', () => remove(at)))
+      : h('li', {}, b('open ' + at, 'word', h('span', {}, name, h('small', {}, `${size(n)}，上次有人动 ${new Date(moved).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })}`)), () => play(...at.split('/')), { title: '打开看看' }),
+        b('del ' + at, 'word', '删除', () => ask(at), { ariaLabel: `删除${name}，${size(n)}` }));
+  }), all.length > 100 && h('li', {}, `还有 ${all.length - 100} 间小的，删掉上面的就会列出来`), !all.length && h('li', {}, '还没有。谁走第一步，房间就算谁开的。')].filter(Boolean));
+  $('#rooms').hidden = false;
+  if (had) $(`[data-at="${had}"]`)?.focus();
+}
+const remove = at => act(async () => {
+  const r = await fetch('/easy/play/room/' + at, { method: 'DELETE', headers: { Authorization: token } });
+  if (!r.ok && r.status !== 410) throw Error(r.status); // 410 是已经删掉了
+  asking = null;
+  await rooms();
+  $('#rooms h2').focus();
+});
+const reread = () => { if (me && !document.hidden && !$('babacom-app')) rooms().catch(() => {}); };
+new MutationObserver(reread).observe(document.body, { childList: true });
+document.addEventListener('visibilitychange', reread);
+
 Object.assign(page, { signedOut: start, GUILD_CREATE: draw, CHANNEL_CREATE: draw, CHANNEL_DELETE: draw, async READY() {
   clearTimeout(slow);
-  if (!chosen) {
+  const first = !chosen;
+  if (first) {
     try { list = await (await fetch('list.json', { cache: 'no-cache' })).json(); } catch { return broken(); }
     chosen = Object.entries(list).map(([app, { choices }]) => `${app}/${Object.keys(choices)[0]}`)[0];
     follow();
   }
   draw();
+  await rooms().catch(() => failed(rooms));
+  if (first && location.hash === '#rooms') $('#rooms').scrollIntoView();
 } });
 async function start(rejected) {
   await signIn(rejected, () => { clearTimeout(slow); note('小程序', '登录', openLogin); });
