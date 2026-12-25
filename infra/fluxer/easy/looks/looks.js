@@ -49,7 +49,7 @@ export const plates = {
   beam: [silver, `linear-gradient(118deg,transparent 58%,rgba(${silver},.3) 58.3%,transparent 78%)`, '51cqw'], // 这道光多宽看行宽，不看行高
 };
 const right = 'background-size:auto 100%;background-position:100%;background-repeat:no-repeat;'; // 画靠右，和铭牌一样高，不平铺
-const reach = wide => (wide ? `--bb-w:${wide > 0 ? wide + '*var(--bb-h)' : wide};` : '');
+const reach = wide => (wide ? `--bb-w:${typeof wide === 'number' ? wide + '*var(--bb-h)' : wide};` : '');
 export const sheen = name => {
   if (sets[name]) { const { top, dark, wide } = sets[name].plate; return `${reach(wide)}background:${[top, dark].filter(Boolean).map(art => art + ' 100%/auto 100% no-repeat')};`; }
   const [c, extra, wide] = plates[name];
