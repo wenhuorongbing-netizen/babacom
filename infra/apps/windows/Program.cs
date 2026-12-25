@@ -16,14 +16,68 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        SetProcessDPIAware();
         Application.EnableVisualStyles();
         var form = new Shell(args);
+        // 一个数据目录只开一个。已经开着就叫它出来，自己退掉。
+        bool first;
+        var wake = new EventWaitHandle(false, EventResetMode.AutoReset, "BabaCom " + form.DataDir.ToLowerInvariant().Replace('\\', '/'), out first);
+        if (!first)
+        {
+            AllowSetForegroundWindow(-1);
+            wake.Set();
+            return 0;
+        }
+        form.WakeOn(wake);
         Application.Run(form);
         return form.ExitCode;
     }
+
+    [DllImport("user32.dll")]
+    static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")]
+    static extern bool AllowSetForegroundWindow(int processId);
 }
 
-sealed class Shell : Form
+// 测试时的窗口放在屏幕外，不抢前台。
+class Window : Form
+{
+    protected readonly bool test;
+
+    protected Window(bool test)
+    {
+        this.test = test;
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        if (test) { StartPosition = FormStartPosition.Manual; Location = new Point(-20000, -20000); }
+    }
+
+    protected override bool ShowWithoutActivation { get { return test; } }
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var p = base.CreateParams;
+            if (test) p.ExStyle |= 0x08000000 | 0x00000080; // NOACTIVATE | TOOLWINDOW
+            return p;
+        }
+    }
+}
+
+// 网页自己弹出来的小窗，比如单独拿出来的通话画面。
+sealed class Popup : Window
+{
+    public readonly WebView2 View = new WebView2 { Dock = DockStyle.Fill };
+
+    public Popup(bool test, CoreWebView2WindowFeatures want) : base(test)
+    {
+        Text = "BabaCom";
+        ClientSize = want.HasSize ? new Size((int)want.Width, (int)want.Height) : new Size(960, 600);
+        Controls.Add(View);
+        FormClosed += delegate { View.Dispose(); };
+    }
+}
+
+sealed class Shell : Window
 {
     // 每个网页最先跑的脚本，只对我们的站起作用。
     const string PageScript = @"(() => {
@@ -55,6 +109,8 @@ sealed class Shell : Form
     static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")]
     static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")]
+    static extern bool ShowWindow(IntPtr hWnd, int how);
 
     // 字母、数字和 F1 到 F24 以外能用的键，后面是网页里的 code 和 key。
     static readonly Dictionary<Keys, string> OtherKeys = new Dictionary<Keys, string>
@@ -71,84 +127,68 @@ sealed class Shell : Form
         { Keys.Oemcomma, "Comma ," }, { Keys.OemPeriod, "Period ." }, { Keys.OemQuestion, "Slash /" },
     };
 
-    readonly WebView2 view = new WebView2();
+    readonly WebView2 view = new WebView2 { Dock = DockStyle.Fill };
     readonly NotifyIcon tray = new NotifyIcon();
     readonly ToolStripMenuItem keyItem = new ToolStripMenuItem();
     readonly System.Windows.Forms.Timer releasePoll = new System.Windows.Forms.Timer();
     readonly Uri home;
-    readonly string dataDir, browserArgs, logFile;
-    readonly bool test;
+    readonly string browserArgs, logFile;
+    public readonly string DataDir;
     readonly Dictionary<string, string> settings = new Dictionary<string, string>();
     Keys key = Keys.F8;
     volatile bool testHeld;
-    bool held;
+    bool held, quitting;
     public int ExitCode;
 
-    public Shell(string[] args)
+    public Shell(string[] args) : base(Array.IndexOf(args, "--test") >= 0)
     {
         home = new Uri(Arg(args, "--url", "https://app.beidi.games/"));
-        dataDir = Arg(args, "--data", Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BabaCom"));
+        DataDir = Path.GetFullPath(Arg(args, "--data", Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BabaCom")));
         browserArgs = Arg(args, "--browser-args", "");
         logFile = Arg(args, "--log", null);
-        test = Array.IndexOf(args, "--test") >= 0;
         LoadSettings();
 
         Text = "BabaCom";
-        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        ClientSize = new Size(1200, 800);
-        if (test) { StartPosition = FormStartPosition.Manual; Location = new Point(-20000, -20000); }
-        view.Dock = DockStyle.Fill;
+        PlaceWindow();
         Controls.Add(view);
 
         keyItem.Click += delegate { ChooseKey(); };
         tray.ContextMenuStrip = new ContextMenuStrip();
+        tray.ContextMenuStrip.Items.Add("打开", null, delegate { OpenWindow(); });
         tray.ContextMenuStrip.Items.Add(keyItem);
+        tray.ContextMenuStrip.Items.Add("退出", null, delegate { Quit(); });
+        tray.MouseClick += delegate(object s, MouseEventArgs a) { if (a.Button == MouseButtons.Left) OpenWindow(); };
         tray.Icon = Icon;
         tray.Text = Text;
-        tray.Visible = !test;
 
         releasePoll.Interval = 15;
         releasePoll.Tick += delegate { if (!IsHeld()) Forward(false); };
+        Load += delegate { tray.Visible = !test; };
         Load += OnLoad;
-    }
-
-    // 测试时放在屏幕外，不抢前台。
-    protected override bool ShowWithoutActivation { get { return test; } }
-    protected override CreateParams CreateParams
-    {
-        get
-        {
-            var p = base.CreateParams;
-            if (test) p.ExStyle |= 0x08000000 | 0x00000080; // NOACTIVATE | TOOLWINDOW
-            return p;
-        }
     }
 
     async void OnLoad(object sender, EventArgs e)
     {
         try
         {
-            var env = await CoreWebView2Environment.CreateAsync(null, dataDir, new CoreWebView2EnvironmentOptions(browserArgs));
+            var env = await CoreWebView2Environment.CreateAsync(null, DataDir, new CoreWebView2EnvironmentOptions(browserArgs));
             await view.EnsureCoreWebView2Async(env);
             await view.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(PageScript.Replace("HOME", home.GetLeftPart(UriPartial.Authority)));
         }
         catch (Exception ex)
         {
             Log("webview2 failed: " + ex.Message);
+            if (!test) MessageBox.Show(this, ex is WebView2RuntimeNotFoundException
+                ? "这台电脑没有 WebView2 运行时。到微软的网站装一个，再打开 BabaCom：\n\nhttps://developer.microsoft.com/microsoft-edge/webview2/"
+                : "打不开：" + ex.Message, Text);
             ExitCode = 1;
-            Close();
+            Quit();
             return;
         }
         Log("webview2 ready " + view.CoreWebView2.Environment.BrowserVersionString);
 
-        view.CoreWebView2.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs a)
-        {
-            // 只有我们自己的网站能直接用麦克风，其他一律照旧弹窗问。
-            if (a.PermissionKind == CoreWebView2PermissionKind.Microphone && IsHome(a.Uri))
-                a.State = CoreWebView2PermissionState.Allow;
-            Log("permission " + a.PermissionKind + " -> " + a.State);
-        };
+        Guard(view.CoreWebView2, this);
         view.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs a)
         {
             Log("navigation " + a.IsSuccess + " " + a.WebErrorStatus);
@@ -162,6 +202,151 @@ sealed class Shell : Form
 
         Register(key);
         view.CoreWebView2.Navigate(home.AbsoluteUri);
+    }
+
+    // ---- 窗口和托盘 ----
+
+    public void WakeOn(EventWaitHandle wake)
+    {
+        Load += delegate
+        {
+            ThreadPool.RegisterWaitForSingleObject(wake, delegate { BeginInvoke((Action)OpenWindow); }, null, -1, false);
+        };
+    }
+
+    void OpenWindow()
+    {
+        Log("open window");
+        view.Visible = true;
+        Show();
+        if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, test ? 4 : 9); // 4 不抢前台，9 恢复成原来的样子
+        if (!test) Activate();
+    }
+
+    void Quit()
+    {
+        quitting = true;
+        Close();
+    }
+
+    // 点关闭只是收到托盘，通话不断。从托盘退出、关机时才真的关。
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        base.OnFormClosing(e);
+        SaveWindow();
+        if (quitting || e.CloseReason != CloseReason.UserClosing) return;
+        e.Cancel = true;
+        view.Visible = false; // 不写这句，网页以为自己还开着，就不发通知
+        Hide();
+        Log("hidden");
+        if (settings.ContainsKey("trayTip")) return;
+        settings["trayTip"] = "1";
+        SaveSettings();
+        if (!test) tray.ShowBalloonTip(5000, Text, "还在托盘里开着。要关掉，右键点图标，选“退出”。", ToolTipIcon.None);
+    }
+
+    // 放回上次的位置。显示器换过、位置看不见了，就用默认的。
+    void PlaceWindow()
+    {
+        var area = Screen.PrimaryScreen.WorkingArea;
+        Size = new Size(area.Width * 3 / 4, area.Height * 4 / 5);
+        string saved;
+        if (!settings.TryGetValue("window", out saved)) return;
+        Rectangle r;
+        try { r = (Rectangle)new RectangleConverter().ConvertFromInvariantString(saved); }
+        catch (Exception) { return; }
+        var bar = new Rectangle(r.X + 40, r.Y, r.Width - 80, 30); // 标题栏得够得着
+        if (r.Width < 200 || r.Height < 200 || !Screen.FromRectangle(bar).WorkingArea.IntersectsWith(bar)) return;
+        Log("window " + saved);
+        Size = r.Size;
+        if (test) return;
+        StartPosition = FormStartPosition.Manual;
+        Location = r.Location;
+        if (settings.ContainsKey("maximized")) WindowState = FormWindowState.Maximized;
+    }
+
+    void SaveWindow()
+    {
+        settings["window"] = new RectangleConverter().ConvertToInvariantString(WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
+        if (WindowState == FormWindowState.Maximized) settings["maximized"] = "1";
+        else if (WindowState == FormWindowState.Normal) settings.Remove("maximized");
+        SaveSettings();
+    }
+
+    // ---- 权限和链接，主窗口和弹出的小窗都一样 ----
+
+    void Guard(CoreWebView2 core, Form window)
+    {
+        core.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs a)
+        {
+            if (!IsHome(a.Uri)) a.State = CoreWebView2PermissionState.Deny;
+            else if (a.PermissionKind == CoreWebView2PermissionKind.Microphone || a.PermissionKind == CoreWebView2PermissionKind.Camera
+                || a.PermissionKind == CoreWebView2PermissionKind.Notifications) a.State = CoreWebView2PermissionState.Allow;
+            Log("permission " + a.PermissionKind + " " + a.Uri + " -> " + a.State);
+        };
+        // 框里的网页要权限时，上面那条看到的是外层的地址，所以按框自己的地址再拦一次。
+        core.FrameCreated += delegate(object s, CoreWebView2FrameCreatedEventArgs f)
+        {
+            string at = "";
+            f.Frame.NavigationStarting += delegate(object s2, CoreWebView2NavigationStartingEventArgs a) { at = a.Uri; };
+            f.Frame.PermissionRequested += delegate(object s2, CoreWebView2PermissionRequestedEventArgs a)
+            {
+                if (IsHome(at)) return;
+                a.State = CoreWebView2PermissionState.Deny;
+                a.Handled = true;
+                Log("permission " + a.PermissionKind + " frame " + at + " -> " + a.State);
+            };
+        };
+        core.ScreenCaptureStarting += delegate(object s, CoreWebView2ScreenCaptureStartingEventArgs a)
+        {
+            a.Cancel = !IsHome(a.OriginalSourceFrameInfo.Source);
+            Log("screen capture " + a.OriginalSourceFrameInfo.Source + (a.Cancel ? " -> Deny" : " -> Allow"));
+        };
+        core.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs a)
+        {
+            Uri u;
+            // 用 Discord 登录要在壳里走完，登录的状态才留在壳里。
+            if (IsHome(a.Uri) || !Uri.TryCreate(a.Uri, UriKind.Absolute, out u) || !u.Scheme.StartsWith("http")
+                || window == this && u.Scheme == "https" && u.Host == "discord.com") return;
+            a.Cancel = true;
+            OpenOutside(a.Uri);
+            if (window != this) window.Close();
+        };
+        core.NewWindowRequested += async delegate(object s, CoreWebView2NewWindowRequestedEventArgs a)
+        {
+            a.Handled = true;
+            if (!IsHome(a.Uri) && a.Uri != "about:blank" && !a.Uri.StartsWith("blob:")) { OpenOutside(a.Uri); return; }
+            using (a.GetDeferral())
+            {
+                var pop = new Popup(test, a.WindowFeatures);
+                pop.Show();
+                await pop.View.EnsureCoreWebView2Async(core.Environment);
+                Guard(pop.View.CoreWebView2, pop);
+                pop.View.CoreWebView2.WindowCloseRequested += delegate { pop.Close(); };
+                pop.View.CoreWebView2.DocumentTitleChanged += delegate { pop.Text = pop.View.CoreWebView2.DocumentTitle; };
+                a.NewWindow = pop.View.CoreWebView2;
+                Log("popup " + a.Uri);
+            }
+        };
+        bool wasMaximized = false;
+        core.ContainsFullScreenElementChanged += delegate
+        {
+            bool full = core.ContainsFullScreenElement;
+            if (full) wasMaximized = window.WindowState == FormWindowState.Maximized;
+            window.WindowState = FormWindowState.Normal; // 先还原，不然盖不住任务栏
+            window.FormBorderStyle = full ? FormBorderStyle.None : FormBorderStyle.Sizable;
+            if (full || wasMaximized) window.WindowState = FormWindowState.Maximized;
+        };
+    }
+
+    void OpenOutside(string address)
+    {
+        Uri u;
+        bool ok = Uri.TryCreate(address, UriKind.Absolute, out u) && (u.Scheme == "https" || u.Scheme == "http" || u.Scheme == "mailto");
+        Log("open outside " + address + (ok ? "" : " refused"));
+        if (!ok || test) return;
+        try { Process.Start(u.AbsoluteUri); }
+        catch (Exception ex) { Log("open outside failed: " + ex.Message); }
     }
 
     // ---- 按住说话 ----
@@ -268,7 +453,7 @@ sealed class Shell : Form
 
     // ---- 设置，一行一个“名字=值” ----
 
-    string SettingsFile { get { return Path.Combine(dataDir, "settings.txt"); } }
+    string SettingsFile { get { return Path.Combine(DataDir, "settings.txt"); } }
 
     void LoadSettings()
     {
@@ -287,7 +472,7 @@ sealed class Shell : Form
 
     void SaveSettings()
     {
-        Directory.CreateDirectory(dataDir);
+        Directory.CreateDirectory(DataDir);
         var lines = new List<string>();
         foreach (var s in settings) lines.Add(s.Key + "=" + s.Value);
         File.WriteAllLines(SettingsFile, lines);
@@ -304,11 +489,13 @@ sealed class Shell : Form
             string[] c = line.Split(new[] { ' ' }, 2);
             if (c[0] == "down") { testHeld = true; BeginInvoke((Action)delegate { PostMessage(Handle, WM_HOTKEY, (IntPtr)HotkeyId, IntPtr.Zero); }); }
             else if (c[0] == "up") testHeld = false;
+            else if (c[0] == "close") BeginInvoke((Action)Close);
+            else if (c[0] == "open") BeginInvoke((Action)OpenWindow);
             else if (c[0] == "min") BeginInvoke((Action)delegate { WindowState = FormWindowState.Minimized; });
             else if (c[0] == "key") BeginInvoke((Action)delegate { UseKey((Keys)new KeysConverter().ConvertFromInvariantString(c[1])); });
             else break;
         }
-        BeginInvoke((Action)Close);
+        BeginInvoke((Action)Quit);
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
