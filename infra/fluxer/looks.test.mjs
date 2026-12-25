@@ -224,13 +224,14 @@ test('成员名单里每款铭牌的画前面都放得下 6 个汉字', () => {
   const sheet = readFileSync(new URL('easy/looks/looks.css', import.meta.url), 'utf8'), max = +sheet.match(/--bb-max: ([\d.]+)/)[1]
   const room = 248 - sheet.match(/--bb-rest: (\d+)px/)[1] - 7 * 17 // 这一栏宽 248，6 个汉字加省略号每个 17，剩下的才是画的
   // 375 宽的手机上一行除去内边距是 311，字 16px
-  const pocket = sheet.match(/mobile-member-list-item\.member-list-item"\] \{[^}]*--bb-h: (\d+)px; --bb-rest: (\d+)px/), tall = sheet.match(/mobile-member-list-item\.member-list-item"\]:has[^{]*\{ --bb-h: (\d+)px/)
+  const [, low, rest] = sheet.match(/mobile-member-list-item\.member-list-item"\] \{[^}]*--bb-h: (\d+)px; --bb-rest: (\d+)px/), [, high] = sheet.match(/mobile-member-list-item\.member-list-item"\]:has[^{]*\{ --bb-h: (\d+)px/)
+  const phoneRoom = 311 - rest - 7 * 16
   assert.match(sheet, /mobile-member-list-item\.member-name"\][^{]*\{\s*--bb-room/)
   for (const [plate, wide] of [...Object.entries(L.plates).map(([k, v]) => [k, v[2]]), ...L.packs.map(k => [k, L.sets[k].plate.wide])]) {
     if (!wide) continue
     if (typeof wide === 'number') assert.match(L.css([[JIA, { plate }]]), new RegExp(`--bb-z:min\\(1,var\\(--bb-max,9\\)/${wide}\\)`), plate)
     for (const row of [40, 44]) assert.ok((typeof wide === 'number' ? Math.min(wide, max) * row : parseFloat(wide)) <= room, plate)
-    for (const row of [pocket[1], tall[1]]) assert.ok((typeof wide === 'number' ? wide * row : parseFloat(wide)) <= 311 - pocket[2] - 7 * 16, plate + ' 手机宽度')
+    for (const row of [low, high]) assert.ok((typeof wide === 'number' ? wide * row : parseFloat(wide)) <= phoneRoom, plate + ' 手机宽度')
     assert.match(L.css([[JIA, { plate }]]), /mobile-member-list-item\.member-list-item/, plate)
   }
 })
