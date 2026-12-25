@@ -210,6 +210,11 @@ const frames = {
   },
 };
 const live = [];
+// 套系的头像框是 CSS 画的（../looks/looks.js），光有多亮看 --bb-level
+function speak(e, level) {
+  e.classList.toggle('isSpeaking', level > .05);
+  if (level > .05) e.style.setProperty('--bb-level', level.toFixed(2)); else e.style.removeProperty('--bb-level');
+}
 // by：跟着谁的声音动，要有 level 和 trail。没有就是静止的
 function frame(avatar, kind, size, by = voice) {
   const gap = size > 60 ? 7 : 3, R = size / 2 + gap, { svg, under } = frames[kind];

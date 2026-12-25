@@ -2,12 +2,14 @@
 h2 { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 b { font-weight: 500; }
 /* 三块预览站在同一束光里 */
-#me { display: grid; grid-template-columns: 240px minmax(0, 1fr) 240px; gap: 32px; align-items: center; padding: 8px 0 12px; background: radial-gradient(50% 62% at 50% 46%, rgba(255, 246, 232, .055), transparent); }
+#me { display: grid; grid-template-columns: 220px minmax(0, 1fr) 272px; gap: 32px; align-items: center; padding: 8px 0 12px; background: radial-gradient(50% 62% at 50% 46%, rgba(255, 246, 232, .055), transparent); }
 #big { display: grid; place-items: center; }
-#chat { display: grid; gap: 20px; }
+#chat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .said { display: flex; gap: 14px; min-height: 52px; font-size: 14.5px; line-height: 1.5; color: var(--text-chat); }
-.said b { font-size: 13.5px; color: var(--text-primary); }
+.said p { min-width: 0; }
+.said b { display: inline-block; vertical-align: top; font-size: 13.5px; color: var(--text-primary); }
 /* 和聊天里右边那一栏一样宽，一样高 */
+#list { width: 272px; } /* 和聊天里的成员名单一样宽，铭牌下的名字才放得下 6 个字 */
 #list h2 { padding: 12px 8px 8px; }
 #list .talking { height: 64px; }
 .row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 12px 0 8px; border-radius: var(--radius-control); font-size: 13.5px; font-weight: 500; text-align: left; color: var(--text-secondary); cursor: default; }
@@ -16,7 +18,6 @@ button.row { container-type: normal; }
 button.row, #list .talking { --bb-max: 1.75; }
 .long button.row { container-type: inline-size; --bb-h: 44px; --bb-rest: 36px; }
 .long #list .talking { container-type: inline-size; height: 44px; --bb-h: 44px; --bb-rest: 44px; }
-.long .stand .row { contain-intrinsic-inline-size: 210px; }
 .row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mark { margin-left: auto; line-height: 0; color: var(--text-secondary); }
 .pic { position: relative; flex: none; width: var(--s); height: var(--s); }
@@ -49,11 +50,11 @@ button.row, #list .talking { --bb-max: 1.75; }
 #pack > p { padding: 0 12px 10px; font-size: 13px; }
 #four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 #four .pick { flex-direction: column; gap: 4px; padding: 8px 10px 10px; }
-.stand { display: grid; place-items: center; width: 100%; height: 168px; }
+.stand { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; width: 100%; height: 168px; }
 .stand .card { max-width: 204px; margin: 0; }
 .stand .card .pic { --s: 58px; }
-.stand .row { max-width: 230px; background-color: var(--bg-surface-1); }
-.stand .name { padding: 0 4px; font-size: 26px; line-height: 1.5; font-weight: 600; overflow: visible; color: var(--text-primary); }
+.stand .row { width: 248px; max-width: none; zoom: .74; background-color: var(--bg-surface-1); }
+.stand .name { padding: 4px 8px; font-size: 26px; line-height: 1.5; font-weight: 600; color: var(--text-primary); }
 /* 颜色 */
 .choices > .inks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
 #card .pick { width: 96px; }
@@ -71,6 +72,7 @@ button.row, #list .talking { --bb-max: 1.75; }
 .banner { position: relative; display: block; overflow: hidden; aspect-ratio: 20 / 7; background: var(--bg-surface-hover); }
 .banner img { width: 100%; height: 100%; object-fit: cover; }
 .card .pic { position: absolute; z-index: 1; left: 17.7%; top: 49%; width: 28.5%; aspect-ratio: 1; height: auto; --s: 44px; border-radius: 50%; box-shadow: 0 0 0 2px var(--background-primary); transform: translate(-50%, -50%); }
+.card .pic::after { mask: none !important; } /* 聊天里框要让开在线圆点，这里没有圆点 */
 .card i { position: absolute; left: 5.5%; right: 5.5%; bottom: 5%; overflow: hidden; font-size: 12px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
 :is(#effect, #four) .pick:not(:hover, :focus) :is(.card, .banner)::before, :is(#effect, #four) .pick:not(:hover, :focus) .banner::after { animation-name: none; }
 footer { display: flex; align-items: center; gap: 12px; padding: 14px 0; background: var(--bg-canvas); }
@@ -100,6 +102,9 @@ footer small { font-size: 13px; }
   .choices { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 0; }
   .choices > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .choices > :is(#effect, #border) { grid-template-columns: 1fr 1fr; }
-  #four { grid-template-columns: 1fr 1fr; }
+  #four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #four .pick:nth-child(n+3) { grid-column: 1 / -1; } /* 铭牌和名字横着长，各占一行 */
+  #four .pick:nth-child(n+3) .stand { height: 72px; }
+  .stand .row { zoom: 1; }
   .choices > p { grid-column: auto; padding-left: 0; }
 }

@@ -5,7 +5,7 @@ import { plates, badges, effects, borders, styles, fonts, icons, packs, sets, ad
 import * as names from './names.js';
 
 const NAME = { style: 'solid', font: 'sans', a: '#e2b36a', b: '#7fc4b4' }, CARD = { a: '#c8a96e', b: '#4f6fae' }, TAG = { text: '', mark: 'star', color: '#c8a96e' };
-const PACKS = { anime: '动漫', cool: '帅气', neon: '霓虹', sakura: '樱花日式', plain: '素色' }, FOUR = { frame: '头像框', effect: '资料卡特效', plate: '铭牌', name: '名字' };
+const PACKS = { sakura: '绯樱水墨', astral: '星穹流光', proxy: '绳匠机能', dossier: '战术档案', plain: '素色' }, FOUR = { frame: '头像框', effect: '资料卡特效', plate: '铭牌', name: '名字' };
 let look, saved, clubs = [], tab; // clubs 是我在的社区，带着它们的标签和渐变身份组。tab 是现在翻到的那套
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [sheet];
@@ -42,7 +42,7 @@ function chat() {
   $('#rest').replaceChildren(member(me.id));
 }
 const member = (id, tag = 'button') => hook(h(tag, { className: 'row', tabIndex: -1 }, picture(32, id), hook(h('span', { className: 'names' }, hook(h('b', {}, nameOf(me.id)), 'channel.member-list-item.name')), 'channel.member-list-item.name-container')), 'channel.member-list-item.button.context-menu');
-live.push(() => { for (const e of document.querySelectorAll('#chat .said .pic, #big .ava, #list .talking .ava')) e.classList.toggle('isSpeaking', voice.level > .05); });
+live.push(() => { for (const e of document.querySelectorAll('#chat .said .pic, #big .ava, #list .talking .ava')) speak(e, voice.level); });
 
 // 小资料卡。每款用一个假的用户号，几张才能各穿各的
 function card(id) {
@@ -102,7 +102,7 @@ function draw() {
   if (!look) return;
   const now = clean(look), name = plainName(), try_ = (kind, list, more) => Object.keys(list).map(k => [kind + '-' + k, more(k)]);
   sheet.replaceSync(css([
-    [me.id, now], ...(sets[tab] ? Object.keys(FOUR).map(kind => ['x-' + kind, { [kind]: kind === 'name' ? { style: tab } : tab, ...(kind === 'plate' && { badge: now.badge || 'star' }) }]) : []), ['o', { name: now.name || { ...NAME, style: 'blend' } }], ...try_('e', effects, effect => ({ effect })), ...try_('b', borders, border => ({ border, card: now.card })),
+    [me.id, now], ...(sets[tab] ? Object.keys(FOUR).map(kind => ['x-' + kind, { [kind]: kind === 'name' ? { style: tab } : tab, ...(kind === 'plate' && { badge: now.badge }) }]) : []), ['o', { name: now.name || { ...NAME, style: 'blend' } }], ...try_('e', effects, effect => ({ effect })), ...try_('b', borders, border => ({ border, card: now.card })),
     ...try_('s', styles, style => ({ name: { ...name, style } })), ...try_('f', fonts, font => ({ name: { ...name, font } })), ...clubs.map(g => ['t-' + g.id, { tag: g.id }]),
   ], [...clubs.map(g => [g.id, cleanGuild(g === club ? { ...g, ...draft() } : g)]), ['o-role', { over: 'role' }]]));
   show();

@@ -729,7 +729,7 @@ function sway(now) {
   if (!call) return;
   const dt = Math.min(.1, (now - last) / 1000);
   last = now;
-  for (const w of worn.values()) { w.ear?.read(dt); if (w.face?.dataset.flxUserId) w.face.classList.toggle('isSpeaking', w.ear.level > .05); }
+  for (const w of worn.values()) { w.ear?.read(dt); if (w.face?.dataset.flxUserId) speak(w.face, w.ear.level); }
   for (const draw of live) draw(dt);
   requestAnimationFrame(sway);
 }

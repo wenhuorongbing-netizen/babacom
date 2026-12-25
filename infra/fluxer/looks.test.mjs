@@ -30,7 +30,7 @@ const joined = { [JIA]: [{ id: GUILD, name: '社区', owner_id: JIA, permissions
 async function send(who, handler, { method = 'GET', body, args = {}, custom = '@import url("/easy/looks/all.css");' } = {}) {
   const out = {}
   await server[handler]({
-    method, args, headersOut: {}, requestText: typeof body === 'string' ? body : JSON.stringify(body),
+    method, args, headersIn: { Host: 'app.example' }, headersOut: {}, requestText: typeof body === 'string' ? body : JSON.stringify(body),
     async subrequest(path) {
       const answer = x => ({ status: 200, responseText: JSON.stringify(x), headersOut: {} })
       if (path === '/easy/looks/fluxer') return answer({ app_public: { branding: { custom_css: custom } } })
@@ -111,7 +111,7 @@ test('多出来的字段不存，原型上的名字不算选项', async () => {
   assert.equal((await put(JIA, '{"frame":"pulse","EVIL":"x","__proto__":{"plate":"EVIL"},"name":{"style":"solid","font":"sans","a":"#ffffff","b":"#ffffff","EVIL":"x"}}')).status, 204)
   assert.ok(![...disk.values()].join().includes('EVIL'))
   // 套系的名字样式只存名字，跟着交上来的字体和颜色都扔掉
-  assert.deepEqual(L.clean({ name: { style: 'neon', font: '}EVIL{', a: 'EVIL', b: { EVIL: 1 } } }), { name: { style: 'neon' } })
+  assert.deepEqual(L.clean({ name: { style: 'proxy', font: '}EVIL{', a: 'EVIL', b: { EVIL: 1 } } }), { name: { style: 'proxy' } })
   for (const body of ['', '{', '"x"EVIL', 'EVIL']) assert.equal((await put(JIA, body)).status, 400)
   assert.equal((await put(JIA, 'null')).status, 400)
   const many = Array.from({ length: 13 }, () => ({ a: '#ffffff', b: '#ffffff' }))
@@ -151,7 +151,7 @@ test('谁优先归管理社区的人，标签和渐变归管身份组的人', as
 })
 
 test('身份组优先只写给那一个社区，默认什么都不写', () => {
-  const dressed = [[JIA, { name: { style: 'anime' } }], [YI, { name: full(0).name }]]
+  const dressed = [[JIA, { name: { style: 'astral' } }], [YI, { name: full(0).name }]]
   const plain = L.css(dressed), one = L.css(dressed, [[GUILD, { over: 'role' }], [OTHER, {}]])
   assert.ok(!plain.includes('--bb-fill:none'))
   const added = one.split('\n').filter(x => !plain.includes(x))
@@ -173,10 +173,10 @@ test('没人选的套系不进样式，同一套只写一遍', () => {
 })
 
 test('一套不超过 5 个颜色，画的时候也只用这几个', () => {
-  for (const [k, { colors, motifs, frame, plate, effect, title }] of Object.entries(L.sets)) {
-    assert.ok(Object.keys(colors).length <= 5, k); assert.ok(Object.keys(motifs).length >= 6 && Object.keys(motifs).length <= 8, k)
-    const used = new Set(JSON.stringify([motifs, frame, plate, effect, title]).toLowerCase().match(/(?<=#|%23)[0-9a-f]{6}\b/g))
-    assert.deepEqual([...used].filter(c => !Object.hasOwn(colors, '#' + c)), [], k)
+  for (const [k, { colors, frame, plate, effect, title }] of Object.entries(L.sets)) {
+    assert.ok(Object.keys(colors).length <= 5, k);
+    const used = new Set(JSON.stringify([frame, plate, effect, title]).toLowerCase().match(/(?<=#|%23)[0-9a-f]{6}\b/g))
+    assert.deepEqual([...used].filter(c => !Object.keys(colors).some(x => x.toLowerCase() === '#' + c)), [], k)
   }
 })
 
@@ -188,13 +188,13 @@ test('图标只认名单里的', async () => {
 
 test('没有循环动画，减少动态效果时不动', () => {
   const all = L.css(everyone, [[GUILD, fullGuild]])
-  assert.ok(!/infinite|iteration/.test(all))
+  assert.deepEqual([...new Set(all.match(/animation:[^;}]*infinite[^;}]*/g))], ['animation:bb-breath .9s ease-in-out infinite alternate']) // 只有说话时的呼吸，下面查它
   for (const [k, effect] of Object.entries(L.effects)) for (const m of effect.matchAll(/([^{}]*)\{[^{}]*animation/g))
     assert.match(m[1], /::(before|after)$/, `${k} 动的不是那几层，减少动态效果时停不住`)
-  for (const k of L.packs) { // 头像框只在悬停和说话时动，而且要系统没关动效；特效动的是上面那几层
-    const css = L.css([[JIA, { frame: k, effect: k }]]), [frame] = css.match(/@media\(prefers-reduced-motion:no-preference\)\{html:not\(\.reduced-motion\) &:is\(:hover,[^{]*\{[^@]*/g)
-    assert.equal((frame.match(/animation:/g) || []).length, 2, k)
+  for (const k of L.packs) { // 头像框只有光在动，说话时才呼吸，而且要系统没关动效；特效动的是上面那几层
+    const css = L.css([[JIA, { frame: k, effect: k }]]), [frame] = css.match(/@media\(prefers-reduced-motion:no-preference\)\{html:not\(\.reduced-motion\) &\{&::before\{transition:[^}]*\}&:is\(\[class\*="Speaking"\][^{]*\{animation:bb-breath[^}]*\}/g)
     const rest = css.replace(frame, '')
+    assert.ok(!/bb-breath \.|transition/.test(rest), k)
     for (const m of rest.matchAll(/([^{}]*)\{[^{}]*animation:/g)) assert.match(m[1], /::(before|after)$/, k)
     assert.ok(!/animation|transition/.test(L.css([[JIA, { plate: k, name: { style: k } }]])), k)
   }
@@ -242,4 +242,15 @@ test('每一款都有名字和一句说明，没有两款说得一样', () => {
   assert.deepEqual(keys('looks/rings.js', 'tunes'), Object.keys(names.tunes))
   for (const k of ['frames', 'plates', 'effects']) assert.ok(Object.keys(L[k]).length + L.packs.length > 10, k)
   for (const k of L.packs) assert.ok(L.sets[k].name && L.sets[k].note, k)
+})
+
+test('套系用到的插画都在，Windows 应用里写的是完整网址', async () => {
+  for (const k of L.packs) {
+    const sheet = L.css([[JIA, { frame: k, plate: k, effect: k }]]), art = [...sheet.matchAll(/url\("\/easy\/looks\/art\/([\w-]+\.webp)"\)/g)].map(m => m[1])
+    assert.ok(art.includes(`frame-${k}.webp`), k)
+    for (const file of art) assert.ok(readFileSync(new URL('easy/looks/art/' + file, import.meta.url)).length < 40000, file)
+  }
+  disk.clear(); await put(JIA, pack(0))
+  const app = JSON.parse((await send(null, 'discovery')).text).app_public.branding.custom_css
+  assert.ok(app.includes('url("https://app.example/easy/looks/art/') && !app.includes('url("/easy/'))
 })

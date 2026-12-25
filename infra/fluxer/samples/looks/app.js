@@ -2,7 +2,6 @@
 // 页面上的记号和 Fluxer 里的一样，所以生效的是 css() 生成的同一份样式。
 import { badges, icons, sets, add, css } from '../../easy/looks/looks.js';
 import * as names from '../../easy/looks/names.js';
-import redo from './redo.js';
 
 const people = [], guilds = []; // 每一格是一个假的人
 const ink = { a: '#e2b36a', b: '#7fc4b4' };
@@ -28,52 +27,28 @@ const cast = Object.keys(looks), who = i => cast[i % cast.length];
 
 /* 社区：标签、渐变身份组、谁的颜色优先 */
 guilds.push(['1', { tag: { text: '开黑', mark: 'peak', color: '#c8a96e' } }], ['2', { tag: { text: 'CHESS', mark: 'cross', color: '#8fb0d8' } }], ['3', { roles: [{ a: '#d9705f', b: '#f0c98a' }, { a: '#5f93d9', b: '#7fe0b8', c: '#b48cf0' }] }], ['4', { over: 'role' }]);
-/* 1 到 4：四套风格。先是元素表，再是用它拼出来的四样，深色和浅色各一份 */
-const curve = e => { // 曲线照浏览器自己算的画，不另外算一遍
-  const run = new Animation(new KeyframeEffect(null, null, { duration: 1000, easing: e, fill: 'both' })), at = t => { run.currentTime = t; return run.effect.getComputedTiming().progress; };
-  return `<svg viewBox="-4 -14 128 68" aria-hidden="true"><path d="M0 40H120M0 0H120"/><path d="M${Array.from({ length: 121 }, (_, i) => `${i} ${(40 - at(i / .12) * 40).toFixed(2)}`).join('L')}"/></svg>`;
+/* 四套动漫风，一套一列，一屏看全；上面是深色界面，下面是浅色界面 */
+bench($('.console'), $('#say'));
+const loud = []; // 跟着测试声亮的头像
+const part = (label, ...inside) => box('figure', '', ...inside, el('figcaption', '', label));
+const online = (who, id, by) => { const row = member(who, id, by); row.firstChild.append(el('i', 'online')); return row; };
+const voices = (who, id) => { const [follow, breath] = [0, 1].map(() => pic(who, id, 40)); loud.push(follow); breath.classList.add('isSpeaking'); return box('div', 'voices', follow, breath, called(id, who)); };
+const column = (k, who, latin, long, words) => {
+  const s = sets[k], id = wear({ frame: k, plate: k, effect: k, name: { style: k } }), hero = pic(who, id, 128); loud.push(hero);
+  const hues = box('p', 'hues', ...Object.entries(s.colors).map(([hex, name]) => { const e = Object.assign(el('i'), { title: `${name} ${hex}` }); e.style.background = hex; return e; }));
+  return box('div', 'look', box('div', 'title', el('h3', '', s.name), el('small', '', latin), hues),
+    part('128px，跟着测试声亮', hero), part('语音 40px，右边是 Fluxer 里说话时', voices(who, id)),
+    part('聊天 32px', ...words.map(w => { const e = said(who, id, w); e.firstChild.style.setProperty('--s', '32px'); return e; })),
+    part('成员名单，下面是长名字', box('div', 'rows', online(who, id), online(long, id, who))), part(`资料卡，点一下再看一遍。${s.move}`, card(who, id)));
 };
-const wall = (k, who, id, shade) => box('div', `wall ${shade}`,
-  box('figure', '', box('div', 'pair', pic(who, id, 120), pic(who, id, 40), pic(who, id, 32)), el('figcaption', '', '头像框 · 120、40、32px')),
-  box('figure', '', card(who, id), el('figcaption', '', '资料卡特效')),
-  box('figure', '', member(who, id), el('figcaption', '', '铭牌，叠着徽章')),
-  box('figure', '', called(id, who), el('figcaption', '', '名字')));
-for (const [i, [k, title, who, badge]] of [['anime', '动漫', '小雨 Rain', 'star'], ['cool', '帅气', 'Kevin 凯', 'slash'], ['neon', '霓虹', '阿哲 Zhe', 'wave'], ['sakura', '樱花日式', '小满 Mandy', 'moon']].entries()) {
-  add(k, (await import(`../../easy/looks/sets/${k}.js`)).default);
-  const s = sets[k], id = wear({ frame: k, plate: k, effect: k, name: { style: k }, badge }), section = box('section', 'set');
-  section.id = k;
-  const colors = box('ul', 'colors', ...Object.entries(s.colors).map(([hex, name]) => { const li = box('li', '', el('i'), el('span', '', name), el('code', '', hex)); li.firstChild.style.background = hex; return li; }));
-  const motifs = box('ul', 'motifs', ...Object.entries(s.motifs).map(([name, art]) => { const li = box('li', '', el('i'), el('span', '', name)); li.firstChild.style.background = `${art} center/78% no-repeat ${s.ink}`; return li; }));
-  const word = called(wear({ name: { style: k } }), who), dot = el('i', 'dot'), move = box('button', 'move', el('span', 'curve', curve(s.ease)), dot, el('small', '', `${s.time} 秒。${s.move}`));
-  Object.assign(move, { type: 'button', title: '再看一遍', onclick: () => dot.animate({ left: ['0%', '100%'] }, { duration: s.time * 1000, easing: s.ease }) });
-  section.append(
-    box('div', 'title', el('b', '', i + 1), el('h2', '', title), el('p', '', s.note)),
-    box('div', 'sheet dark', box('div', '', el('h3', '', `${Object.keys(s.colors).length} 个颜色`), colors), box('div', '', el('h3', '', `${Object.keys(s.motifs).length} 个母题`), motifs),
-      box('div', '', el('h3', '', '字'), word, el('small', '', s.title.say)), box('div', '', el('h3', '', '动法'), move)),
-    box('div', 'walls', wall(k, who, id, 'dark'), wall(k, who, id, 'light')));
-  $('#sets').append(section);
-}
-
-/* 三套重做的方向，两个并排；下面和樱花、旧的一套摆在一起 */
-const long = '一二三四五六七八九十'.repeat(3) + '一二';
-const outfit = k => wear({ frame: k, plate: k, badge: 'star' });
-const board = (who, id, shade) => box('div', `wall ${shade}`, box('div', 'pair', pic(who, id, 120), pic(who, id, 40), pic(who, id, 32)), box('div', 'rows', member(who, id), member(long, id, who)));
-for (const { of, title, who, ways } of redo) {
-  const ids = {}, section = box('section', 'set redo long');
-  section.id = 'redo-' + of;
-  for (const { k } of ways) { add(k, (await import(`./sets/${k}.js`)).default); ids[k] = outfit(k); }
-  const way = ({ k, motif, light, refs }, i) => { const s = sets[k]; return box('div', 'way', el('h3', '', `方向 ${'AB'[i]} · ${s.name}`), board(who, ids[k], 'dark'), board(who, ids[k], 'light'),
-    box('dl', '', ...[['母题', motif], ['材质和光', light], ['动法', `${s.move}，${s.time} 秒。系统关了动画就不动。`]].flatMap(([t, d]) => [el('dt', '', t), el('dd', '', d)]),
-      el('dt', '', '颜色'), box('dd', 'hues', ...Object.entries(s.colors).map(([hex, name]) => { const e = box('span', '', el('i'), name); e.firstChild.style.background = hex; return e; })),
-      el('dt', '', '参考'), box('dd', '', ...refs.map(([name, href, took]) => box('p', '', Object.assign(el('a', '', name), { href, target: '_blank', rel: 'noreferrer' }), '：' + took))))); };
-  const beside = [...ways.map(({ k }) => [sets[k].name, ids[k], who]), ['樱花（保留）', outfit('sakura'), who], ['现在的' + title, outfit(of), who]];
-  section.append(box('div', 'title', el('b'), el('h2', '', title + ' · 重做的两个方向'), el('p', '', '还没定，选一个再做全套')), box('div', 'ways', ...ways.map(way)),
-    ...['dark', 'light'].map(shade => box('div', `beside wall ${shade}`, ...beside.map(([name, id, who]) => box('figure', '', pic(who, id, 96), member(who, id), el('figcaption', '', name))))));
-  $('#sets').append(section);
-}
+const cards = [['sakura', '小满 Mandy', 'SAKURA', '春风十里不如你呀小满同学', ['樱花开了，周末去看吗', '我带相机']], ['astral', 'Kevin 凯', 'ASTRAL', '星河滚烫你是人间理想型', ['今晚有流星雨', '十点上线一起看']],
+  ['proxy', '阿哲 Zhe', 'NEON PROXY', '新艾利都第一绳匠兼店长', ['录像带到货了', '老地方见']], ['dossier', '小雨 Rain', 'DOSSIER', '罗德岛战术规划部值班干员', ['作战记录整理好了', '03:20 集合']]];
+for (const [k] of cards) add(k, (await import(`../../easy/looks/sets/${k}.js`)).default);
+for (const shade of ['dark', 'light']) $('#sets').append(box('div', `looks long ${shade}`, ...cards.map(c => column(...c))));
+$('#sets').addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; c.classList.add('again'); void c.offsetWidth; c.classList.remove('again'); });
+live.push(() => { for (const e of loud) speak(e, voice.level); });
 
 /* 素色的头像框 */
-bench($('.console'), $('#say'));
 const still = [];
 fill('#frames .dozen', Object.fromEntries(Object.entries(frameNames).map(([k, [name, , note]]) => [k, [name, note]])), (k, i) => {
   const small = pic(who(i), wear({ frame: k }), 40); still.push(small);
@@ -107,7 +82,7 @@ $('#club .dozen').append(
   cell(called(wear({ tag: '1', name: { style: 'split', font: 'serif', ...ink } }), '大刘'), ['标签和名字样式', '标签不跟着变']),
   cell(group('#d9705f', '开黑队长'), ['两色渐变', '身份组的名字']),
   cell(group('#5f93d9', '棋友 Chess'), ['三色渐变', '身份组的名字']),
-  ...['neon', 'sakura'].flatMap(k => ['3', '4'].map(guildId => { const e = called(wear({ name: { style: k } }), '大刘 Liu', { guildId }); e.style.color = guildId === '3' ? '#9a9fa8' : '#5f93d9'; return cell(e, guildId === '3' ? ['名字样式优先', '默认。用自己选的颜色'] : ['身份组优先', '颜色换成身份组的蓝，字体和画法留着']); })));
+  ...['proxy', 'sakura'].flatMap(k => ['3', '4'].map(guildId => { const e = called(wear({ name: { style: k } }), '大刘 Liu', { guildId }); e.style.color = guildId === '3' ? '#9a9fa8' : '#5f93d9'; return cell(e, guildId === '3' ? ['名字样式优先', '默认。用自己选的颜色'] : ['身份组优先', '颜色换成身份组的蓝，字体和画法留着']); })));
 
 /* 徽章 */
 const shape = (k, size) => `<svg class="badge" style="width:${size}px;height:${size}px" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" stroke="none" d="${badges[k]}"/></svg>`;
