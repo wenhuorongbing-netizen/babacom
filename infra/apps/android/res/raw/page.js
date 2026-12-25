@@ -18,7 +18,7 @@
       const m = JSON.parse(data)
       if ('may' in m) { Note.permission = m.may ? 'granted' : 'denied'; asks.splice(0).forEach(f => f(Note.permission)) }
       if (m.click) notes.get(m.click)?.dispatchEvent(new Event('click', { cancelable: true }))
-      if ('answer' in m) document.querySelectorAll('[data-incoming-call] button')[m.answer ? 1 : 0]?.click()
+      if ('answer' in m) document.querySelectorAll(card + ' button')[m.answer ? 1 : 0]?.click()
     }
     early.splice(0).forEach(tell)
   })
@@ -47,11 +47,12 @@
   // Fluxer 先走 service worker。让它失败，就会改用上面这个
   if (window.ServiceWorkerRegistration) ServiceWorkerRegistration.prototype.showNotification = () => Promise.reject(new Error('BabaCom'))
 
-  // 来电：Fluxer 的网页版不发通知，只响铃和弹一张卡片，所以看卡片在不在
+  // 来电：Fluxer 的网页版不发通知，只响铃和弹一张卡片，所以看卡片在不在。
+  // 对方不打了，卡片先标上 inert 再退场；锁屏时退场动画走不完，卡片会一直留着，所以 inert 的不算
+  const card = '[data-incoming-call]:not([inert])'
   let ringing = null
   new MutationObserver(() => {
-    const card = document.querySelector('[data-incoming-call]')
-    const who = card && (card.querySelector('bdi')?.textContent || '有人')
+    const e = document.querySelector(card), who = e && (e.querySelector('bdi')?.textContent || '有人')
     if (who !== ringing) tell({ ring: ringing = who })
-  }).observe(document, { childList: true, subtree: true })
+  }).observe(document, { childList: true, subtree: true, attributeFilter: ['inert'] })
 })()
