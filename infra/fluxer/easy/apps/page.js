@@ -48,17 +48,26 @@ async function rooms() {
   mine.rooms.sort((a, b) => b.size - a.size);
   drawRooms();
 }
+const key = (at, className, label, onclick, more) => { const e = h('button', { type: 'button', className, onclick, ...more }, label); e.dataset.at = at; return e; };
+function ask(at, yes) {
+  asking = yes && at;
+  drawRooms();
+  $(`[data-at="${yes ? 'no' : 'del'} ${at}"]`).focus();
+}
+function line({ at, size, moved }) {
+  const name = where(at.split('/')), big = mine.size(size);
+  if (at === asking) return h('li', { className: 'ask' }, h('p', {}, `删掉“${name}”？删了找不回来，在玩的人也会退出。备份只有管理员能用。`),
+    key('no ' + at, 'word', '留着', () => ask(at)), key('yes ' + at, 'main', '删掉', () => remove(at)));
+  const when = new Date(moved).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
+  return h('li', {}, key('open ' + at, 'word', h('span', {}, name, h('small', {}, `${big}，上次有人动 ${when}`)), () => play(...at.split('/')), { title: '打开看看' }),
+    key('del ' + at, 'word', '删除', () => ask(at, true), { ariaLabel: `删除${name}，${big}` }));
+}
 function drawRooms() {
-  const { size, used, most, rooms: all } = mine, saves = used - all.reduce((n, r) => n + r.size, 0), had = document.activeElement.dataset.at;
+  const { size, used, most, rooms: all } = mine, saves = used - all.reduce((n, r) => n + r.size, 0);
+  const had = document.activeElement.dataset.at; // 重画会丢焦点，画完还给它
   $('#used').textContent = `已用 ${size(used)}，最多 ${size(most)}${saves ? `。其中存档 ${size(saves)}，不能在这里删` : ''}`;
-  const b = (at, className, label, onclick, more) => { const e = h('button', { type: 'button', className, onclick, ...more }, label); e.dataset.at = at; return e; };
-  $('#rooms ul').replaceChildren(...[...all.slice(0, 100).map(({ at, size: n, moved }) => {
-    const name = where(at.split('/')), ask = to => { asking = to; drawRooms(); $(`[data-at="${to ? 'no' : 'del'} ${at}"]`).focus(); };
-    return at === asking ? h('li', { className: 'ask' }, h('p', {}, `删掉“${name}”？删了找不回来，在玩的人也会退出。备份只有管理员能用。`),
-      b('no ' + at, 'word', '留着', () => ask()), b('yes ' + at, 'main', '删掉', () => remove(at)))
-      : h('li', {}, b('open ' + at, 'word', h('span', {}, name, h('small', {}, `${size(n)}，上次有人动 ${new Date(moved).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })}`)), () => play(...at.split('/')), { title: '打开看看' }),
-        b('del ' + at, 'word', '删除', () => ask(at), { ariaLabel: `删除${name}，${size(n)}` }));
-  }), all.length > 100 && h('li', {}, `还有 ${all.length - 100} 间小的，删掉上面的就会列出来`), !all.length && h('li', {}, '还没有。谁走第一步，房间就算谁开的。')].filter(Boolean));
+  const more = all.length ? all.length > 100 && `还有 ${all.length - 100} 间小的，删掉上面的就会列出来` : '还没有。谁走第一步，房间就算谁开的。';
+  $('#rooms ul').replaceChildren(...all.slice(0, 100).map(line), ...more ? [h('li', {}, more)] : []);
   $('#rooms').hidden = false;
   if (had) $(`[data-at="${had}"]`)?.focus();
 }
