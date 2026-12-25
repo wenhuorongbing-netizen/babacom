@@ -8,6 +8,8 @@ const DAY = 864e5;
 const OP = 4096, LOG = 1 << 20, SAVE = 1 << 19;   // 一步、一个房间、一份存档或快照最多多少字节
 const STEPS = 1000;                               // 攒了这么多步，或者四分之一个房间，就该压成快照
 const DISK = 512 << 20;                           // 全部加起来
+const OWN = +process.env.OWN || 32 << 20;         // 一个成员：他开的房间和他的存档一共
+const BLOCK = 4096;                               // 再小的文件也占硬盘这么多，每个文件多算这些
 const BURST = 40, PER_SECOND = 20, STREAMS = 8;   // 每个人：一下子最多几个请求、之后每秒几个、同时开几个房间
 const BEAT = 4000, LIFE = +process.env.LIFE || 600e3; // 多久发一次心跳；一条连接最多活多久，到点重连时重新查权限
 const TRUST = 60e3;                               // 查过的身份和权限用多久，假令牌也记这么久
@@ -72,7 +74,22 @@ function spend(id) {
 const ROOMS = path.join(DATA, 'rooms'), SAVES = path.join(DATA, 'saves');
 for (const d of [ROOMS, SAVES]) fs.mkdirSync(d, { recursive: true });
 let disk = 0;
-for (const d of [ROOMS, SAVES]) for (const f of fs.readdirSync(d)) disk += fs.statSync(path.join(d, f)).size;
+const used = new Map(); // 用户 → 占了多少
+function grow(id, n) { disk += n; if (id) used.set(id, (used.get(id) || 0) + n); }
+function fits(id, n) {
+  if (n > 0 && id && (used.get(id) || 0) + n > OWN) throw new No(402);
+  if (n > 0 && disk + n > DISK) throw new No(507);
+}
+// 这个文件算谁的。房间算走第一步的那个人的，写在第一行里
+function owner(d, f) {
+  if (d === SAVES) return f.split('~')[1];
+  const b = Buffer.alloc(512), fd = fs.openSync(path.join(d, f));
+  try { return JSON.parse(b.toString('utf8', 0, fs.readSync(fd, b)).split('\n')[0]).by; } catch {} finally { fs.closeSync(fd); }
+}
+for (const d of [ROOMS, SAVES]) for (const f of fs.readdirSync(d)) {
+  if (f.endsWith('.new')) fs.unlinkSync(path.join(d, f)); // 写到一半断电留下的
+  else grow(owner(d, f), fs.statSync(path.join(d, f)).size + BLOCK);
+}
 
 function manifest(app) {
   try { return JSON.parse(fs.readFileSync(path.join(APPS, app, 'manifest.json'), 'utf8')); } catch { throw new No(404); }
@@ -94,7 +111,7 @@ function room(app, setup, id) {
 // 从文件里的字读出房间现在的样子。till：只读到第几步
 function read(text, till = Infinity) {
   const lines = text.split('\n'), snap = JSON.parse(lines[1] || '{}').snap;
-  const r = { head: lines[0], rules: JSON.parse(lines[0]).rules, count: 0, at: 0, moved: 0, seats: [], ids: [], ...snap };
+  const { rules, by } = JSON.parse(lines[0]), r = { head: lines[0], rules, by, count: 0, at: 0, moved: 0, seats: [], ids: [], ...snap };
   r.base = r.count;                                                // 压到第几步，没压过是 0
   r.skip = snap ? 3 : 1;                                           // 前面几行不是步
   r.size = Buffer.byteLength(text);
@@ -126,16 +143,19 @@ function add(r, me, id, what) {
   const mine = me.id + ' ' + id;
   if (r.ids.has(mine)) return r.ids.get(mine); // 重发的，已经记过
   allow(r, me, what);
+  if (!r.count) { r.by = me.id; r.head = JSON.stringify({ ...JSON.parse(r.head), by: me.id }); }
   return put(r, { id, by: me.id, name: me.name, ...what });
 }
 function put(r, what) {
   const o = { n: r.count + 1, at: Math.max(r.at, Date.now()), r: randomInt(2 ** 32), ...what }; // 时间只往前走
   const line = JSON.stringify(o) + '\n', text = r.count ? line : r.head + '\n' + line, size = Buffer.byteLength(text);
   if (r.size + size > LOG && !what.rules) throw new No(409); // 满了也要能升级
-  if (disk + size > DISK) throw new No(507);
+  const more = r.count ? size : size + BLOCK;
+  fits(what.by === r.by && r.by, more); // 开房间的人占满了，只拦他，别人在这里照常
   // 先记下来再发出去。写一半失败就退回原样。
   try { fs.appendFileSync(r.file, text); } catch { try { fs.truncateSync(r.file, r.size); } catch {} throw new No(507); }
-  r.size += size; disk += size;
+  r.size += size;
+  grow(r.by, more);
   mark(r, o);
   tell(r, line);
   return o.n;
@@ -193,7 +213,7 @@ function shrink(r, { n, state }) {
   const size = Buffer.byteLength(whole);
   if (size >= r.size) throw new No(413); // 局面比那些步还大，压了也没用
   try { fs.writeFileSync(r.file + '.new', whole); fs.renameSync(r.file + '.new', r.file); } catch { throw new No(507); }
-  disk += size - r.size;
+  grow(r.by, size - r.size);
   Object.assign(r, read(whole));
 }
 
@@ -240,11 +260,11 @@ function save(app, me, { version, data }) {
   if (version !== old.version) throw new No(409); // 另一台设备先存了
   if (data === undefined) throw new No(400);
   const text = JSON.stringify({ version: version + 1, data, at: Date.now() });
-  const more = Buffer.byteLength(text) - (old.version ? fs.statSync(file).size : 0);
-  if (more > 0 && disk + more > DISK) throw new No(507);
+  const more = Buffer.byteLength(text) - (old.version ? fs.statSync(file).size : -BLOCK);
+  fits(me.id, more);
   fs.writeFileSync(file + '.new', text);
   fs.renameSync(file + '.new', file);
-  disk += more;
+  grow(me.id, more);
   return { version: version + 1 };
 }
 
@@ -303,7 +323,7 @@ setInterval(() => { // 忘掉没人用的
 function sweep() { // 删掉很久没人动的房间，存档不删
   for (const f of fs.readdirSync(ROOMS)) {
     const s = fs.statSync(path.join(ROOMS, f));
-    if (Date.now() - s.mtimeMs > IDLE && !rooms.has(f)) { fs.unlinkSync(path.join(ROOMS, f)); disk -= s.size; }
+    if (Date.now() - s.mtimeMs > IDLE && !rooms.has(f)) { grow(owner(ROOMS, f), -s.size - BLOCK); fs.unlinkSync(path.join(ROOMS, f)); }
   }
 }
 sweep();

@@ -10,6 +10,7 @@
 | `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是几个网页共用的设计元素；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)。需求见 [PRD](../../docs/PRD.md) |
 | `easy.conf`、`looks-server.js` | 上面这些网页的 nginx 设置，和“打扮”的读和存 |
 | `easy/apps/`、`apps-server.js`、`apps-pack.mjs`、`apps-test/` | [小程序](#小程序)：网页和接口、服务器上的中继、打包、测试 |
+| `backup-apps.sh`、`fluxer-backup-apps.*` | 每天[备份](#常用命令)小程序的房间和存档 |
 | `login.conf`、`login-server.js`、`login.env.example` | [Discord 登录](#discord-登录)服务的 nginx 设置、代码和配置模板 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 
@@ -218,15 +219,15 @@ await run('game/index.html')
 
 **它在哪里跑：** 没有来源的沙箱框，读不到登录、cookie 和存储，也发不了网络请求，图片和声音只能用包里的。**但它仍能用 WebRTC 和域名查询把看到的东西递出去**（Chrome 里实测，关不掉），所以只放我们看过代码的小程序，让成员自己上传之前要先解决。每 2 秒问它一次，约 10 秒不回答就关掉。`style/tokens.css` 和 `parts.css` 已经加好。老人版里 `1rem` 是 20px，别的地方是 14.5px，所以字号用 `rem`。
 
-**上限：** 一步 4 KB，一个房间 1 MB，一份存档或快照 512 KB，全部 512 MB；每人每秒 20 个请求、同时 8 个房间。90 天没人动的房间会删，存档不删。关网页那一刻发出的存档，超过 60 KB 的浏览器不保证送到。
+**上限：** 一步 4 KB，一个房间 1 MB，一份存档或快照 512 KB，一个成员 32 MB，全部 512 MB；每人每秒 20 个请求、同时 8 个房间。90 天没人动的房间会删，存档不删。一个成员占的是他走了第一步的房间，加上他的存档，每个文件多算 4 KB。占满了，他开不了新房间，在自己开的房间里走不了，存档不能再变大，只有他看到原因（402）；别人在他开的房间里照常，他在别人开的房间里也照常。关网页那一刻发出的存档，超过 60 KB 的浏览器不保证送到。
 
 **链接：** `/easy/apps/#<名字>/<玩法>/<频道号>-<房间名>`，不写最后一段就用那条消息当房间。单人的没有最后一段，点了直接开，也不往频道里发消息。看不到那个频道的人进不去。中继拿登录令牌问 Fluxer“这是谁”，令牌不保存，也不写日志；权限记住 1 分钟，开着的连接最多 10 分钟重查一次。假令牌也记 1 分钟，这段时间不再去问；同一个地址连着 20 个假的，1 分钟内没见过的令牌都不替它问，见过的照常。
 
-**装：** 先在 `/opt/fluxer-trial` 里执行 `install -d -m 700 -o 101 -g 101 apps-data`，再传 `easy/`、`easy.conf`、`apps-server.js`、`compose.override.yaml`，`up -d` 后重启 `easy` 容器。nginx 里 `sub_filter` 那行加上 `loader.js`，删掉它聊天里的入口就没了。房间和存档在 `apps-data/`，**不在每日备份里**。
+**装：** 先在 `/opt/fluxer-trial` 里执行 `install -d -m 700 -o 101 -g 101 apps-data`，再传 `easy/`、`easy.conf`、`apps-server.js`、`compose.override.yaml`，`up -d` 后重启 `easy` 容器。nginx 里 `sub_filter` 那行加上 `loader.js`，删掉它聊天里的入口就没了。房间和存档在 `apps-data/`，备份另外装，见[常用命令](#常用命令)。
 
 **测：** `node --test apps-test/*.test.mjs`。`apps-test/naughty/` 是故意捣乱的小程序，`apps-test/idle/` 是试 `webgame.js` 的小网页游戏，都只在测试站用，不要放进 `easy/apps/`。
 
-已知限制：这一轮没做 Windows 和手机应用，那里只是一条普通链接。Chrome 把沙箱框放在另一个进程，小程序死循环不卡聊天；别的浏览器没试过，可能会卡住整个网页。卡死过一次后，要等最多 12 秒才能再开。座位空着时，能看这个频道的人都能坐；坐下的人能把房间写满，也能报错的哈希，让房间压不了。只有一个玩的人在场时，他能交一份假的局面，中继看不出来。
+已知限制：这一轮没做 Windows 和手机应用，那里只是一条普通链接。Chrome 把沙箱框放在另一个进程，小程序死循环不卡聊天；别的浏览器没试过，可能会卡住整个网页。卡死过一次后，要等最多 12 秒才能再开。座位空着时，能看这个频道的人都能坐；坐下的人能把房间写满，也能报错的哈希，让房间压不了。只有一个玩的人在场时，他能交一份假的局面，中继看不出来。占满了的人不能自己删房间，要等 90 天，或者请管理员删掉文件再重启 `apps` 容器；别人在他开的房间里走得多，也算他的。
 
 ## Discord 登录
 
@@ -288,13 +289,22 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 
 每天北京时间 07:00 自动备份，留 3 份，放在数据卷的 `backups/`。备份里有全部密钥，不要外传。**备份不含图片和文件**，它们只在 R2 里有一份。备份和数据在同一块硬盘上，**还没有异地副本**，硬盘坏了会一起丢。手动备份不会自动清理，用完要自己删。
 
+Fluxer 的备份里没有小程序的房间和存档。它们由 `backup-apps.sh` 每天 07:15 打成一个包，留 3 份，放在 `/opt/fluxer-trial/apps-backups/`，同样没有异地副本。装：把 `backup-apps.sh` 传到 `/opt/fluxer-trial`（权限 700），两个 `fluxer-backup-apps.*` 传到 `/etc/systemd/system/`，再执行：
+
+```sh
+systemctl daemon-reload && systemctl enable --now fluxer-backup-apps.timer
+systemctl start fluxer-backup-apps.service && journalctl -u fluxer-backup-apps.service -n 3    # 马上备份一次，看结果
+```
+
+恢复：先停掉 `apps` 容器，把现在的 `apps-data` 改个名字留着，用 root 在 `/opt/fluxer-trial` 里执行 `tar --numeric-owner -xpzf apps-backups/<包>`，再启动。备份以后走的步和存的档会没有，开着的网页要重新打开。
+
 恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
 
 升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继和 `data-flx` 记号还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
 
 ## 退回旧 BabaCom
 
-1. 停掉本目录的服务：`docker compose -f compose.yaml -f compose.override.yaml stop`，再执行 `systemctl disable --now fluxer-check.timer fluxer-backup-offsite.timer`，否则它们会一直报错。GitHub 上的 monitor 工作流也要停用。
+1. 停掉本目录的服务：`docker compose -f compose.yaml -f compose.override.yaml stop`，再执行 `systemctl disable --now fluxer-check.timer fluxer-backup-offsite.timer fluxer-backup-apps.timer`，否则它们会一直报错。GitHub 上的 monitor 工作流也要停用。
 2. 在 `/opt/nch/Web/deploy/nginx.conf` 里，只把 `app.beidi.games` 的 443 那一段换成 `nginx.conf.before-fluxer-trial-20261222` 里的同一段。**不要整份写回**：2026-12-24 核对时两份已经差 374 行，旧的那份没有 `cinema.beidi.games`，写回去会弄坏别的网站。先备份，用 `cat` 写回，不要用 `mv`，否则容器看不到改动。再执行 `docker exec web-web-1 nginx -t`，通过后才执行 `docker exec web-web-1 nginx -s reload`。
 3. 在 `/etc/letsencrypt/renewal-hooks/deploy/` 里删掉 `restart-coturn-on-renew.sh`，再放回旧的：`cp -p /opt/fluxer-trial/restart-livekit-on-renew.sh.before-fluxer-20261222 /etc/letsencrypt/renewal-hooks/deploy/restart-livekit-on-renew.sh`。
 4. 启动旧服务和它的备份：

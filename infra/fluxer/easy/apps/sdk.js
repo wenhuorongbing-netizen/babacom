@@ -35,7 +35,7 @@ function freeze(x) {
   return x;
 }
 
-const WHY = { 0: '网不通，没存上', 409: '另一台设备先存了，请重新读', 413: '存档太大了', 507: '服务器存不下了' };
+const WHY = { 0: '网不通，没存上', 402: '你占的地方满了', 409: '另一台设备先存了，请重新读', 413: '存档太大了', 507: '服务器存不下了' };
 
 export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
   const asks = new Map();

@@ -36,7 +36,7 @@ export async function saves({ load, save }, say, ask) {
         for (let other, seen; other = await load(), ![id, seen].includes(other.data.id); seen = other.data.id) await ask(other, local);
         wait = 0;
       } catch (e) {
-        wait = [401, 413, 507].includes(e.status) ? 3e4 : 5e3;
+        wait = [401, 402, 413, 507].includes(e.status) ? 3e4 : 5e3;
         say(e.status ?? 0);
       }
     }

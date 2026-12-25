@@ -36,12 +36,12 @@ for (const [app, m] of Object.entries({ chess: JSON.parse(fs.readFileSync(new UR
 fs.copyFileSync(new URL('../easy/apps/sdk.js', import.meta.url), path.join(box, 'apps', 'sdk.js'));
 const FLUXER = 'http://127.0.0.1:' + await listen(fluxer);
 let relay, port = 0, logs = '';
-function up() {
-  relay = spawn(process.execPath, ['--max-old-space-size=24', new URL('../apps-server.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')], { env: { ...process.env, DATA: path.join(box, 'data'), APPS: path.join(box, 'apps'), FLUXER, PORT: String(port) } });
+function up(more) {
+  relay = spawn(process.execPath, ['--max-old-space-size=24', new URL('../apps-server.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')], { env: { ...process.env, DATA: path.join(box, 'data'), APPS: path.join(box, 'apps'), FLUXER, PORT: String(port), ...more } });
   relay.stderr.on('data', d => { logs += d; process.stderr.write(d); });
   return new Promise((ok, bad) => relay.on('exit', bad).stdout.on('data', d => { logs += d; const p = String(d).match(/中继在 (\d+)/); if (p) ok(port = +p[1]); }));
 }
-const again = async () => { relay.kill(); await new Promise(r => relay.on('exit', r)); await up(); };
+const again = async more => { relay.kill(); await new Promise(r => relay.on('exit', r)); await up(more); };
 await up();
 
 // 站在客户端和中继中间：能断线，能吃掉回音
@@ -454,4 +454,44 @@ test('说得太多的小程序会被报告', async () => {
   for (let i = 0; i < 300; i++) c.act(i);
   await until(() => c.news.some(m => m.flood), '报告');
   c.close();
+});
+test('一个人占的地方有上限：满了只拦他，别人照常', async () => {
+  const OWN = { OWN: 20_000 }, disk = async () => JSON.parse((await call('')).value).disk;
+  const was = await disk();
+  await again(OWN);
+  assert.equal(await disk(), was, '重启后重新数，和一直记着的一样');
+  const at = n => 'room/list/main/100000000000000001-own' + n, step = async (who, n) => (await call(at(n), 'token-of-' + who, 'POST', { id: crypto.randomUUID(), do: 1 })).status;
+  const save = async (who, version, data) => (await call('save/one', 'token-of-' + who, 'PUT', { version, data })).status;
+  for (let n = 1; n <= 4; n++) assert.equal(await step('user30', n), 200);
+  assert.equal(await step('user30', 5), 402, '开不了第 5 间');
+  assert.equal(await save('user30', 0, 'x'), 402, '也不能存档');
+  assert.equal(await step('user31', 5), 200, '别人能开');
+  assert.equal(await step('user31', 1), 200, '别人在他开的房间里照常');
+  assert.equal(await step('user30', 5), 200, '他在别人开的房间里照常');
+  assert.equal(await save('user31', 0, 'x'.repeat(8000)), 200);
+  assert.equal(await save('user31', 1, 'x'.repeat(16_000)), 402);
+  assert.equal(await save('user31', 1, 'x'), 200, '变小的总能存');
+  // 只有他自己收到提示
+  const a = client('user30', 'list', 'main', list, { rest: '/100000000000000001-own1' }), b = client('user31', 'list', 'main', list, { rest: '/100000000000000001-own1' });
+  await until(() => a.state && b.state, '都进来');
+  a.act('x'.repeat(3000));
+  const lost = c => c.news.flatMap(m => m.lines ?? []).filter(l => l.lost).map(l => l.status);
+  await until(() => lost(a).length, '他知道没记下来');
+  b.act('照常');
+  await until(() => a.state.at(-1) === '照常', '别人的他也收得到');
+  assert.deepEqual([lost(a), lost(b)], [[402], []]);
+  await assert.rejects(a.sdk.save('x'), { status: 402 });
+  a.close(); b.close();
+  await again(OWN);
+  assert.equal(await step('user30', 6), 402, '重启以后还记得');
+  // 房间到期删掉，地方就还给他
+  relay.kill();
+  await new Promise(r => relay.on('exit', r));
+  const old = path.join(box, 'data', 'rooms', 'list~main~100000000000000001-own2'), long = Date.now() / 1000 - 91 * 86400;
+  fs.utimesSync(old, long, long);
+  fs.writeFileSync(old + '.new', 'half');
+  await up(OWN);
+  assert.ok(!fs.existsSync(old) && !fs.existsSync(old + '.new'));
+  assert.equal(await step('user30', 6), 200);
+  await again();
 });

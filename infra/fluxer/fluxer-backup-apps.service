@@ -1,0 +1,7 @@
+[Unit]
+Description=Back up mini program rooms and saves
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fluxer-trial/backup-apps.sh
+TimeoutStartSec=10min
