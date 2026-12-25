@@ -3,7 +3,9 @@ import './hooks.mjs';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { hashes } from '../apps-pack.mjs';
+import os from 'node:os';
+import { pathToFileURL } from 'node:url';
+import { hashes, pack } from '../apps-pack.mjs';
 
 const page = new EventTarget();
 globalThis.document = Object.assign(new EventTarget(), { hidden: false });
@@ -184,6 +186,19 @@ test('打包连子目录一起', () => {
   const names = Object.keys(hashes(new URL('idle/', import.meta.url)));
   for (const name of ['main.js', 'game/index.html', 'game/css/look.css', 'game/img/tile.png', 'vendor/webgame.js']) assert.ok(names.includes(name), name);
   assert.ok(!names.some(n => n === 'manifest.json' || n.includes('\\') || n === 'game'));
+});
+
+test('别人的游戏没取下来：清单照旧，说一句；取下来了就重算', t => {
+  const said = t.mock.method(console, 'log', () => {}), apps = pathToFileURL(fs.mkdtempSync(os.tmpdir() + '/pack-') + '/');
+  t.after(() => fs.rmSync(apps, { recursive: true }));
+  fs.mkdirSync(new URL('a/', apps));
+  fs.writeFileSync(new URL('a/main.js', apps), '1');
+  fs.writeFileSync(new URL('a/manifest.json', apps), JSON.stringify({ kind: 'solo', files: { 'game/x.js': '旧的 1', 'gone.js': '旧的 2' } }));
+  const files = () => JSON.parse([...pack(apps).values()][0]).files;
+  assert.deepEqual([Object.keys(files()), files()['game/x.js']], [['game/x.js', 'main.js'], '旧的 1'], '只有 game/ 里的照旧');
+  assert.match(said.mock.calls[0].arguments[0], /^a：没有 game\/，那 1 个文件/);
+  fs.mkdirSync(new URL('a/game/', apps));
+  assert.deepEqual(Object.keys(files()), ['main.js']);
 });
 
 test('写了 later 的：代码、字体、样式里用到的图照样先下', () => {
