@@ -181,6 +181,7 @@ const said = ids => `${each(ids, id => `[data-user-id="${id}"]`)}[data-flx^="cha
 const heading = ':is([data-flx$="name-button.display-name-click"],[data-flx$="profile-modal.user-info.span"],[data-flx$="sheet-content.username"])', title = ids => `${profile(ids)} ${heading}`;
 // 名字出现的地方：聊天、成员名单、语音列表、通话画面、私聊列表、资料卡。认头像的四处写在一起，每多一个人只多一个用户号
 const member = 'button[data-flx^="channel.member-list-item"]', tile = '[data-flx$="cursor-pointer.tile-click"]', spoken = '[data-flx^="app.voice-participant-item.participant-name"]';
+const pocket = '[data-flx$="mobile-member-list-item.member-list-item"]'; // 手机宽度的成员名单
 const named = ids => `:is(${said(ids)},:is(${member},${tile},${dm},${card}):has(${who(ids)}:is(${member} *,${tile} *,${dm} [data-flx="ui.status-aware-avatar.avatar"],header *,[data-flx$="sheet-content.avatar-container"] *)) :is([data-flx="channel.member-list-item.name"],[data-flx$="participant-name-text"],[data-flx*="dm-item-name-text"],${heading}),${voice(ids)} ${spoken})`;
 
 // 所有人的打扮：people 是 [用户号, 选项] 一对一对，guilds 是 [社区号, 标签和身份组] 一对一对。
@@ -208,7 +209,7 @@ export function css(people, guilds = []) {
 }
 // 小到 16px 的头像不画框。--bb-frame 给 ../app.js 的通话页读
 const big = '&:not([data-flx-size="16"])::after', loud = '&[class*="Speaking"]::after,[class*="Speaking"] &::after';
-const bars = ids => `:is(:is(${member},${dm}):has(${who(ids)}:is(${member} *,[data-flx="ui.status-aware-avatar.avatar"])),${voice(ids)})`;
+const bars = ids => `:is(:is(${member},${pocket},${dm}):has(${who(ids)}:is(${member} *,[data-flx="ui.status-aware-avatar.avatar"])),${voice(ids)})`;
 const framed = ids => `${who(ids)}{${big}{content:"";position:absolute;inset:-3px;box-sizing:border-box;border-radius:50%;pointer-events:none;opacity:.7;transition:opacity .15s ease-out,box-shadow .15s ease-out}${loud}{opacity:1}}`;
 const frame = (ids, k) => `${who(ids)}{--bb-frame:${k};${big}{${frames[k]}}${k === 'pulse' ? `${loud}{box-shadow:0 0 10px 2px ${T(.35)}}` : ''}}`;
 const layers = `&::before,& ${banner}::before,& ${banner}::after`;
