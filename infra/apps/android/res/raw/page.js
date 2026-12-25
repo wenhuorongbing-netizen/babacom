@@ -64,8 +64,8 @@
     for (const b of document.querySelectorAll(bar + ' button')) if (b.textContent === 'Google Play') b.closest(bar + ' > *').style.display = 'none'
   }
 
-  // 锁屏、回桌面后壳仍让 WebView 当自己可见，不然约 5 分钟后整个网页会被暂停。
-  // 所以应用在不在眼前由壳来说。不说的话，Fluxer 会当你还在看开着的那个聊天，新消息不提醒还算已读
+  // 锁屏、回桌面后，壳每 4 分钟让 WebView 可见一下，不然满 5 分钟整个网页会被暂停。
+  // 那一下不算人在看，所以应用在不在眼前由壳来说。不说的话，Fluxer 会当你还在看开着的那个聊天，新消息不提醒还算已读
   let front = FRONT
   const focus = document.hasFocus.bind(document)
   document.hasFocus = () => front && focus()

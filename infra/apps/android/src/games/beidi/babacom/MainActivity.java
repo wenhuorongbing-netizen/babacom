@@ -75,8 +75,17 @@ public final class MainActivity extends Activity {
             protected void onWindowVisibilityChanged(int now) {
                 front = now == VISIBLE;
                 tell("front", front);
-                super.onWindowVisibilityChanged(VISIBLE); // 真说看不见的话，约 5 分钟后网页会被暂停
+                super.onWindowVisibilityChanged(now);
+                removeCallbacks(nudge);
+                if (!front) postDelayed(nudge, 4 * 60000);
             }
+
+            /** 看不见满 5 分钟，WebView 会把整个网页暂停。每 4 分钟让它可见一下，重新数起。一直让它可见的话，动画不停，很费电。 */
+            private final Runnable nudge = () -> {
+                if (open != MainActivity.this) return; // 窗口已经关了
+                super.onWindowVisibilityChanged(VISIBLE);
+                postDelayed(() -> onWindowVisibilityChanged(getWindowVisibility()), 100);
+            };
         };
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         offline = new TextView(this);
