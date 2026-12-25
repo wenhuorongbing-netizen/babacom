@@ -44,12 +44,13 @@ for (const f of fonts) {
 }
 say(fonts.length > 0 && !gone.length, `字体 ${fonts.length - gone.length}/${fonts.length} ${gone.join(' ')}`)
 
-// 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）、Windows 壳。
+// 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）、Windows 壳、安卓壳。
 let branding = {}
 try { branding = JSON.parse((await get('/.well-known/fluxer')).body.toString()).app_public.branding } catch { /* 不是 Fluxer 或没启动，下一行会报 */ }
 say(!!branding.custom_css, '后台自定义 CSS 已填')
 const ours = { 'looks.js': (await get('/easy/looks/looks.js')).body.toString(), 'looks.css': (await get('/easy/looks/looks.css')).body.toString(), 'custom.css': branding.custom_css || '',
-  'Windows 壳': fs.readFileSync(new URL('../apps/windows/Program.cs', import.meta.url), 'utf8') }
+  'Windows 壳': fs.readFileSync(new URL('../apps/windows/Program.cs', import.meta.url), 'utf8'),
+  '安卓壳': fs.readFileSync(new URL('../apps/android/res/raw/page.js', import.meta.url), 'utf8') }
 const used = new Map()
 for (const [file, text] of Object.entries(ours))
   for (const m of text.matchAll(/data-flx\s*[\^$*]?=\s*\\?["']([^"'\\]+)/g)) used.set(m[1], [...(used.get(m[1]) || []), file])
@@ -83,6 +84,8 @@ for (const [name, files] of lost) say(false, `data-flx 没了：${name}（${[...
 say(js.includes('in-call-behavior'), '设置里还有“通话中的行为”，P2P 开关加在那里')
 // 小程序用消息上的这两个记号定房间，从这个库里读登录
 for (const name of ['data-message-id', 'data-channel-id', 'FluxerAccounts']) say(js.includes(name), `小程序用到的 ${name}`)
+// 安卓壳靠这几个认来电、挂断、看通话里还有谁
+for (const name of ['data-incoming-call', '_mediaEngineFacade', 'getAllVoiceStatesInChannel', 'disconnectFromVoiceChannel']) say(js.includes(name), `安卓壳用到的 ${name}`)
 say(used.size > 0 && !lost.length, `data-flx ${used.size - lost.length}/${used.size}`)
 
 console.log(bad ? `${bad} 处有问题` : '全部正常')
