@@ -281,10 +281,11 @@ sealed class Shell : Window
             string text = await Task.Run(delegate { using (var web = new WebClient()) return web.DownloadString(new Uri(home, "/easy/windows.txt")); });
             string[] line = text.Split('\n');
             Version latest;
+            Uri page;
             if (line.Length < 2 || !Version.TryParse(line[0].Trim(), out latest) || latest <= Assembly.GetExecutingAssembly().GetName().Version) return;
-            string page = line[1].Trim();
-            if (page == "") return;
-            Action open = delegate { OpenOutside(page); };
+            // 下载页不是网址就不提示，免得托盘里多一个点了没反应的菜单。
+            if (!Uri.TryCreate(line[1].Trim(), UriKind.Absolute, out page) || page.Scheme != "https" && page.Scheme != "http") return;
+            Action open = delegate { OpenOutside(page.AbsoluteUri); };
             tray.ContextMenuStrip.Items.Insert(0, new ToolStripMenuItem("下载新版本 " + latest, null, delegate { open(); }));
             Tip(Text, "有新版本 " + latest + "，点这里去下载。", open);
         }

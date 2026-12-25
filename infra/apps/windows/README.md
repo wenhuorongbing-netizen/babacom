@@ -46,7 +46,7 @@
 
 壳每次启动读一次这个文件，有新版本就在托盘里提示，点了用浏览器打开下载页。壳自己不下载，也不运行别的程序。
 
-升级 Fluxer 后跑一次 `infra/fluxer/after-upgrade.mjs`，它会查壳靠的那些记号还在不在。再试一次按住说话和通知。
+升级 Fluxer 后跑一次 [`after-upgrade.mjs`](../../fluxer/after-upgrade.mjs)，它会查壳靠的那些记号还在不在。再试一次按住说话和通知。
 
 ## 已知限制
 
