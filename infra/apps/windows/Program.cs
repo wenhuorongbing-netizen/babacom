@@ -95,6 +95,8 @@ sealed class Shell : Window
     try { dispatchEvent(new KeyboardEvent(type, { ...key, bubbles: true, cancelable: true })) } finally { window.setTimeout = later }
     if (missed && !held) { missed = false; if (!document.hasFocus()) dispatchEvent(new Event('blur')) }
   })
+  // 从 service worker 发的通知，壳收不到。让它失败，Fluxer 就改用 new Notification()，那种收得到。
+  ServiceWorkerRegistration.prototype.showNotification = () => Promise.reject(new Error('BabaCom'))
 })()";
 
     const int WM_HOTKEY = 0x0312;
@@ -138,6 +140,7 @@ sealed class Shell : Window
     Keys key = Keys.F8;
     volatile bool testHeld;
     bool held, quitting;
+    CoreWebView2Notification notification; // 桌面上最近弹的那条
     public int ExitCode;
 
     public Shell(string[] args) : base(Array.IndexOf(args, "--test") >= 0)
@@ -158,6 +161,7 @@ sealed class Shell : Window
         tray.ContextMenuStrip.Items.Add("打开", null, delegate { OpenWindow(); });
         tray.ContextMenuStrip.Items.Add(keyItem);
         tray.ContextMenuStrip.Items.Add("退出", null, delegate { Quit(); });
+        tray.BalloonTipClicked += delegate { ClickNotification(); };
         tray.MouseClick += delegate(object s, MouseEventArgs a) { if (a.Button == MouseButtons.Left) OpenWindow(); };
         tray.Icon = Icon;
         tray.Text = Text;
@@ -189,6 +193,16 @@ sealed class Shell : Window
         Log("webview2 ready " + view.CoreWebView2.Environment.BrowserVersionString);
 
         Guard(view.CoreWebView2, this);
+        view.CoreWebView2.NotificationReceived += delegate(object s, CoreWebView2NotificationReceivedEventArgs a)
+        {
+            a.Handled = true;
+            if (!IsHome(a.SenderOrigin)) return;
+            notification = a.Notification;
+            Log("notification " + notification.Title);
+            // 正文不能是空的，不然 ShowBalloonTip 会报错。
+            if (!test) tray.ShowBalloonTip(5000, notification.Title, notification.Body == "" ? "点开看看" : notification.Body, ToolTipIcon.None);
+            notification.ReportShown();
+        };
         view.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs a)
         {
             Log("navigation " + a.IsSuccess + " " + a.WebErrorStatus);
@@ -223,6 +237,14 @@ sealed class Shell : Window
         if (!test) Activate();
     }
 
+    // 打开窗口，再告诉网页点了，它自己会跳到那条消息。
+    void ClickNotification()
+    {
+        OpenWindow();
+        if (notification != null) notification.ReportClicked();
+        notification = null;
+    }
+
     void Quit()
     {
         quitting = true;
@@ -242,6 +264,7 @@ sealed class Shell : Window
         if (settings.ContainsKey("trayTip")) return;
         settings["trayTip"] = "1";
         SaveSettings();
+        notification = null;
         if (!test) tray.ShowBalloonTip(5000, Text, "还在托盘里开着。要关掉，右键点图标，选“退出”。", ToolTipIcon.None);
     }
 
@@ -491,6 +514,7 @@ sealed class Shell : Window
             else if (c[0] == "up") testHeld = false;
             else if (c[0] == "close") BeginInvoke((Action)Close);
             else if (c[0] == "open") BeginInvoke((Action)OpenWindow);
+            else if (c[0] == "click") BeginInvoke((Action)ClickNotification);
             else if (c[0] == "min") BeginInvoke((Action)delegate { WindowState = FormWindowState.Minimized; });
             else if (c[0] == "key") BeginInvoke((Action)delegate { UseKey((Keys)new KeysConverter().ConvertFromInvariantString(c[1])); });
             else break;
