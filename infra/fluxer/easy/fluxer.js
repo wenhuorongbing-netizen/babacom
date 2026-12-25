@@ -73,6 +73,12 @@ async function api(method, path, body) {
   return r.status === 204 ? null : r.json();
 }
 
+// 开一间小程序的房间，发卡片以前调用：中继记下是我开的，别人拿到房间号时已经有主了。words 是给人看的原因
+async function openRoom(at) {
+  const r = await fetch('/easy/play/room/' + at, { method: 'POST', headers: { Authorization: token }, body: '{"open":true}', signal: AbortSignal.timeout?.(20000) });
+  if (!r.ok) throw Object.assign(new Error(at + ' ' + r.status), { words: { 402: '你开的房间和存档占满了，先在小程序页删几间', 507: '服务器存不下了' }[r.status] });
+}
+
 // ---------- 实时连接 ----------
 let ws, seq = null, session, beat, alive, wait = 1000, retry;
 const tell = (op, d) => ws?.readyState === 1 && ws.send(JSON.stringify({ op, d }));

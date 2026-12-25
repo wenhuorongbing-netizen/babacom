@@ -746,8 +746,12 @@ async function playNew(app, setup, name, kind) {
   $('#apps-list').close();
   let room;
   if (kind !== 'solo') { // 单人的不用约人
-    room = `${open.id}-${crypto.randomUUID().slice(0, 8)}`;
-    send(open.id, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
+    const to = open.id;
+    room = `${to}-${crypto.randomUUID().slice(0, 8)}`;
+    toast('正在打开…', null, true);
+    try { await openRoom(`${app}/${setup}/${room}`); } catch (e) { return toast(e.words ?? '没打开，再点一次'); }
+    settle();
+    send(to, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
   }
   (await import('./apps/shell.js')).open(app, setup, room);
 }

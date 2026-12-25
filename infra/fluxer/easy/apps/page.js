@@ -26,6 +26,7 @@ $('#begin').onclick = () => {
   if (alone(app)) return play(app, setup);
   const channel = $('#where').value, room = `${channel}-${crypto.randomUUID().slice(0, 8)}`;
   act(async () => {
+    await openRoom(`${app}/${setup}/${room}`);
     await api('POST', `/channels/${channel}/messages`, { content: `来玩${list[app].choices[setup]}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
     await play(app, setup, room);
   });
@@ -66,7 +67,7 @@ function drawRooms() {
   const { size, used, most, rooms: all } = mine, saves = used - all.reduce((n, r) => n + r.size, 0);
   const had = document.activeElement.dataset.at; // 重画会丢焦点，画完还给它
   $('#used').textContent = `已用 ${size(used)}，最多 ${size(most)}${saves ? `。其中存档 ${size(saves)}，不能在这里删` : ''}`;
-  const more = all.length ? all.length > 100 && `还有 ${all.length - 100} 间小的，删掉上面的就会列出来` : '还没有。谁走第一步，房间就算谁开的。';
+  const more = all.length ? all.length > 100 && `还有 ${all.length - 100} 间小的，删掉上面的就会列出来` : '还没有。谁点“开一盘”，房间就算谁的。';
   $('#rooms ul').replaceChildren(...all.slice(0, 100).map(line), ...more ? [h('li', {}, more)] : []);
   $('#rooms').hidden = false;
   if (had) $(`[data-at="${had}"]`)?.focus();

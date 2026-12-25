@@ -26,7 +26,8 @@ addEventListener('click', e => e.detail === 0 && e.target.closest?.('button') &&
 const broken = () => note('没读到', '再试', () => location.reload());
 const slow = setTimeout(broken, 20000);
 // 出错时重试同一件事。
-function failed(job) {
+function failed(job, words = '没成功') {
+  $('#toast span').textContent = words;
   $('#toast').hidden = false;
   $('#toast button').onclick = () => act(job);
 }
@@ -35,7 +36,7 @@ async function act(job) {
   busy = true;
   $('#toast').hidden = true;
   draw();
-  try { await job(); } catch { failed(job); }
+  try { await job(); } catch (e) { failed(job, e.words); }
   busy = false;
   draw();
 }

@@ -68,7 +68,7 @@ function spend(id) {
 }
 
 // ---------- 房间 ----------
-// 一个房间一个文件：第一行是房间本身，后面一行一步，只往后加。没人走过第一步的房间不落盘。
+// 一个房间一个文件：第一行是房间本身，后面一行一步，只往后加。没人开过、也没人走过第一步的房间不落盘。
 // 压过的房间，第二行是压到第几步和那时的座位，第三行是那时的局面，后面接着是新的步。
 // 清单里写了 seats 的，坐下和起身也各是一步；没坐下的人是看的人，发不了操作。
 // 删掉的房间在 GONE 里留一个同名的空文件，旧链接就不会再长出一间新的。
@@ -88,7 +88,7 @@ function fits(id, n) {
   if (n > 0 && id && (used.get(id) || 0) + n > OWN) throw new No(402);
   if (n > 0 && disk + n > DISK) throw new No(507);
 }
-// 这个文件算谁的。房间算走第一步的那个人的，写在第一行里
+// 这个文件算谁的。房间算开它的人的，没人开过就算走第一步的人的，写在第一行里
 function owner(d, f) {
   if (d === SAVES) return f.split('~')[1];
   const b = Buffer.alloc(512), fd = fs.openSync(path.join(d, f));
@@ -148,28 +148,39 @@ function allow(r, me, { sit }) {
   if (!Number.isInteger(sit) || sit < 0 || !(sit < r.m.seats)) throw new No(400);
   if (r.seats.includes(me.id) || r.seats[sit] && !(Date.now() - r.moved > r.m.away * 1e3)) throw new No(423);
 }
+function owned(r, me) { r.by = me.id; r.head = JSON.stringify({ ...JSON.parse(r.head), by: me.id }); }
+// 开一间新的，发卡片以前就记下是谁开的。只记自己：落了盘的房间，别人开不了
+function begin(r, me) {
+  if (r.size && r.by !== me.id) throw new No(409);
+  if (r.size) return; // 重发的
+  owned(r, me);
+  write(r, '', me.id);
+}
 function add(r, me, id, what) {
   const mine = me.id + ' ' + id;
   if (r.ids.has(mine)) return r.ids.get(mine); // 重发的，已经记过
   allow(r, me, what);
-  if (!r.count) { r.by = me.id; r.head = JSON.stringify({ ...JSON.parse(r.head), by: me.id }); }
+  if (!r.size) owned(r, me);
   return put(r, { id, by: me.id, name: me.name, ...what });
 }
 function put(r, what) {
   const o = { n: r.count + 1, at: Math.max(r.at, Date.now()), r: randomInt(2 ** 32), ...what }; // 时间只往前走
-  const line = JSON.stringify(o) + '\n', text = r.count ? line : r.head + '\n' + line, size = Buffer.byteLength(text);
-  const more = r.count ? size : size + BLOCK;
-  if (!what.rules) { // 换规则的那一行不拦，不然满了的房间再也打不开
-    if (r.size + size > LOG) throw new No(409);
-    fits(what.by === r.by && r.by, more); // 开房间的人占满了，只拦他，别人在这里照常
-  }
-  // 先记下来再发出去。写一半失败就退回原样。
-  try { fs.appendFileSync(r.file, text); } catch { try { fs.truncateSync(r.file, r.size); } catch {} throw new No(507); }
-  r.size += size;
-  grow(r.by, more, !r.count && r.key);
+  const line = JSON.stringify(o) + '\n';
+  write(r, line, what.by, what.rules); // 先记下来再发出去
   mark(r, o);
   tell(r, line);
   return o.n;
+}
+// 加到文件后面，头一次带上房间那一行。写一半失败就退回原样
+function write(r, line, by, always) {
+  const first = !r.size, text = first ? r.head + '\n' + line : line, size = Buffer.byteLength(text), more = first ? size + BLOCK : size;
+  if (!always) { // 换规则的那一行不拦，不然满了的房间再也打不开
+    if (r.size + size > LOG) throw new No(409);
+    fits(by === r.by && r.by, more); // 开房间的人占满了，只拦他，别人在这里照常
+  }
+  try { fs.appendFileSync(r.file, text); } catch { try { fs.truncateSync(r.file, r.size); } catch {} throw new No(507); }
+  r.size += size;
+  grow(r.by, more, first && r.key);
 }
 function tell(r, line, only) { // only 是只告诉这个人
   for (const s of r.streams) {
@@ -335,6 +346,7 @@ async function answer(req, res) {
   if (snap) return reply(res, shrink(r, m));
   if (!write) return listen(r, me, Number(url.searchParams.get('after')) || 0, res);
   if (m.check) return reply(res, check(r, me, m.check));
+  if (m.open) return reply(res, begin(r, me));
   const what = m.sit === undefined ? { do: m.do } : { sit: m.sit };
   if (typeof m.id !== 'string' || !/^[\w-]{8,40}$/.test(m.id) || what.do === undefined && what.sit === undefined) throw new No(400);
   if (Buffer.byteLength(JSON.stringify(what)) > OP) throw new No(413);

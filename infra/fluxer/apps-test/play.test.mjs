@@ -589,6 +589,67 @@ test('删房间：只有开的人能删，在里面的人马上知道，地方�
   console.log(`# 删掉以后 ${took.toFixed()} 毫秒，三个人都看到了；还回 ${it.size} 字节`);
   [...all, late].forEach(x => x.close());
 });
+test('房间算开它的人的：别人先走一步也不变，也抢不走、塞不给别人', async () => {
+  const at = n => 'list/main/100000000000000001-open' + n, to = async (who, n, body, method = 'POST') => (await call('room/' + at(n), 'token-of-' + who, method, body)).status;
+  const begin = (who, n, more) => to(who, n, { open: true, ...more }), step = (who, n) => to(who, n, { id: crypto.randomUUID(), do: 1 }), del = (who, n) => to(who, n, undefined, 'DELETE');
+  const own = async who => JSON.parse((await call('rooms', 'token-of-' + who)).value), has = async (who, n) => (await own(who)).rooms.find(r => r.at === at(n));
+  const [a, b, c] = ['user34', 'user35', 'user36'], before = await own(a);
+  assert.equal(await begin(a, 1), 204);
+  const empty = (await has(a, 1)).size;
+  assert.equal(await begin(a, 1), 204, '没收到回音，再发一次');
+  assert.equal((await own(a)).used - before.used, empty, '只算一次');
+  assert.equal(await begin(b, 1), 409, '已经有主了');
+  assert.equal(await step(b, 1), 200);
+  assert.equal(await begin(b, 1), 409);
+  assert.ok((await has(a, 1)).size > empty, 'B 走的也占 A 的');
+  assert.equal((await own(b)).used, 0);
+  // 自己报的名字不算数
+  assert.equal(await begin(b, 2, { by: '9000' + c, me: { id: '9000' + c }, id: '9000' + c }), 204);
+  assert.ok(await has(b, 2));
+  assert.equal(await has(c, 2), undefined);
+  assert.deepEqual([await begin('nobody', 3), await begin('dave', 3)], [401, 403]);
+  // 没经过“开启”的：算走第一步的人的，以后也认领不走
+  assert.equal(await step(b, 4), 200);
+  assert.equal(await begin(a, 4), 409);
+  assert.ok(await has(b, 4));
+  const was = [await own(a), await own(b)];
+  await again();
+  assert.deepEqual([await own(a), await own(b)], was, '重启后重新数，一样');
+  assert.equal(await begin(c, 1), 409);
+  assert.deepEqual([await del(b, 1), await del(a, 1)], [403, 204]);
+  assert.equal(await begin(a, 1), 410, '删了就不再开');
+  assert.deepEqual(await own(a), before);
+  // 空房间重启后照常进、照常走
+  assert.equal(await begin(a, 5), 204);
+  await again();
+  const all = [a, b].map(n => client(n, 'list', 'main', list, { rest: '/' + at(5).split('/')[2] }));
+  await until(() => all.every(x => x.state), '进空房间');
+  all[1].act('先走');
+  await until(() => all.every(x => x.state.length === 1), 'B 先走');
+  assert.ok(await has(a, 5));
+  all.forEach(x => x.close());
+  console.log(`# 一间空房间算 ${empty} 字节`);
+});
+test('只开不玩：上限照样管，90 天没人动就清掉', async () => {
+  await again({ OWN: 20_000 });
+  const at = n => 'room/list/main/100000000000000001-idle' + n, begin = async (n, who = 'user37') => (await call(at(n), 'token-of-' + who, 'POST', { open: true })).status;
+  const own = async () => JSON.parse((await call('rooms', 'token-of-user37')).value);
+  for (let n = 1; n <= 4; n++) assert.equal(await begin(n), 204);
+  assert.equal(await begin(5), 402, '一个人的占满了');
+  assert.equal((await own()).rooms.length, 4);
+  assert.equal(await begin(5, 'user38'), 204, '没开成的不占号');
+  await new Promise(r => setTimeout(r, 1500));
+  assert.ok((await Promise.all(Array.from({ length: 80 }, () => begin(1)))).includes(429), '太快');
+  relay.kill();
+  await new Promise(r => relay.on('exit', r));
+  for (const [n, days] of [[1, 91], [2, 89]]) { const t = Date.now() / 1000 - days * 86400; fs.utimesSync(path.join(box, 'data', 'rooms', at(n).slice(5).replaceAll('/', '~')), t, t); }
+  await up({ OWN: 20_000 });
+  assert.deepEqual((await own()).rooms.map(r => r.at.at(-1)).sort(), ['2', '3', '4']);
+  assert.equal(await begin(6), 204, '地方还回来了');
+  await again({ DISK: 1 });
+  assert.equal(await begin(7, 'user38'), 507, '全部的满了');
+  await again();
+});
 test('占满的人删一间，马上能再开', async () => {
   await again({ OWN: 20_000 });
   const at = n => 'room/list/main/100000000000000001-room' + n, step = async n => (await call(at(n), 'token-of-user33', 'POST', { id: crypto.randomUUID(), do: 1 })).status;
