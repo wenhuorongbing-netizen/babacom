@@ -59,7 +59,9 @@ export const finder = (urls, home, root) => (url, from = '') => {
 export const restyle = (css, at) => css.replace(/url\(\s*(["']?)(.*?)\1\s*\)/g, (_, q, url) => `url(${q}${at(url)}${q})`);
 
 export async function run(page) {
-  const { urls, port } = boot, root = page.replace(/[^/]*$/, ''), at = finder(urls, new URL('.', location).href, root);
+  const { urls, port, later } = boot, root = page.replace(/[^/]*$/, ''), LATE = 'later:'; // 还没下的，网址先写成 later:名字
+  const all = { ...urls, ...Object.fromEntries(later.map(n => [n, LATE + n])) }, at = finder(all, new URL('.', location).href, root);
+  const late = url => String(url).startsWith(LATE), bring = async url => all[url = url.slice(LATE.length)] = await app.file(url);
   const own = Object.defineProperty, get = fetch, read = async name => (await get(urls[name])).text();
   const sheets = {}, fresh = [], mark = new Comment();
   let chosen, state = 'loading';
@@ -73,11 +75,28 @@ export async function run(page) {
   for (const name in urls) if (name.endsWith('.css')) sheets[urls[name]] = restyle(await read(name), url => at(url, name.slice(root.length)));
 
   // 谁要文件，都换成包里的
-  const { setAttribute } = Element.prototype, Sound = Audio;
-  Element.prototype.setAttribute = function (k, v) { setAttribute.call(this, k, k === 'src' ? at(v) : v); };
+  const { setAttribute } = Element.prototype, Sound = Audio, waits = new WeakMap(); // 谁在等哪个文件
+  async function src(e, v) {
+    let url = at(v);
+    waits.set(e, url);
+    if (late(url)) {
+      if (e.play || !e.src.startsWith('blob:')) e.removeAttribute('src'); // 图片换图时，新的没到先留着旧的
+      e.load?.();
+      const got = await bring(url).catch(() => v);
+      if (waits.get(e) !== url) return; // 等的时候又换了
+      url = got;
+    }
+    waits.delete(e);
+    setAttribute.call(e, 'src', url);
+    const p = e.parentNode;
+    if (e.matches('source') && p?.networkState === 3) { const { paused } = p; p.load(); paused || p.play(); }
+  }
+  Element.prototype.setAttribute = function (k, v) { k === 'src' ? src(this, v) : setAttribute.call(this, k, v); };
+  const done = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete').get;
+  own(HTMLImageElement.prototype, 'complete', { get() { return !waits.has(this) && done.call(this); } });
   for (const n of ['Image', 'Script', 'Media', 'Source']) own(self[`HTML${n}Element`].prototype, 'src', { set(v) { this.setAttribute('src', v); } });
-  self.Audio = function (...a) { return new Sound(...a.map(url => at(url))); };
-  self.fetch = (what, how) => get(at(what.url ?? what), how);
+  self.Audio = function (...a) { const e = new Sound(); if (a.length) e.src = a[0]; return e; };
+  self.fetch = async (what, how) => { const url = at(what.url ?? what); return get(late(url) ? await bring(url) : url, how); };
   const give = (e, old) => { for (const a of old.attributes) e.setAttribute(a.name, a.value); return e; };
   const tidy = top => {
     for (const e of top.querySelectorAll('[src], link')) {

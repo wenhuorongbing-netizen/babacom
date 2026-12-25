@@ -28,7 +28,6 @@ ${mark}::after{content:attr(data-app);font-size:14.5px;font-weight:500;color:#F3
     e.stopImmediatePropagation();
     // 链接里没写房间，就用这条消息当房间
     const m = a.closest('[data-message-id]')?.dataset, [app, setup, room = m && `${m.channelId}-${m.messageId}`] = parts(a);
-    import(from + 'link.js');
     import(from + 'shell.js').then(s => s.open(app, setup, room), () => { location = a.href; });
   }, true);
 })();

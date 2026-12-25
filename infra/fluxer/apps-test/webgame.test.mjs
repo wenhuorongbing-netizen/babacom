@@ -8,6 +8,7 @@ const page = new EventTarget();
 globalThis.document = Object.assign(new EventTarget(), { hidden: false });
 globalThis.addEventListener = page.addEventListener.bind(page);
 const { storage, saves, finder, restyle } = await import('../easy/vendor/webgame.js');
+const { later } = await import('../easy/apps/solo.js'), { serve } = await import('../easy/apps/link.js'), { connect } = await import('sdk');
 
 mock.timers.enable({ apis: ['setTimeout'] });
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
@@ -149,4 +150,37 @@ test('打包连子目录一起', () => {
   const names = Object.keys(hashes(new URL('idle/', import.meta.url)));
   for (const name of ['main.js', 'game/index.html', 'game/css/look.css', 'game/img/tile.png', 'vendor/webgame.js']) assert.ok(names.includes(name), name);
   assert.ok(!names.some(n => n === 'manifest.json' || n.includes('\\') || n === 'game'));
+});
+
+test('写了 later 的：代码、字体、样式里用到的图照样先下', () => {
+  const all = hashes(new URL('idle/', import.meta.url), ['game/']);
+  assert.deepEqual(Object.keys(all).filter(n => all[n].endsWith(' later')), ['game/img/coin.png', 'game/sound/tick.wav']);
+  for (const [name, text] of Object.entries(all)) assert.match(text, /^[0-9a-f]{64} [1-9]\d*( later)?$/, name);
+});
+
+test('打开以后才下的：要几次只下一次，没进展就重来，名单外的不给，一口气要很多不算捣乱', async t => {
+  const loads = [], cut = new AbortController(), names = Array.from({ length: 300 }, (_, i) => `img/${i}.png`);
+  const files = later(names, async (name, signal, more) => {
+    loads.push(name); more(1);
+    const n = loads.filter(x => x === name).length;
+    if (name === 'img/7.png' && n < 3) throw Error('断了');
+    if (name === 'img/8.png' && n < 2) await new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason)));
+    return new Blob([name]);
+  }, cut.signal);
+  const { port1, port2 } = new MessageChannel(), said = [];
+  const end = serve(port1, { later: names, file: files.bring }, m => said.push(m));
+  const app = connect(port2, { me: {}, kind: 'solo', setup: 'main' });
+  t.after(async () => { cut.abort(); end(); port2.close(); await pass(1000); });
+  const got = Promise.all(names.map(n => app.file(n))), again = app.file(names[0]);
+  await pass(30e3);
+  assert.equal(new Set(await got).size, 300);
+  assert.equal(await again, app.url(names[0]));
+  assert.equal(loads.filter(n => n === 'img/0.png').length, 1);
+  assert.equal(loads.filter(n => n === 'img/7.png').length, 3, '断了自己再试');
+  assert.equal(loads.filter(n => n === 'img/8.png').length, 2, '20 秒没进展就重来');
+  assert.deepEqual(said, []);
+  await assert.rejects(app.file('../../secret'), { status: 404, message: '没下到 ../../secret' });
+  loads.length = 0;
+  files.rest(); await pass(1000);
+  assert.equal(loads.length, 300, '其余的接着下');
 });

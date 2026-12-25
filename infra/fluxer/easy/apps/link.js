@@ -95,9 +95,10 @@ export function join(url, token, hear) {
 // 接小程序那一头：它能说的话全在这里，别的交给 other。小程序不可信，说得太多就喊 {flood}。
 const FLOOD = 200;
 let queue = Promise.resolve(); // 存和读排着队来：刚关掉又打开，要等上次的存完再读
-export function serve(port, { room, save, token }, other) {
+export function serve(port, { room, save, token, file, later }, other) {
   let line, told = [], ready = false, ended = false, count = 0, since = 0;
-  const answer = (k, value) => port.postMessage([{ k, ...value }]);
+  const once = new Set(later); // 每个文件头一次要不算数，不然一口气要几百张图就成了说得太多
+  const answer = (k, got) => got.then(value => ({ value }), e => ({ status: e?.status ?? 0 })).then(x => port.postMessage([{ k, ...x }]));
   if (room) line = join(room, token, lines => {
     other({ lines });
     ready ? port.postMessage(lines) : told.push(...lines);
@@ -105,20 +106,21 @@ export function serve(port, { room, save, token }, other) {
   async function keep(m) {
     const body = 'data' in m ? new TextEncoder().encode(JSON.stringify({ version: m.version, data: m.data })) : undefined;
     // 网页关了也要送到。浏览器只让 64 KB 以内的这样送
-    const r = await fetch(save, { method: body ? 'PUT' : 'GET', headers: { Authorization: token }, cache: 'no-store', signal: AbortSignal.timeout(8000), body, keepalive: body?.length < 6e4 });
-    answer(m.k, r.ok ? { value: await r.json() } : { status: r.status });
+    const r = await fetch(save, { method: body ? 'PUT' : 'GET', headers: { Authorization: token }, cache: 'no-store', signal: AbortSignal.timeout(body ? 8000 : 20e3), body, keepalive: body?.length < 6e4 });
+    if (!r.ok) throw r;
+    return r.json();
   }
-  const wait = m => { queue = queue.then(() => keep(m)).catch(() => answer(m.k, { status: 0 })); };
+  const wait = m => { answer(m.k, queue = queue.catch(() => {}).then(() => keep(m))); };
   port.onmessage = ({ data: m }) => {
     if (ended) { if (m?.k && 'data' in m) { port.onmessage = null; wait(m); } return; }
     const now = Date.now();
     if (now - since > 1000) { since = now; count = 0; }
-    if (++count > FLOOD) return other({ flood: true });
+    if (!once.delete(m?.file) && ++count > FLOOD) return other({ flood: true });
     if (!m || typeof m !== 'object') return;
     if (m.join) { ready = true; if (told.length) port.postMessage(told); told = []; }
     else if (m.again) line?.again();
     else if (m.check) line?.check(m.check);
-    else if (m.k) wait(m);
+    else if (m.k) 'file' in m ? answer(m.k, (async () => file(m.file))()) : wait(m);
     else if ('do' in m) line?.do(String(m.id), m.do);
     else other(m);
   };

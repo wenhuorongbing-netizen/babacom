@@ -38,7 +38,7 @@ function freeze(x) {
 const WHY = { 0: '网不通，没存上', 409: '另一台设备先存了，请重新读', 413: '存档太大了', 507: '服务器存不下了' };
 
 export function connect(port, { me, kind, setup, urls = {} }) {
-  const asks = new Map();
+  const asks = new Map(), coming = {};
   let count = 0, version = 0, saving = Promise.resolve(), hear = () => {};
   const ask = m => new Promise((ok, bad) => { asks.set(++count, { ok, bad }); port.postMessage({ k: count, ...m }); });
   port.addEventListener('message', ({ data }) => {
@@ -53,6 +53,10 @@ export function connect(port, { me, kind, setup, urls = {} }) {
   return {
     me, kind, setup,
     url: file => urls[file],
+    // 清单里写了 later 的文件：要的时候才下，下好了给网址
+    async file(name) {
+      return urls[name] ??= await (coming[name] ??= ask({ file: name }).then(URL.createObjectURL, ({ status }) => { throw Object.assign(Error('没下到 ' + name), { status }); }).finally(() => { delete coming[name]; }));
+    },
     // 存档：每人一份，存在服务器上。at 是上次存的时间，now 是现在，都是服务器的钟。
     async load() {
       const { data, at, now, ...v } = await ask({});

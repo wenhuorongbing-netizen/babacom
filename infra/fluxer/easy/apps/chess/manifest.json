@@ -10,12 +10,12 @@
   },
   "rules": 1,
   "files": {
-    "chess.js": "36b83b4ed90537a91bfc3eea7f90c1acdd8b1f69ee4749d9b534c02f3ebe518b",
-    "vendor/chess.js": "0fd3d85b712fd650987416ebdc9e85a97406dbc69cb759a2179e96cc7770f16d",
-    "look.js": "69151645f0204a42e1e6cab68e78eaf4b0df544f789067558931b83f832db0e1",
-    "main.js": "a220b00325020f851ec5f36c8a46239953cb1fa946e2c6fbb9f232de33a04304",
-    "rules.js": "2fa5bcb57d414043fe7c877e38e9c158446b93fa0bffce462adc09ad36d7549f",
-    "style.css": "f87aa154f78a39fa4d04c1c734432c501decc50af6ef855df1424e9ce87259b7",
-    "xiangqi.js": "0ceb5661dd4aafcd16d8db87fe22bcd1cafdab40c2793c0c24ab52665b2b2878"
+    "chess.js": "36b83b4ed90537a91bfc3eea7f90c1acdd8b1f69ee4749d9b534c02f3ebe518b 712",
+    "vendor/chess.js": "0fd3d85b712fd650987416ebdc9e85a97406dbc69cb759a2179e96cc7770f16d 107018",
+    "look.js": "69151645f0204a42e1e6cab68e78eaf4b0df544f789067558931b83f832db0e1 4818",
+    "main.js": "a220b00325020f851ec5f36c8a46239953cb1fa946e2c6fbb9f232de33a04304 8473",
+    "rules.js": "2fa5bcb57d414043fe7c877e38e9c158446b93fa0bffce462adc09ad36d7549f 3858",
+    "style.css": "f87aa154f78a39fa4d04c1c734432c501decc50af6ef855df1424e9ce87259b7 3897",
+    "xiangqi.js": "0ceb5661dd4aafcd16d8db87fe22bcd1cafdab40c2793c0c24ab52665b2b2878 4559"
   }
 }

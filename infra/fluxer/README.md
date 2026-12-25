@@ -163,7 +163,7 @@ Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的
 
 点消息里的链接，就在当前网页上打开，不跳走。每个人各跑一份同样的代码，只同步操作：中继给每一步编号，大家按号重放。看的人和玩的人收到的一样。
 
-**写一个。** 在 `easy/apps/<名字>/` 里放文件和 `manifest.json`（照着 `chess/` 抄），改完跑 `node apps-pack.mjs`，它填 `files` 里的哈希和 `list.json`。
+**写一个。** 在 `easy/apps/<名字>/` 里放文件和 `manifest.json`（照着 `chess/` 抄），改完跑 `node apps-pack.mjs`，它填 `list.json` 和 `files` 里每个文件的哈希、字节数。
 
 | 清单里 | 意思 |
 |---|---|
@@ -171,6 +171,7 @@ Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的
 | `kind` | `room` 多人；`solo` 单人，没有房间；`panel` 面板，现在和 `room` 一样，还没有自己的版式 |
 | `entry`、`style` | 入口的 JS；样式，可以不写 |
 | `choices` | 玩法 → 显示的名字，每个是一个入口 |
+| `later` | 只有 `solo` 能用。文件名的几个开头，如 `["game/img/", "game/sound/"]`：这些文件打开以后才下。代码、字体、样式和样式里用到的图不受影响，总是先下 |
 | `rules` | 规则的版本，`solo` 不用写。**同样的操作会算出不同局面时必须加 1**，旧房间会提示开新的 |
 
 **接口只有这些：**
@@ -179,6 +180,7 @@ Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的
 import app from 'sdk'                         // 自己的文件写 'app/rules.js'，共用的库写 'app/vendor/chess.js'
 app.me; app.kind; app.setup                   // 我 {id, name}；样子；哪个玩法
 app.url('piece.svg')                          // 包里一个文件的网址
+await app.file('img/map.png')                 // 清单里写了 later 的，下好了给网址
 const { data, at, now } = await app.load()    // 存档，每人每个小程序一份，各玩法共用。at 是上次存的时间，now 是现在，都是服务器的钟
 await app.save(data)                          // 存不上会抛错；status 是 409 表示另一台设备先存了，要重新 load
 const act = app.room({
@@ -198,6 +200,8 @@ await run('game/index.html')
 ```
 
 再跑 `node apps-pack.mjs`。照着 `apps-test/idle/` 抄。脚本按网页里的顺序执行，图片、样式、声音和 `fetch` 都换成包里的文件，外面的网址加载不到，会跳过。游戏写进 `localStorage` 的东西攒 3 秒存到服务器，隐藏或关掉时马上存；没存上、或者另一台设备也在玩，外壳会说。
+
+**包大的话写 `later`。** 不写就是全部下完才开始。写了的文件游戏要到哪个先下哪个，其余的在后台接着下，下次就都在浏览器里；开了省流量的只下要到的。没下到之前图是空的，声音等到了再响。直接写 `"later": ["game/"]` 就行，拿不准的只有一种：游戏等图全部到了才开始，那写不写一样慢。打开时 20 秒没有一点进展才算失败，慢不算。改了一个文件，下次只重新下那一个。
 
 不管的有：`XMLHttpRequest`、Web Worker、`sessionStorage`、样式里的 `@import`、写在 `style="…"` 里的 `url()`、文件名里的 `#`、`?`、`%`。`eval` 和 `new Function` 被沙箱拦着，不能放开。
 
