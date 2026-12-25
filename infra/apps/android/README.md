@@ -9,17 +9,44 @@
 在 Git Bash 里：
 
 ```bash
-./build.sh          # 正式包：打开线上站
+./build.sh release  # 正式包：打开线上站
 ./build.sh debug    # 调试包：能换网址、能连调试口
 ```
 
 只用 Android SDK（`build-tools` 36.0.0、`platforms/android-35`）和 JDK 17 自带的工具，不用 Gradle，也不下载东西。能换的环境变量写在 [`build.sh`](build.sh) 开头。安装包在 `infra/fluxer/.local/apk/`，不入仓。
 
-两种包现在都用本机的调试密钥签名，只能自己试。发给朋友之前要先定好正式密钥由谁保管：密钥丢了，装过的人就只能删掉重装；泄露了，别人能做出冒充我们的更新。
+不给正式密钥时，正式包用本机的调试密钥签名，文件名是 `babacom-release-testkey.apk`，只能自己试，别发给人。
+
+## 正式签名
+
+安卓靠签名认人：同一把密钥签的包才能盖掉旧的。正式密钥由 Jack 生成和保管，不入仓，也不交给 Agent 或 CI。
+
+**生成，只做一次。** 在 Git Bash 里。口令至少 6 位，输的时候屏幕上不显示：
+
+```bash
+export PATH="/c/Program Files/Microsoft/jdk-17.0.20.8-hotspot/bin:$PATH"
+read -rs KEY_PASS; export KEY_PASS
+keytool -genkeypair -keystore ~/babacom.jks -storepass:env KEY_PASS -alias babacom \
+  -keyalg EC -groupname secp256r1 -validity 10000 -dname CN=BabaCom
+```
+
+**签名，每次发版。** 重新开一个窗口再做，顺便验一遍口令没记错：
+
+```bash
+read -rs KEY_PASS; export KEY_PASS
+KEY=~/babacom.jks ./build.sh release
+```
+
+出来的文件叫 `babacom-release.apk`，这个才发给人。构建最后一行印出证书的 SHA-256：第一次记下来，以后每次都该一样。口令只从环境变量走，做完关掉窗口就没了。
+
+**保管。** `babacom.jks` 另存两份，放在两个不同的地方，比如一个 U 盘和一个密码管理器。口令和文件分开放。
+
+- **文件丢了，或口令忘了**：找不回来，也没有人能重发一把。只能换新密钥，装过的人要先卸载、再装新的，手机里的登录跟着没了。账号和聊天在服务器上，不受影响。
+- **泄露了**：别人能做出冒充我们的更新，手机照样会装。要马上换新密钥，让大家卸载重装。
 
 ## 装
 
-1. 把 `babacom-release.apk` 传到手机，点开安装。要 Android 8 或更新的系统。手机会先问允不允许从这个来源安装。
+1. 把 `babacom-release.apk`（自己试用带 `testkey` 的那个）传到手机，点开安装。要 Android 8 或更新的系统。手机会先问允不允许从这个来源安装。
 2. 登录。第一次通话时会问麦克风和通知两个权限，都要准。
 3. 在网页设置的“通知”里打开“开启浏览器通知”，默认是关的。
 
@@ -29,7 +56,7 @@
 
 ## 换新版
 
-直接装新的安装包，登录还在。两个包的签名要一样，版本号（`build.sh` 里的 `--version-code`）不能变小。
+直接装新的安装包，登录还在。两个包要用同一把密钥签名，版本号（`build.sh` 里的 `--version-code`）不能变小。
 
 ## 删
 
