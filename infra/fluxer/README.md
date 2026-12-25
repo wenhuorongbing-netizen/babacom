@@ -26,7 +26,7 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `1
 | 账号、社区、频道、消息 | Fluxer 应用 |
 | 网址转发和证书 | 服务器共用的 nginx 和 certbot |
 
-官方没有的功能，先看能不能在后台打开，再等上游，不自己改源码。
+官方没有的功能，先看能不能在后台打开，再用样式或自己的网页做，不改源码。
 
 ```mermaid
 flowchart LR
@@ -47,16 +47,20 @@ flowchart LR
 |---|---|---|
 | 登录方式 | 用户名 | 不收集邮箱。有了第一个账号就不能再改 |
 | 社区数量 | 多个社区 | 每个人都能建自己的社区 |
-| 注册 | 任何人 | Jack 2026-12-22 |
+| 注册 | Closed，保留 Admin registration URLs | 防垃圾账号，Jack 2026-12-23。没有链接就不能注册 |
 | `max_attachment_file_size` | `52428800`（50 MiB） | 默认 500 MiB；上传要经过服务器，太大会占满带宽，也会很快用完 R2 每月 10 GB 的免费额度。2026-12-22 已改 |
 | `feature_higher_video_quality` | 关 | 关掉后共享最高 720p、30 帧；开着时 9 人观看可能占满带宽 |
-| `max_screen_share_bitrate` | `1500000`（1.5 Mbps） | 服务器上传只有约 20–30 Mbps，9 人看一路已经占掉大半。1.5 Mbps 的画质还没试过，看不清就调回 `2000000` |
-| 直连（Peer-to-Peer Voice） | 打开，rollout 10000，最多 2 人 | 两个人的私信通话不占服务器带宽。双方会看到对方的 IP。直连不走 coturn，连不通要手动切换为标准通话。社区语音频道不要用，第 3 个人进不来 |
+| `max_screen_share_bitrate` | `1500000`（1.5 Mbps） | 服务器上传只有约 20–30 Mbps，9 人看一路已经占掉大半。本机模拟能到 720p、约 28 帧，真实游戏里的字还没人看过，看不清就调回 `2000000` |
+| 直连（Peer-to-Peer Voice） | 打开，rollout 10000，最多 2 人 | 两个人的私信通话不占服务器带宽。双方会看到对方的 IP。直连不走 coturn，连不通时网页版自动改走服务器，Windows 应用要手动点“更多选项”里的“切换到标准通话”。社区语音频道不要用，第 3 个人进不来 |
 | 附件保留（Media Expiry） | 最短、最长都填 `90` 天，两个续期项都填 `1` 天 | [PRD](../../docs/PRD.md) 的要求。官方默认小文件留 3 年，而且快到期时有人看就再留 30 天 |
 
 建好 BabaCom 社区后，把一个永久邀请码写进 `fluxer.env` 的 `FLUXER_AUTO_JOIN_INVITE_CODE`，新用户注册后就会自动加入。频道顺序把“闲聊”放第一，新人进来就能说话。
 
 `fluxer.env` 里还关掉了“探索社区”（我们没有公开社区，点进去是空的），并让 IP 地址在 14 天不用后清掉。官方默认是最后使用的 IP 留 90 天，登录记录里的 IP 一直留着。
+
+### 发注册链接
+
+管理后台 → Instance Config → Registration Controls → Create Admin-Issued Registration URL。每人发一条：Label 写给谁，Expires In Days 填 `7`，Max Uses 填 `1`。链接谁拿到都能用，只私下发。
 
 ## 图片和文件
 
