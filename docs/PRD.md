@@ -65,8 +65,8 @@ Jack 2026-12-24 定了要做下面这些，都不挡发布。还没决定做的�
 | F1 | Discord 登录 | 做完了，没上线（[#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212)）。等 Jack 定用哪个 Discord 服务器把关，见[登录](#登录) |
 | F2 | QQ 和微信登录 | 先不做。卡在域名备案，见[登录](#登录) |
 | F3 | [小程序](#小程序)：在应用里打开，热加载，同步，旁观 | 网页版和老人版做完了，没上线（[#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)）。官方 Windows 应用放不进去，[自己的 Windows 壳](#安卓和-windows-应用)里能用，2026-12-25 试过 |
-| F4 | 象棋和国际象棋 | 做完了，没上线（[#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)）。两个人下，别人能看 |
-| F5 | 现成的放置游戏 | 放游戏的适配层做完了，里面还没有游戏（[#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)）。先放许可清楚的 2 到 3 个 |
+| F4 | 象棋和国际象棋 | 做完了，没上线（[#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，座位和长期房间在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)）。两个人下，别人能看 |
+| F5 | 现成的放置游戏 | 放游戏的适配层做完了，里面还没有游戏（[#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)，大的游戏先开后下在 [#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)）。先放许可清楚的 2 到 3 个 |
 | F6 | 自己的农场游戏 | 美术先做，由 Jack 自己设计 |
 | F7 | 面板，成员可以自己做 | 没开工 |
 | F8 | [安卓应用和 Windows 版](#安卓和-windows-应用) | Windows 壳 2026-12-25 做完，在 [#215](https://github.com/wenhuorongbing-netizen/babacom/pull/215)，还没发给任何人。按薄壳做是 Claude 取的默认，Jack 还没明说。安卓 2026-12-25 开始试 |
@@ -193,7 +193,7 @@ Jack 2026-12-24 看过第一批款式，说“不够帅气”。打扮要有成�
 
 ### 小程序
 
-**第一轮做完了，没上线，不挡发布。** 运行时和两种棋在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，放现成网页游戏的适配层在 [#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
+**第一轮做完了，没上线，不挡发布。** 运行时和两种棋在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，放现成网页游戏的适配层在 [#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。第二轮也做完了，没上线：座位、长期房间和每人的空间上限在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)，大的单人游戏先开后下在 [#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)，限制写在各自的 PR 里。Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
 
 小程序是在 BabaCom 里直接打开的小应用，不跳到浏览器。下棋、放置游戏、农场和面板都是小程序，共用下面这一套：
 
@@ -420,5 +420,6 @@ M1 不通过就先停下来修。旧版服务停着没删，M2 通过后再删�
 7. 四套成套的打扮上不上线，哪套要改。
 8. 同意下载 A Dark Room 的源码来试吗？适配层要有一款真游戏才算验过。
 9. 同意下载微软的 `Microsoft.Web.WebView2` 包吗？Windows 壳正式发出去要用它。
+10. 小程序每人最多占 32 MB，合适吗？要不要让成员自己删自己开的房间？Claude 建议农场上线前做好。
 
 已经定下的事记在 [DECISIONS](DECISIONS.md)。进度看 [Issues](https://github.com/wenhuorongbing-netizen/babacom/issues)。
