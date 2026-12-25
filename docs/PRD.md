@@ -62,7 +62,7 @@ Jack 2026-12-24 定了要做下面这些，都不挡发布。还没决定做的�
 
 | 编号 | 功能 | 现状 |
 |---|---|---|
-| F1 | Discord 登录 | 做完了，没上线（[#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212)）。Jack 2026-12-25 定了只给已有账号的人用，要先改一轮，见[登录](#登录) |
+| F1 | Discord 登录 | 做完了，没上线（[#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212) 加 [#219](https://github.com/wenhuorongbing-netizen/babacom/pull/219)，要一起上）。只给已有账号的人用，见[登录](#登录) |
 | F2 | QQ 和微信登录 | 先不做。卡在域名备案，见[登录](#登录) |
 | F3 | [小程序](#小程序)：在应用里打开，热加载，同步，旁观 | 网页版和老人版做完了，没上线（[#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)）。官方 Windows 应用放不进去，[自己的 Windows 壳](#安卓和-windows-应用)里能用，2026-12-25 试过 |
 | F4 | 象棋和国际象棋 | 做完了，没上线（[#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，座位和长期房间在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)）。两个人下，别人能看 |
@@ -73,11 +73,11 @@ Jack 2026-12-24 定了要做下面这些，都不挡发布。还没决定做的�
 
 #### 登录
 
-Fluxer 只能接一个 OpenID Connect 登录服务，所以要在中间另搭一个，由它去接 Discord、QQ 和微信。这个服务是自己写的，跑在现有的 nginx 镜像上，没用 [Casdoor](https://github.com/casdoor/casdoor) 或 Dex：它们都不查 Discord 服务器的成员，用了也还得自己写把关的代码（比较见 [#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212)）。用户名和密码登录保留。
+Fluxer 只能接一个 OpenID Connect 登录服务，所以要在中间另搭一个，由它去接 Discord、QQ 和微信。这个服务是自己写的，跑在现有的 nginx 镜像上，没用 [Casdoor](https://github.com/casdoor/casdoor) 或 Dex：当时要查 Discord 服务器的成员，它们都不查。现在不查了，自己写的这个已经做好，也够小，就留着（比较见 [#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212)）。用户名和密码登录保留。
 
 **Discord** 是普通的 OAuth 登录，只给已经有 BabaCom 账号的人当另一种登录方式，不给新的人建账号（Jack 2026-12-25：“只给已有帐号的用”）。先用密码登录，在设置里关联 Discord，以后才能用 Discord 登录；没关联过的 Discord 账号登不进来。账号按 Discord 的用户号对应，不看邮箱，所以不能靠邮箱冒领别人的账号。头像不带过来，Fluxer 不导入。国内打不开 Discord，所以只对国外的朋友有用。
 
-[#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212) 里现在还是旧的做法：指定的那个 Discord 服务器的成员，通过了入群验证、邮箱在 Discord 验证过，就自动得到一个新账号；授权页会写要读取邮箱，只用来看它验证过没有，读完不存。要改成上面这样，改完才上线。改了以后还要不要查他在不在那个 Discord 服务器里，[Jack 还没说](#11-要-jack-决定的)。
+[#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212) 是第一版，会自动建账号、读邮箱、查 Discord 服务器的成员；[#219](https://github.com/wenhuorongbing-netizen/babacom/pull/219) 把这三样都去掉了。两个要一起上线，不能只上 #212。只在本机用假的 Discord 试过，真的还没试。还要不要查他在不在某个 Discord 服务器里，[Jack 还没说](#11-要-jack-决定的)。
 
 **QQ 和微信** 先不做（Jack 2026-12-24）。当天查了官方页面。三条正规的路都要求域名有 ICP 备案，我们的域名没有：
 
@@ -198,7 +198,7 @@ Jack 2026-12-25 看过四套，说“都要改除了樱花,太丑太土了”。
 
 ### 小程序
 
-**第一轮做完了，没上线，不挡发布。** 运行时和两种棋在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，放现成网页游戏的适配层在 [#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。第二轮也做完了，没上线：座位、长期房间和每人的空间上限在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)，大的单人游戏先开后下在 [#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)，限制写在各自的 PR 里。Jack 2026-12-25 同意：每人最多占 32 MB；成员能删自己开的房间，下一轮做；`sdk.js` 和 `webgame.js` 的大小上限提到 8 KB。Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
+**第一轮做完了，没上线，不挡发布。** 运行时和两种棋在 [#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)，放现成网页游戏的适配层在 [#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。第二轮也做完了，没上线：座位、长期房间和每人的空间上限在 [#214](https://github.com/wenhuorongbing-netizen/babacom/pull/214)，大的单人游戏先开后下在 [#216](https://github.com/wenhuorongbing-netizen/babacom/pull/216)，限制写在各自的 PR 里。Jack 2026-12-25 同意：每人最多占 32 MB；成员能删自己开的房间，正在做；`sdk.js` 和 `webgame.js` 的大小上限提到 8 KB。Jack 2026-12-24：“我们先预制一些类似的这种小程序……他们打开的时候热加载从服务器下载下来, 然后看的人就和直播一个逻辑,玩的人就是运行和同步”。
 
 小程序是在 BabaCom 里直接打开的小应用，不跳到浏览器。下棋、放置游戏、农场和面板都是小程序，共用下面这一套：
 
