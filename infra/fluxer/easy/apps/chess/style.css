@@ -1,0 +1,59 @@
+/* 棋桌。宽的时候棋盘在左、着法在右；窄的时候从上往下排。 */
+body { height: 100dvh; overflow: hidden; }
+main { display: grid; height: 100%; padding: 1rem; gap: .5rem 1.5rem; justify-content: center;
+  --size: min(100vw - 21rem, (100vh - 2rem) * var(--shape)); --shape: 1;
+  grid: "table top" auto "table line" minmax(0, 1fr) "table note" auto "table acts" auto "table low" auto / var(--size) 17rem; align-content: center; }
+main:has(.felt) { --shape: .842; }
+#table { grid-area: table; position: relative; align-self: center; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#table > svg { width: 100%; overflow: visible; }
+#table.mine { cursor: pointer; }
+#top { grid-area: top; }
+#low { grid-area: low; }
+#note { grid-area: note; min-height: 1.6em; color: var(--text-primary); }
+#acts { grid-area: acts; display: flex; flex-wrap: wrap; gap: .5rem; min-height: 2.8rem; }
+#line { grid-area: line; overflow: auto; display: grid; grid-template-columns: 2.4rem 1fr 1fr; align-content: start; padding: .5rem 0; border: solid var(--border-hairline); border-width: 1px 0; list-style: none; font-variant-numeric: tabular-nums; }
+#line .no { line-height: 2.2rem; color: var(--text-muted); }
+#line button { width: 100%; height: 2.2rem; padding: 0 .6rem; border-radius: var(--radius-control); text-align: left; }
+#line button:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+#line [aria-current=true] { background: var(--bg-surface-2); color: var(--text-primary); }
+#acts button, .side button { height: 2.8rem; padding: 0 1rem; font-size: 1rem; }
+
+/* 一边一行：棋子、名字。轮到的那边名字亮起来 */
+.side { display: flex; align-items: center; gap: .6rem; min-height: 2.8rem; }
+.side i { display: grid; width: 1.8rem; height: 1.8rem; }
+.side b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.side small { flex: 1; font-size: 1em; white-space: nowrap; color: var(--text-muted); }
+.side button { margin-left: auto; }
+.turn b { color: var(--text-primary); }
+.turn i { box-shadow: 0 .25rem 0 -.17rem var(--accent-titanium); }
+
+/* 棋盘 */
+.pale { fill: #3A3E46; }
+.dark { fill: #24272D; }
+.felt { fill: var(--bg-surface-1); }
+.grid { fill: none; stroke: #4A4F59; stroke-width: 2.5; }
+.mark { font: 500 20px var(--sans); fill: var(--text-secondary); }
+.river { font: 400 44px "Kaiti SC", STKaiti, KaiTi, serif; letter-spacing: 16px; fill: #4A4F59; }
+.last, .from, .check { fill: none; stroke: var(--accent-titanium); stroke-width: 6; }
+.from, .check { stroke: var(--text-primary); }
+.dot { fill: var(--text-primary); opacity: .45; }
+.take { fill: none; stroke: var(--text-primary); stroke-width: 5; opacity: .45; }
+.unsent { opacity: .55; }
+.one path { fill: #E8E6E1; stroke: #17191E; stroke-width: 3; }
+.two path { fill: #0B0C0E; stroke: #9AA0AB; stroke-width: 3; }
+.piece circle { fill: var(--bg-surface-hover); stroke: #0B0C0E; stroke-width: 2; }
+.piece .ring { fill: none; stroke-width: 3; }
+.piece text { font: 600 52px "Kaiti SC", STKaiti, KaiTi, serif; }
+.one .ring { stroke: var(--accent-titanium); }
+.one text { fill: var(--accent-titanium); }
+.two .ring { stroke: #7D838E; }
+.two text { fill: var(--text-primary); }
+/* 兵到底，选变成什么 */
+#pick { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: .5rem; background: rgba(9, 10, 12, .7); }
+#pick button { width: 20%; max-width: 6rem; padding: .5rem; border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); background: #4A4F59; }
+
+@media (max-aspect-ratio: 11/10) {
+  main { --size: min(100vw - 1.5rem, (100vh - 15.5rem) * var(--shape)); padding: .5rem .75rem; gap: .25rem;
+    grid: "top" auto "table" auto "low" auto "note" auto "acts" auto "line" minmax(2.7rem, 1fr) / 100%; }
+  #table { justify-self: center; width: var(--size); }
+}

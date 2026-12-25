@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="old">
+<head>
+<meta charset="utf-8">
+<title>测试放置</title>
+<link rel="stylesheet" type="text/css" href="css/look.css">
+<script src="https://cdn.example.com/lib.js"></script>
+<script>window.lib || document.write('<script src="js/lib.js"><\/script>');</script>
+<script src="js/state.js"></script>
+<script>steps.push('网页里'); document.write('<script src="js/lang.js?v=2"><\/script>');</script>
+<script src="js/game.js"></script>
+</head>
+<body class="plain">
+<h1>测试放置</h1>
+<p>金币 <b id="gold"></b></p>
+<img id="coin" src="img/coin.png" alt="">
+<div id="tile"></div>
+<button id="more">再来 100</button>
+<button id="again">重新加载</button>
+<script>steps.push('正文里：' + document.getElementById('gold').tagName);</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src blob: data:; media-src blob: data:; font-src blob: data:; connect-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小程序</title>
+<body>
+<script>
+// 小程序住的地方。外壳用 <iframe sandbox="allow-scripts"> 打开它，所以它没有来源：读不到 cookie、IndexedDB 和登录，也发不了请求。
+// WebRTC 和域名查询拦不住，所以只放审过的小程序。
+// 文件由外壳下载、核对好了递进来。直接打开这个网址，或者不是上一层递来的，都不理。
+if (self.origin === 'null') addEventListener('message', function first({ source, data, ports: [port] }) {
+  if (source !== parent || !port) return
+  removeEventListener('message', first)
+  const { files, entry, css, ...boot } = data, urls = {}, imports = {}
+  for (const [name, blob] of Object.entries(files)) {
+    urls[name] = URL.createObjectURL(blob)
+    if (name === 'sdk') imports.sdk = urls.sdk
+    else if (name.endsWith('.js')) imports['app/' + name] = urls[name]
+  }
+  const add = (tag, props) => document.head.append(Object.assign(document.createElement(tag), props))
+  add('style', { textContent: css })
+  add('script', { type: 'importmap', textContent: JSON.stringify({ imports }) })
+  globalThis.boot = { ...boot, port, urls }
+  port.addEventListener('message', ({ data }) => data.ping && port.postMessage({ pong: true }))
+  port.start()
+  addEventListener('keydown', e => e.key === 'Escape' && !e.defaultPrevented && port.postMessage({ esc: true }))
+  import('app/' + entry).then(() => port.postMessage({ ready: true }), e => { console.error(e); port.postMessage({ failed: true }) })
+})
+</script>
