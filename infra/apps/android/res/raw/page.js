@@ -58,6 +58,11 @@
     for (const b of document.querySelectorAll(bar + ' button')) if (b.textContent === 'Google Play') b.closest(bar + ' > *').style.display = 'none'
   }
 
+  // 锁屏、回桌面后 WebView 仍说网页有焦点，Fluxer 就当你还在看开着的那个聊天，新消息不提醒还算已读
+  const focus = document.hasFocus.bind(document)
+  document.hasFocus = () => !document.hidden && focus()
+  document.addEventListener('visibilitychange', () => dispatchEvent(new Event(document.hidden ? 'blur' : 'focus')))
+
   // 通知：WebView 没有这个接口，补一个。Fluxer 照常决定哪些该提醒。
   class Note extends EventTarget {
     static permission = MAY ? 'granted' : 'default'
