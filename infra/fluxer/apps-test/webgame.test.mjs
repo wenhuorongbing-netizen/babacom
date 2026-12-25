@@ -2,6 +2,7 @@
 import './hooks.mjs';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { hashes } from '../apps-pack.mjs';
 
 const page = new EventTarget();
@@ -249,4 +250,8 @@ test('进度的说明：游戏写的一句放在大小前面，只留一行，�
   assert.equal(say('  一\n\n二\u202e\u200b三 '), '一 二 三，0 KB', '换行、倒着写、看不见的字都不留');
   assert.equal(say(' \n'), '0 KB');
   assert.equal(say('😀'.repeat(1e5)), '😀'.repeat(40) + '，0 KB');
+});
+
+test('sdk.js 和 webgame.js 各不超过 8192 字节', () => { // 上限写在 README“小程序”的“上限”里
+  for (const f of ['apps/sdk.js', 'vendor/webgame.js']) assert.ok(fs.statSync(new URL('../easy/' + f, import.meta.url)).size <= 8192, f + ' 太大了');
 });
