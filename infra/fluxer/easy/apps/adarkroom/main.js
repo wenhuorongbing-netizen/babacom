@@ -28,7 +28,10 @@ const narrow = `@media (max-width: 719px) {
   .eventPanel { position: fixed !important; left: 10px !important; top: 70px !important; width: calc(100vw - 64px) !important; }
   .customSelect { position: relative; width: 120px; }
   .menu, .logo { position: relative !important; inset: auto !important; float: right; margin: 10px; }
-}`;
+  #ship { font-size: 32px; margin: -20px 0 0 -15px; }
+  #hullRemaining { font-size: 28px; width: 170px; }
+}
+:root:has(.noMask) { touch-action: none; }`; // noMask 是它在太空时给 body 加的
 
 // 脚本都跑完了，游戏还没开始。比游戏先登记，所以先轮到
 document.addEventListener('DOMContentLoaded', () => {
@@ -55,6 +58,28 @@ document.addEventListener('DOMContentLoaded', () => {
   // “出发”在长长的行李下面，不滚回去看不到地图
   const { onArrival } = World;
   World.onArrival = () => { scrollTo(0, 0); onArrival.call(World); };
+  // 太空那关只认键盘，场地定宽 700。放不下就整个缩小，飞船往手指上方一点飞，不会被手指挡住
+  const { onArrival: launch, moveShip } = Space, field = 700;
+  let finger;
+  const steer = (dx, dy) => {
+    const near = 2 * Space.getSpeed(); // 离得这么近就算到了，不来回抖
+    Object.assign(Space, { left: dx < -near, right: dx > near, up: dy < -near, down: dy > near });
+  };
+  Space.onArrival = () => {
+    launch.call(Space);
+    finger = null;
+    scrollTo(0, 0);
+    Space.panel.css({ transformOrigin: '0 0', transform: `scale(${Math.min(1, (innerWidth - 20) / field)})` });
+  };
+  Space.moveShip = () => {
+    if (finger) {
+      const { left, top, width } = Space.panel[0].getBoundingClientRect(), k = field / width;
+      steer((finger.clientX - left) * k - Space.shipX, (finger.clientY - 60 - top) * k - Space.shipY);
+    }
+    moveShip();
+  };
+  for (const type of ['pointerdown', 'pointermove']) addEventListener(type, e => { if (e.pointerType === 'touch' && e.isPrimary) finger = e; });
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => { if (finger && e.isPrimary) { steer(0, 0); finger = null; } });
   Engine.isMobile = () => false; // 不然手机上会跳去 mobileWarning.html
   // 原来靠改网址换语言，那会把小程序的框带走。没放进包的语言不列出来
   Engine.switchLanguage = ({ dataset }) => { localStorage.lang = dataset.language; location.reload(); };
