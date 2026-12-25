@@ -31,7 +31,7 @@ export default ({ svg, line, n, on, at }) => {
       front: svg(64, 64, at(`<path d='${blade}' fill='${white}' stroke='${night}' stroke-width='.8'/><path d='M${on(20.8, 20)}A20.8 20.8 0 0 1 ${on(20.8, 88)}' stroke='${fog}' stroke-width='1.2'/>${chip(28, -9, 1.9)}${chip(9, -28.5, 1.4)}`)),
       from: ['translate:-22% 22%;opacity:0', 'rotate:-80deg;opacity:0'],
     },
-    plate: { dark: svg(120, 40, facets + `<path d='${hex(102, 20, 13)}' fill='${night}' stroke='${fog}' stroke-width='.8'/><path d='M22 38L82 3L24 39.5z' fill='${white}'/><path d='${cross(36, 10, 2)}' stroke='${fog}' stroke-width='.7'/>`), badge: white },
+    plate: { wide: 2.2, dark: svg(120, 40, facets + `<path d='${hex(102, 20, 13)}' fill='${night}' stroke='${fog}' stroke-width='.8'/><path d='M22 38L82 3L24 39.5z' fill='${white}'/><path d='${cross(36, 10, 2)}' stroke='${fog}' stroke-width='.7'/>`), badge: white },
     effect: {
       far: svg(100, 100, `${facet('M40 0L58 0L48 14z', fog, .25)}${facet('M58 0L48 14L62 26L74 0z', slate, .45)}${facet('M74 0L62 26L82 36L100 20V0z', night, .6)}<path d='M${on(15, -70, 17, 33)}A15 15 0 0 1 ${on(15, 10, 17, 33)}' stroke='${white}' stroke-width='.4'/><path d='${cross(40, 8, 1.2)}${cross(54, 20, 1.2)}${cross(33, 24, 1.2)}' stroke='${white}' stroke-width='.35'/><path d='M41.5 9.5L52.5 18.5M52 20.5L35 23.7' stroke='${fog}' stroke-width='.2'/>`),
       near: svg(100, 100, `${ice}<g transform='rotate(16 80 38)'>${crystal(44, [[90, 104, 97, 7, 96], [61, 70, 65, 20, 66], [84, 94, 90, 15, 89], [66, 78, 71, 11, 73], [74, 89, 81, -2, 82]])}<path d='M81-2L82 44L83.3 44z' fill='${blue}'/></g><path d='M22 37L99 9L24 38z' fill='${white}'/>`),

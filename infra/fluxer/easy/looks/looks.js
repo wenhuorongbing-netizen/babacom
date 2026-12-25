@@ -38,20 +38,22 @@ export const frames = {
 };
 
 // ---------- 铭牌 ----------
-// 整行一层底色，往右亮起来，上沿一条细光。每款是 [颜色, 叠在上面的一层]，那一层画成 120×40 格，贴在行的右边。
+// 整行一层底色，往右亮起来，上沿一条细光。每款是 [颜色, 叠在上面的一层, 那一层多宽]，那一层画成 120×40 格，贴在行的右边。
+// 宽是行高的几倍，从画的第一笔量到行的右边。长名字到那里就截断，规则在 looks.css，各款共用。改了画要重新量。
 const lines = (c, body) => svg(120, 40, `<linearGradient id='g' gradientUnits='userSpaceOnUse' x1='30' x2='120'><stop stop-color='rgb(${c})' stop-opacity='0'/><stop offset='1' stop-color='rgb(${c})' stop-opacity='.55'/></linearGradient><g stroke='url(#g)'>${body}</g>`);
 const sage = '168,182,150', gold = '200,169,110', silver = '214,220,230';
 export const plates = {
   titanium: [gold], grey: ['166,172,184'], mist: ['104,142,190'], moss: ['116,160,124'],
-  contour: [sage, lines(sage, `<path d='M120 8c-9-2-17 1-17 7s9 10 17 9M120 2c-15-4-28 2-29 12s15 18 29 17M108 0C92 1 80 7 79 16s14 20 30 24M92 0C76 4 67 10 67 19s10 17 22 21M76 0C62 5 54 12 54 21s6 14 14 19'/>`)],
-  bars: [gold, lines(gold, `<path d='${[2, 4, 3, 7, 11, 6, 9, 14, 8, 12, 5, 9, 4].map((r, i) => `M${64 + i * 4} ${20 - r}v${2 * r}`).join('')}' stroke-width='1.6' stroke-linecap='round'/>`)],
-  beam: [silver, `linear-gradient(118deg,transparent 58%,rgba(${silver},.3) 58.3%,transparent 78%)`],
+  contour: [sage, lines(sage, `<path d='M120 8c-9-2-17 1-17 7s9 10 17 9M120 2c-15-4-28 2-29 12s15 18 29 17M108 0C92 1 80 7 79 16s14 20 30 24M92 0C76 4 67 10 67 19s10 17 22 21M76 0C62 5 54 12 54 21s6 14 14 19'/>`), 1.7],
+  bars: [gold, lines(gold, `<path d='${[2, 4, 3, 7, 11, 6, 9, 14, 8, 12, 5, 9, 4].map((r, i) => `M${64 + i * 4} ${20 - r}v${2 * r}`).join('')}' stroke-width='1.6' stroke-linecap='round'/>`), 1.45],
+  beam: [silver, `linear-gradient(118deg,transparent 58%,rgba(${silver},.3) 58.3%,transparent 78%)`, '51cqw'], // 这道光多宽看行宽，不看行高
 };
 const right = 'background-size:auto 100%;background-position:100%;background-repeat:no-repeat;'; // 画靠右，和铭牌一样高，不平铺
+const reach = wide => (wide ? `--bb-w:${wide > 0 ? wide + '*var(--bb-h)' : wide};` : '');
 export const sheen = name => {
-  if (sets[name]) { const { top, dark } = sets[name].plate; return `background:${[top, dark].filter(Boolean).map(art => art + ' 100%/auto 100% no-repeat')};`; }
-  const [c, extra] = plates[name];
-  return `background-image:${extra ? extra + ',' : ''}linear-gradient(rgba(${c},.22) 1px,transparent 1px),linear-gradient(90deg,rgba(${c},.07),rgba(${c},.24));${extra?.startsWith('url') ? right : ''}`;
+  if (sets[name]) { const { top, dark, wide } = sets[name].plate; return `${reach(wide)}background:${[top, dark].filter(Boolean).map(art => art + ' 100%/auto 100% no-repeat')};`; }
+  const [c, extra, wide] = plates[name];
+  return `${reach(wide)}background-image:${extra ? extra + ',' : ''}linear-gradient(rgba(${c},.22) 1px,transparent 1px),linear-gradient(90deg,rgba(${c},.07),rgba(${c},.24));${extra?.startsWith('url') ? right : ''}`;
 };
 
 // ---------- 徽章 ----------
@@ -170,8 +172,8 @@ export const clean = sift(kinds), cleanGuild = sift(guildKinds);
 const each = (ids, f) => `:is(${ids.map(f)})`;
 const who = ids => each(ids, id => `[data-flx-user-id="${id}"]`);
 const row = ids => `button[data-flx^="channel.member-list-item"]:has(${who(ids)})`;
-const voice = ids => `[data-flx="app.voice-participant-item.participant-row.click"]:has(${each(ids, id => `[src*="/${id}/"]`)})`;
-const dm = '[data-flx^="channel.direct-message.dm-list-item"][data-flx$="navigate-to"]', chat = ids => `${dm}:has([data-flx="ui.status-aware-avatar.avatar"]${who(ids)})`;
+const voice = ids => `[data-flx$="participant-row.click"]:has(${each(ids, id => `[src*="/${id}/"]`)})`;
+const dm = '[data-flx*="dm-list-item"][data-flx$="navigate-to"]', chat = ids => `${dm}:has([data-flx="ui.status-aware-avatar.avatar"]${who(ids)})`;
 const profile = ids => `${card}:has(:is(header,[data-flx$="sheet-content.avatar-container"]) ${who(ids)})`;
 const said = ids => `${each(ids, id => `[data-user-id="${id}"]`)}[data-flx^="channel.message-username"]`;
 const heading = ':is([data-flx$="name-button.display-name-click"],[data-flx$="profile-modal.user-info.span"],[data-flx$="sheet-content.username"])', title = ids => `${profile(ids)} ${heading}`;
@@ -217,7 +219,8 @@ html.reduced-motion &::before,html.reduced-motion & ${banner}::before,html.reduc
 const name = (id, { style, font, a, b }) => `${named([id])}{--bb-a:${ink(a)};--bb-b:${ink(b)};--bb-under:${b};${fonts[font] && `font-family:${fonts[font]}!important;`}${styles[style]}}`;
 // 颜色只在最上面的一条，卡片别的地方是各主题自己的底，所以换什么颜色字都看得清
 const colors = (id, { a, b }) => `${profile([id])}{--bb-p:${a};--bb-q:${b};& ${banner}{border-top:5px solid;border-image:linear-gradient(90deg,${a},${b}) 1}}`;
-const tag = (ids, { text, mark, color }) => `:is(${[said(ids), `${row(ids)} [data-flx="channel.member-list-item.name-container"]`, `${voice(ids)} [data-flx^="app.voice-participant-item.participant-name"]`, `${chat(ids)} [data-flx^="channel.direct-message.dm-list-item.dm-item-name"]:not([data-flx*="name-text"])`, title(ids)]})::after{content:"${text}";display:inline-block;flex:none;margin-inline-start:6px;padding:0 5px 0 17px;border-radius:4px;background:${svg(12, 12, `<path d='${badges[mark]}' fill='${color}'/>`)} 4px 50%/10px 10px no-repeat,rgb(128 132 142/.22);color:var(--text-tertiary,#a9aeb8);font:600 11px/16px Inter,system-ui,sans-serif;vertical-align:.1em;text-shadow:none;-webkit-text-stroke:0;-webkit-text-fill-color:currentColor}`;
+// --bb-tag 是标签最多占多宽，looks.css 里用
+const tag = (ids, { text, mark, color }) => `:is(${[said(ids), `${row(ids)} [data-flx="channel.member-list-item.name-container"]`, `${voice(ids)} [data-flx^="app.voice-participant-item.participant-name"]`, `${chat(ids)} [data-flx^="channel.direct-message.dm-list-item.dm-item-name"]:not([data-flx*="name-text"])`, title(ids)]}){--bb-tag:${28 + 12 * text.length}px;&::after{content:"${text}";display:inline-block;flex:none;margin-inline-start:6px;padding:0 5px 0 17px;border-radius:4px;background:${svg(12, 12, `<path d='${badges[mark]}' fill='${color}'/>`)} 4px 50%/10px 10px no-repeat,rgb(128 132 142/.22);color:var(--text-tertiary,#a9aeb8);font:600 11px/16px Inter,system-ui,sans-serif;vertical-align:.1em;text-shadow:none;-webkit-text-stroke:0;-webkit-text-fill-color:currentColor}}`;
 // 渐变身份组：按社区和身份组现在的颜色认。没有 !important，所以有名字样式的人，用自己的
 const triple = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join(', '); // #RRGGBB 换成 Fluxer 写在页面上的样子
 const spot = (guild, q) => `:is([data-guild-id="${guild}"][data-flx^="channel.message-username"]${q},${member}:has([data-flx-guild-id="${guild}"]) [data-flx="channel.member-list-item.name"]${q})`;
@@ -239,8 +242,8 @@ ${who(ids)}{--bb-frame:${k};isolation:isolate;&:not([data-flx-size="16"],[data-f
 // 状态文字长到压在铭牌的画上时，字的下面垫一层名单的底色，字才看得清。底色只有字那么宽，没碰到画就看不出来
 const under = `${member} [data-flx="channel.compact-member-custom-status.text"]{background:color-mix(in srgb,var(--background-secondary-lighter) var(--bb-s,0%),transparent)}`;
 const setPlate = (ids, k) => {
-  const { top, dark, light, badge } = sets[k].plate, put = art => `background-image:${top ? 'var(--bb-t),' : ''}${art}`;
-  return `${bars(ids)}{--bb-s:80%;--bb-c:${triple(badge)};${top ? `--bb-t:${top};` : ''}${put(dark)};${right}${light ? `html.theme-light &{${put(light)}}` : ''}}`;
+  const { top, dark, light, wide, badge } = sets[k].plate, put = art => `background-image:${top ? 'var(--bb-t),' : ''}${art}`;
+  return `${bars(ids)}{${reach(wide)}--bb-s:80%;--bb-c:${triple(badge)};${top ? `--bb-t:${top};` : ''}${put(dark)};${right}${light ? `html.theme-light &{${put(light)}}` : ''}}`;
 };
 const setEffect = (ids, k) => {
   const { effect: e, ease, time } = sets[k], coat = part => `{background:${e[part]} 0 0/100% no-repeat;animation:bb-${k}-${part} ${time}s ${ease} backwards}`;

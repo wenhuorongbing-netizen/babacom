@@ -211,6 +211,13 @@ test('样式的括号是成对的，删掉一款就等于没穿', () => {
   assert.deepEqual(L.clean({ frame: '删掉的那一款', plate: 'mist' }), { plate: 'mist' })
 })
 
+test('有画的铭牌都写了画有多宽，长名字靠它截断', () => {
+  const plain = ['titanium', 'grey', 'mist', 'moss'], shared = readFileSync(new URL('easy/looks/looks.css', import.meta.url), 'utf8')
+  for (const plate of [...Object.keys(L.plates), ...L.packs]) assert.equal(/--bb-w:[^;]*\d/.test(L.css([[JIA, { plate }]])), !plain.includes(plate), plate)
+  assert.match(shared, /max-width:[^;]*var\(--bb-room\)/)
+  assert.match(shared, /--bb-room:[^;]*var\(--bb-w\)/)
+})
+
 test('每一款都有名字和一句说明，没有两款说得一样', () => {
   for (const k of ['plates', 'badges', 'effects', 'borders', 'styles', 'fonts']) {
     assert.deepEqual(Object.keys(names[k]), Object.keys(L[k]), k)

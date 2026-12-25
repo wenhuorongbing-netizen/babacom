@@ -41,6 +41,7 @@ export default ({ svg, line, n, on, at }) => {
       from: ['scale:.84;translate:0 8%', 'scale:.4;rotate:-40deg'],
     },
     plate: {
+      wide: 2.9,
       dark: svg(120, 40, `<path d='M50 4L20 5.5L52 6zM54 11L4 13L53 13.5zM48 20L28 21L48 22zM52 28L8 30L50 31zM46 36L24 37L46 37.8z' fill='${tone}'/>${cut('a', 'M58-2H92L84 42H48z', 1.5, `<path d='M40-2H100V42H40z' fill='${white}'/>${dots(46, 40, 14, 6, 3.6, 3.4)}<g transform='translate(70 22)'>${eye}</g>`)}${cut('b', 'M96-2H122V42H88z', 1.5, `<path d='M80-2H122V42H80z' fill='${red}'/><path d='${focus(0, 360, 16, 13, 20, 102, 20)}' fill='${ink}'/>`)}${spark(102, 20, 1.5, white)}`),
       badge: ink,
     },

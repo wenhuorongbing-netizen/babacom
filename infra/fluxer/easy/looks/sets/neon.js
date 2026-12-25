@@ -39,7 +39,7 @@ export default ({ svg, line, n, at }) => {
       front: svg(64, 64, glow + at(`<g ${place}>${tube('M-11 19H-25Q-31 19-28.5 13L-7.5-22.5', 2.8)}</g><g transform='translate(21 -18.5) rotate(12) scale(.8)'>${split(bolt, 1.8)}</g>`)),
       from: ['opacity:.05', 'opacity:.05'],
     },
-    plate: { top: sign, dark: plate(acid, black), light: plate(black, white), badge: black },
+    plate: { wide: 2.2, top: sign, dark: plate(acid, black), light: plate(black, white), badge: black },
     effect: {
       far: svg(100, 100, `<linearGradient id='g' x2='0' y2='1'><stop stop-color='${black}' stop-opacity='0'/><stop offset='1' stop-color='${black}'/></linearGradient>${glow}<path d='M0 4H100V27H0z' fill='url(#g)'/><path d='M0 27H100V48H0z' fill='${black}'/><circle cx='74' cy='20' r='14' fill='${acid}' filter='url(#b)' opacity='.35'/>${sun(74, 19.5, 13, acid)}<path d='${town(29, 27, .72)}${town(86, 27, .5)}' fill='${black}' stroke='${acid}' stroke-width='.35'/>${floor(74, 27, 104, 13, acid, .35)}`),
       near: svg(100, 100, `${glow}${tube('M37 9H45L48 15L52 3L55 11H59', 1)}<path d='M80 11h17v1.8H80zM60 30h9v1h-9z' fill='${pink}'/><path d='M85 14h15v1.2H85zM55 32h11v1H55z' fill='${cyan}'/>`),
