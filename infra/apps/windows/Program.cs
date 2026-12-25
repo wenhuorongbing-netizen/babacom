@@ -5,11 +5,17 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+
+// 发新版时改这里，再改 infra/fluxer/easy/windows.txt。
+[assembly: AssemblyVersion("1.0")]
 
 static class Program
 {
@@ -152,7 +158,7 @@ sealed class Shell : Window
     Keys key = Keys.F8;
     volatile bool testHeld;
     bool held, quitting;
-    CoreWebView2Notification notification; // 桌面上最近弹的那条
+    Action tipClick; // 点了最近弹出的那条提示要做什么
     public int ExitCode;
 
     public Shell(string[] args) : base(Array.IndexOf(args, "--test") >= 0)
@@ -173,7 +179,7 @@ sealed class Shell : Window
         tray.ContextMenuStrip.Items.Add("打开", null, delegate { OpenWindow(); });
         tray.ContextMenuStrip.Items.Add(keyItem);
         tray.ContextMenuStrip.Items.Add("退出", null, delegate { Quit(); });
-        tray.BalloonTipClicked += delegate { ClickNotification(); };
+        tray.BalloonTipClicked += delegate { ClickTip(); };
         tray.MouseClick += delegate(object s, MouseEventArgs a) { if (a.Button == MouseButtons.Left) OpenWindow(); };
         tray.Icon = Icon;
         tray.Text = Text;
@@ -209,11 +215,10 @@ sealed class Shell : Window
         {
             a.Handled = true;
             if (!IsHome(a.SenderOrigin)) return;
-            notification = a.Notification;
-            Log("notification " + notification.Title);
-            // 正文不能是空的，不然 ShowBalloonTip 会报错。
-            if (!test) tray.ShowBalloonTip(5000, notification.Title, notification.Body == "" ? "点开看看" : notification.Body, ToolTipIcon.None);
-            notification.ReportShown();
+            var n = a.Notification;
+            // 打开窗口，再告诉网页点了，它自己会跳到那条消息。
+            Tip(n.Title, n.Body, delegate { OpenWindow(); n.ReportClicked(); });
+            n.ReportShown();
         };
         view.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs a)
         {
@@ -227,6 +232,7 @@ sealed class Shell : Window
         }
 
         Register(key);
+        CheckUpdate();
         view.CoreWebView2.Navigate(home.AbsoluteUri);
     }
 
@@ -249,12 +255,40 @@ sealed class Shell : Window
         if (!test) Activate();
     }
 
-    // 打开窗口，再告诉网页点了，它自己会跳到那条消息。
-    void ClickNotification()
+    // Windows 只告诉我们提示被点了，不说是哪条，所以只认最近的一条。
+    void Tip(string title, string text, Action click)
     {
-        OpenWindow();
-        if (notification != null) notification.ReportClicked();
-        notification = null;
+        Log("tip " + title);
+        tipClick = click;
+        // 正文不能是空的，不然 ShowBalloonTip 会报错。
+        if (!test) tray.ShowBalloonTip(5000, title, text == "" ? "点开看看" : text, ToolTipIcon.None);
+    }
+
+    void ClickTip()
+    {
+        var click = tipClick ?? OpenWindow;
+        tipClick = null;
+        click();
+    }
+
+    // 有新版本只提示一下，点了用浏览器打开下载页。壳自己不下载、不运行程序。
+    // 文件第一行是版本，第二行是下载页的地址。读不到、看不懂都当作没有新版本。
+    async void CheckUpdate()
+    {
+        try
+        {
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+            string text = await Task.Run(delegate { using (var web = new WebClient()) return web.DownloadString(new Uri(home, "/easy/windows.txt")); });
+            string[] line = text.Split('\n');
+            Version latest;
+            if (line.Length < 2 || !Version.TryParse(line[0].Trim(), out latest) || latest <= Assembly.GetExecutingAssembly().GetName().Version) return;
+            string page = line[1].Trim();
+            if (page == "") return;
+            Action open = delegate { OpenOutside(page); };
+            tray.ContextMenuStrip.Items.Insert(0, new ToolStripMenuItem("下载新版本 " + latest, null, delegate { open(); }));
+            Tip(Text, "有新版本 " + latest + "，点这里去下载。", open);
+        }
+        catch (Exception ex) { Log("update check failed: " + ex.Message); }
     }
 
     void Quit()
@@ -276,8 +310,7 @@ sealed class Shell : Window
         if (settings.ContainsKey("trayTip")) return;
         settings["trayTip"] = "1";
         SaveSettings();
-        notification = null;
-        if (!test) tray.ShowBalloonTip(5000, Text, "还在托盘里开着。要关掉，右键点图标，选“退出”。", ToolTipIcon.None);
+        Tip(Text, "还在托盘里开着。要关掉，右键点图标，选“退出”。", OpenWindow);
     }
 
     // 放回上次的位置。显示器换过、位置看不见了，就用默认的。
@@ -526,7 +559,7 @@ sealed class Shell : Window
             else if (c[0] == "up") testHeld = false;
             else if (c[0] == "close") BeginInvoke((Action)Close);
             else if (c[0] == "open") BeginInvoke((Action)OpenWindow);
-            else if (c[0] == "click") BeginInvoke((Action)ClickNotification);
+            else if (c[0] == "click") BeginInvoke((Action)ClickTip);
             else if (c[0] == "min") BeginInvoke((Action)delegate { WindowState = FormWindowState.Minimized; });
             else if (c[0] == "key") BeginInvoke((Action)delegate { UseKey((Keys)new KeysConverter().ConvertFromInvariantString(c[1])); });
             else break;
