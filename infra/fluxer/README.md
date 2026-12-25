@@ -7,7 +7,7 @@
 | `compose.yaml`（不入仓） | [官方发布页](https://github.com/fluxerapp/fluxer/releases)下载的原文件，版本号就在里面 |
 | `compose.override.yaml` | 我们和官方不同的设置，另加 coturn（通话连不通时用的中继） |
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
-| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是几个网页共用的设计元素；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)。需求见 [PRD](../../docs/PRD.md) |
+| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是几个网页共用的设计元素；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)；`login.js` 是 [Discord 登录](#discord-登录)失败时的那句说明。需求见 [PRD](../../docs/PRD.md) |
 | `easy.conf`、`looks-server.js` | 上面这些网页的 nginx 设置，和“打扮”的读和存 |
 | `easy/apps/`、`apps-server.js`、`apps-pack.mjs`、`apps-test/` | [小程序](#小程序)：网页和接口、服务器上的中继、打包、测试 |
 | `backup-apps.sh`、`fluxer-backup-apps.*` | 每天[备份](#小程序)小程序的房间和存档 |
@@ -49,7 +49,7 @@ flowchart LR
 |---|---|---|
 | 登录方式 | 用户名 | 不收集邮箱。有了第一个账号就不能再改 |
 | 社区数量 | 多个社区 | 每个人都能建自己的社区 |
-| 注册 | Closed，保留 Admin registration URLs | 防垃圾账号，Jack 2026-12-23。没有链接就不能注册；用 Discord 登录的人不走这条，见 [Discord 登录](#discord-登录) |
+| 注册 | Closed，保留 Admin registration URLs | 防垃圾账号，Jack 2026-12-23。没有链接就不能注册，[Discord 登录](#discord-登录)也不会建账号 |
 | `max_attachment_file_size` | `52428800`（50 MiB） | 默认 500 MiB；上传要经过服务器，太大会占满带宽，也会很快用完 R2 每月 10 GB 的免费额度。2026-12-22 已改 |
 | `feature_higher_video_quality` | 关 | 关掉后共享最高 720p、30 帧；开着时 9 人观看可能占满带宽 |
 | `max_screen_share_bitrate` | `1500000`（1.5 Mbps） | 服务器上传只有约 20–30 Mbps，9 人看一路已经占掉大半。本机模拟能到 720p、约 28 帧，真实游戏里的字还没人看过，看不清就调回 `2000000` |
@@ -256,38 +256,37 @@ systemctl start fluxer-backup-apps.service && journalctl -u fluxer-backup-apps.s
 
 ## Discord 登录
 
-Fluxer 只能接一个 OpenID Connect 登录服务，不能直接接 Discord。`login` 容器夹在中间：对 Fluxer 是登录服务，对上游用 Discord 登录。它没有数据库，也不存文件；邮箱和 Discord 的令牌用完就丢。Discord 的授权页会写要读取邮箱，只为了看邮箱验证过没有。
+已有账号的另一种登录方式，不能用来注册（Jack 2026-12-25：“只给已有帐号的用”）。
 
-**谁能进：** 在指定的 Discord 服务器里、通过了那里的入群验证，并且 Discord 邮箱验证过。Fluxer 见到新的人会直接建账号，**注册关着也一样**，所以把关只在这里：
+Fluxer 只能接一个 OpenID Connect 登录服务，不能直接接 Discord。`login` 容器夹在中间：对 Fluxer 是登录服务，对上游用 Discord 登录。它没有数据库，也不存文件。它只向 Discord 要用户号（`identify`），不读邮箱，也不看人在哪些 Discord 服务器里；Discord 的令牌用完就丢。
 
-- 在那个 Discord 服务器里能建邀请的人，都能让别人拿到 BabaCom 账号。那边不要有公开的或永久的邀请链接，“创建邀请”的权限只给信得过的人。
-- 进来过一次，账号就一直在，还能自己设密码。之后把人移出 Discord 服务器，只挡住下一次用 Discord 登录；要请出去，还要在 Fluxer 后台处理那个账号。
-- 想更严，就在 `login.env` 里加一行 `FLUXER_SSO_AUTO_PROVISION=false`：只有已经关联过 Discord 的账号能用 Discord 登录，新的人仍然要一次性链接。
+**怎么关联：** 先用密码登录，在“设置 → 账号 → 登录信息”里关联 Discord，要再输一次密码。之后就能点“用 Discord 登录”。解除关联也在那里，解除后那个 Discord 账号就不能再登录。一个 Discord 账号只能关联一个 BabaCom 账号，反过来也一样。
 
-**怎么认人：** 只认 Discord 的用户号，不看邮箱和用户名。已经有账号的人要先登录，在“设置 → 账号 → 登录信息”里关联 Discord；不关联就直接点“用 Discord 登录”，会多出一个新账号。
+**谁能进：** 只有关联过的。没关联过的 Discord 账号会回到登录页，看到一句说明，不会多出账号。把关的是 `compose.override.yaml` 里的 `FLUXER_SSO_AUTO_PROVISION: "false"`，**只有这一处**：删掉它，有 Discord 账号的人都能进来，注册关着也一样。那句说明由 `easy/login.js` 显示，它坏了也没人能多进来。
 
 **前提：** 后台的登录方式是“用户名”（现在就是）。改成邮箱登录的话，Fluxer 会向登录服务要邮箱，这里不给，就登录不了。
 
 ### 打开
 
 1. 打开 [Discord 开发者后台](https://discord.com/developers/applications)，新建一个应用。在 OAuth2 页的 Redirects 里填 `https://app.beidi.games/oidc/discord`，保存。记下 Client ID，再点 Reset Secret 拿到 Client Secret。
-2. 在 Discord 的“设置 → 高级”里打开开发者模式，右键那个 Discord 服务器，复制服务器 ID。
-3. 把 `compose.override.yaml`、`login.conf`、`login-server.js` 传到 `/opt/fluxer-trial`。把 `login.env.example` 复制成 `login.env`，权限 600，填好四个 `CHANGE_ME`。
-4. 先在服务器上执行 `curl -sS -o /dev/null -w '%{http_code}\n' https://discord.com/api/v10/gateway`。不是 200 就停下：服务器连不上 Discord，这个功能用不了。
-5. 执行 `up -d`（完整命令见[常用命令](#常用命令)），Fluxer 会重启一次。`env_file` 的写法要 Docker Compose 2.24 以上。
-6. 按 [`nginx.conf.example`](nginx.conf.example) 把 `/oidc/` 那一段加进服务器的 nginx，检查后重新载入。`X-Forwarded-For` 那一行不能少：登录服务靠它按 IP 限速。
-7. 等一分钟，`https://app.beidi.games/api/v1/auth/sso/status` 应该写着 `"enabled":true`。再用一个在服务器里的和一个不在服务器里的 Discord 账号各试一次。
+   不用加机器人，也不用在后台勾范围：`identify` 是登录时由我们的服务要的。
+2. 把 `compose.override.yaml`、`login.conf`、`login-server.js`、`easy/login.js` 传到 `/opt/fluxer-trial`。在服务器上把 `login.env.example` 复制成 `login.env`，权限 600，填好三个 `CHANGE_ME`：Client ID、Client Secret，和一个自己生成的随机密钥。密钥只放在这个文件里。
+3. 先在服务器上执行 `curl -sS -o /dev/null -w '%{http_code}\n' https://discord.com/api/v10/gateway`。不是 200 就停下：服务器连不上 Discord，这个功能用不了。
+4. 执行 `up -d`（完整命令见[常用命令](#常用命令)），Fluxer 会重启一次。`env_file` 的写法要 Docker Compose 2.24 以上。
+5. 按 [`nginx.conf.example`](nginx.conf.example) 把 `/oidc/` 那一段加进服务器的 nginx，`sub_filter` 那行加上 `login.js`，检查后重新载入。`X-Forwarded-For` 那一行不能少：登录服务靠它按 IP 限速。
+6. 等一分钟，`https://app.beidi.games/api/v1/auth/sso/status` 应该写着 `"enabled":true`。
+7. **先用一个没关联过的 Discord 账号试：** 应该回到登录页，Fluxer 后台的用户数不变。要是进去了，就是后台存过打开自动建号的设置：先按下面关掉 Discord 登录，在后台把自动建号改成关，处理掉多出来的账号，再重新打开。最后关联一个账号，用它登录一次。
 
 ### 关掉和撤掉
 
 - **关掉：** 把 `login.env` 里的 `FLUXER_SSO_ENABLED` 改成 `false`，再 `up -d`。登录页的按钮会消失，用户名和密码照常能用，已经登录的人不会掉线。`login` 容器还开着，但没人能用它登录。
-- **撤掉：** 删掉 `login.env`、nginx 里 `/oidc/` 那一段，以及 `compose.override.yaml` 里的 `login` 服务、`env_file` 和 `extra_hosts` 两行，再执行 `up -d --remove-orphans`。最后在 Discord 后台删掉那个应用。
-- 只用 Discord 登录的人没有密码。关之前请他们用 Discord 重新登录一次，10 分钟内在“设置 → 账号 → 登录信息”里点“设置密码”，否则要由管理员重置才能再进来。
-- `login.env` 里 `FLUXER_SSO_` 开头的几项只是初始值。在 Fluxer 管理后台改过单点登录设置的话，后台的值优先，所以这几项只在 `login.env` 里改。
+- **撤掉：** 删掉 `login.env`、nginx 里 `/oidc/` 那一段和 `sub_filter` 里的 `login.js`，以及 `compose.override.yaml` 里的 `login` 服务和 `fluxer` 的 `env_file`、`environment`、`extra_hosts`，再执行 `up -d --remove-orphans`。最后在 Discord 后台删掉那个应用。
+- `FLUXER_SSO_` 开头的几项，包括关掉自动建号的那一项，在 Fluxer 管理后台存过的话以后台的值为准。所以不要在后台改单点登录设置，只改文件。
 
 ### 已知限制
 
 - 登录服务停掉时，登录页和密码登录不受影响，但按钮还在，点了会看到 502。
+- 那句说明在 Discord 点过同意之后的任何失败都会出现，包括超时，所以写的是“如果还没关联过”。Windows 和手机应用没试过；`login.js` 只加在网页里，应用里没有它时，看到的是 Fluxer 自己的“请向此实例的管理员申请访问权限”。
 - 重启登录服务，正登录到一半的人要重新点一次。
 - 同一个 IP 每分钟最多点 30 次，可以连点 10 次，超了是 429。登录到一半的记录最多留 10 分钟，一共 1 MB；被人灌满时，偶尔有一次点登录会得到 500，再点一次就好。
 - `login.env` 由 Fluxer 和登录服务一起读，两个容器都看得到对方的密钥。`FLUXER_SSO_ALLOW_PRIVATE_ADDRESSES=true` 让 Fluxer 不再检查登录服务的地址是不是内网地址，所以 `FLUXER_SSO_ISSUER` 只能指向自己的登录服务。
@@ -316,7 +315,7 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 
 恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
 
-升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继和 `data-flx` 记号还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
+升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继、Discord 登录服务和 `data-flx` 记号还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
 
 ## 退回旧 BabaCom
 
