@@ -7,7 +7,7 @@ const { DATA = '/data', APPS = '/apps', FLUXER = 'http://fluxer:8080', PORT = '8
 const DAY = 864e5;
 const OP = 4096, LOG = 1 << 20, SAVE = 1 << 19;   // 一步、一个房间、一份存档或快照最多多少字节
 const STEPS = 1000;                               // 攒了这么多步，或者四分之一个房间，就该压成快照
-const DISK = 512 << 20;                           // 全部加起来
+const DISK = +process.env.DISK || 512 << 20;      // 全部加起来
 const OWN = +process.env.OWN || 32 << 20;         // 一个成员：他开的房间和他的存档一共
 const BLOCK = 4096;                               // 再小的文件也占硬盘这么多，每个文件多算这些
 const BURST = 40, PER_SECOND = 20, STREAMS = 8;   // 每个人：一下子最多几个请求、之后每秒几个、同时开几个房间
@@ -111,12 +111,11 @@ function room(app, setup, id) {
 // 从文件里的字读出房间现在的样子。till：只读到第几步
 function read(text, till = Infinity) {
   const lines = text.split('\n'), snap = JSON.parse(lines[1] || '{}').snap;
-  const { rules, by } = JSON.parse(lines[0]), r = { head: lines[0], rules, by, count: 0, at: 0, moved: 0, seats: [], ids: [], ...snap };
+  const { rules, by } = JSON.parse(lines[0]), r = { head: lines[0], rules, by, count: 0, at: 0, moved: 0, seats: [], ...snap, ids: new Map(snap?.ids) };
   r.base = r.count;                                                // 压到第几步，没压过是 0
   r.skip = snap ? 3 : 1;                                           // 前面几行不是步
   r.size = Buffer.byteLength(text);
   r.first = Buffer.byteLength(lines.slice(0, r.skip).join('\n')); // 它们占多少
-  r.ids = new Map(r.ids);
   for (const line of lines.slice(r.skip, -1)) { const o = JSON.parse(line); if (o.n > till) break; mark(r, o); }
   return r;
 }
@@ -149,9 +148,11 @@ function add(r, me, id, what) {
 function put(r, what) {
   const o = { n: r.count + 1, at: Math.max(r.at, Date.now()), r: randomInt(2 ** 32), ...what }; // 时间只往前走
   const line = JSON.stringify(o) + '\n', text = r.count ? line : r.head + '\n' + line, size = Buffer.byteLength(text);
-  if (r.size + size > LOG && !what.rules) throw new No(409); // 满了也要能升级
   const more = r.count ? size : size + BLOCK;
-  fits(what.by === r.by && r.by, more); // 开房间的人占满了，只拦他，别人在这里照常
+  if (!what.rules) { // 换规则的那一行不拦，不然满了的房间再也打不开
+    if (r.size + size > LOG) throw new No(409);
+    fits(what.by === r.by && r.by, more); // 开房间的人占满了，只拦他，别人在这里照常
+  }
   // 先记下来再发出去。写一半失败就退回原样。
   try { fs.appendFileSync(r.file, text); } catch { try { fs.truncateSync(r.file, r.size); } catch {} throw new No(507); }
   r.size += size;
@@ -161,7 +162,10 @@ function put(r, what) {
   return o.n;
 }
 function tell(r, line, only) { // only 是只告诉这个人
-  for (const s of r.streams) if (only && s.me.id !== only) continue; else if (s.writableLength > LOG) s.destroy(); else s.write(line); // 收得太慢的断开，让它重连再补
+  for (const s of r.streams) {
+    if (only && s.me.id !== only) continue;
+    if (s.writableLength > LOG) s.destroy(); else s.write(line); // 收得太慢的断开，让它重连再补
+  }
 }
 // 谁在这里。重连会一下子变两次，所以等半秒再说。
 function crowd(r) {
@@ -227,9 +231,10 @@ function listen(r, me, after, res) {
   streams.set(me.id, open);
   const from = after >= r.base && after <= r.count ? after : r.base;
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+  const fresh = r.base && after !== from; // 他手里的接不上了，从快照给起
   // 读旧的和加入房间在同一轮里做完，中间不会漏掉新的一步
-  const lines = r.count > from || r.base && after !== from ? fs.readFileSync(r.file, 'utf8').split('\n') : [];
-  const state = r.base && after !== from ? `,"state":${lines[2]}` : '';
+  const lines = r.count > from || fresh ? fs.readFileSync(r.file, 'utf8').split('\n') : [];
+  const state = fresh ? `,"state":${lines[2]}` : '';
   res.write(`{"room":${r.head},"from":${from},"now":${r.count}${state}}\n`);
   if (r.count > from) res.write(lines.slice(r.skip + from - r.base).join('\n'));
   res.me = { id: me.id, name: me.name };

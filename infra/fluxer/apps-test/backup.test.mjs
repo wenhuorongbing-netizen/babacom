@@ -22,11 +22,16 @@ async function up(data) {
   const port = await new Promise((ok, bad) => r.on('exit', bad).stdout.on('data', d => { const p = String(d).match(/中继在 (\d+)/); if (p) ok(p[1]); }));
   return (what, method = 'GET', body) => fetch(`http://127.0.0.1:${port}/easy/play/${what}`, { method, headers: { Authorization: 'token-of-alice' }, body: body && JSON.stringify(body) });
 }
-const backup = dir => spawnSync('sh', [file('../backup-apps.sh').replaceAll('\\', '/')], { env: { ...process.env, DIR: dir.replaceAll('\\', '/') }, encoding: 'utf8' });
+const backup = dir => new Promise(done => {
+  const p = spawn('sh', [file('../backup-apps.sh').replaceAll('\\', '/')], { env: { ...process.env, DIR: dir.replaceAll('\\', '/') } });
+  let stderr = '';
+  p.stderr.on('data', d => { stderr += d; });
+  p.on('close', status => done({ status, stderr }));
+});
 
 test('备份能恢复，一边写一边打包也行，只留 3 份', { skip: spawnSync('sh', ['-c', 'tar --version']).status !== 0 && '这台电脑没有 sh 和 tar' }, async () => {
   const live = path.join(box, 'live'), room = 'room/list/main/100000000000000001-abc', packs = () => fs.readdirSync(path.join(live, 'apps-backups')).sort();
-  assert.notEqual(backup(box).status, 0, '没有数据要报错');
+  assert.notEqual((await backup(box)).status, 0, '没有数据要报错');
   const call = await up(path.join(live, 'apps-data'));
   assert.equal((await call('save/list', 'PUT', { version: 0, data: { gold: 7 } })).status, 200);
   let n = 0, stop = false;
@@ -35,7 +40,7 @@ test('备份能恢复，一边写一边打包也行，只留 3 份', { skip: spa
   let had;
   for (let i = 0; i < 5; i++) {
     had = n;
-    const { status, stderr } = await new Promise(done => { const p = spawn('sh', [file('../backup-apps.sh').replaceAll('\\', '/')], { env: { ...process.env, DIR: live.replaceAll('\\', '/') } }); let stderr = ''; p.stderr.on('data', d => { stderr += d; }); p.on('close', status => done({ status, stderr })); });
+    const { status, stderr } = await backup(live);
     assert.equal(status, 0, stderr);
     await new Promise(r => setTimeout(r, 1000)); // 名字里只写到秒
   }

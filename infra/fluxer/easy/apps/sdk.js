@@ -109,7 +109,8 @@ export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
         port.postMessage({ id, ...what });
         show();
       };
-      return Object.assign(what => send({ do: what }, what), { sit: i => send({ sit: i }, { sit: i }), stand: () => send({ sit: null }, { sit: null }) });
+      const sit = i => send({ sit: i }, { sit: i });
+      return Object.assign(what => send({ do: what }, what), { sit, stand: () => sit(null) });
     },
   };
 }

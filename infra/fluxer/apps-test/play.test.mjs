@@ -515,3 +515,16 @@ test('一个人占的地方有上限：满了只拦他，别人照常', async ()
   assert.equal(await step('user30', 6), 200);
   await again();
 });
+test('硬盘满了，换过规则的房间也打得开', async () => {
+  const file = path.join(box, 'apps', 'list', 'manifest.json'), was = fs.readFileSync(file, 'utf8'), room = 'room/list/main/100000000000000001-full';
+  const step = async () => (await call(room, 'token-of-user32', 'POST', { id: crypto.randomUUID(), do: 1 })).status;
+  assert.equal(await step(), 200);
+  await again({ DISK: 1 });
+  assert.equal(await step(), 507, '真的满了');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(was), rules: 2 }));
+  try {
+    const gone = new AbortController(), r = await fetch(`http://127.0.0.1:${port}/easy/play/${room}`, { headers: { Authorization: 'token-of-user32' }, signal: gone.signal });
+    gone.abort();
+    assert.equal(r.status, 200);
+  } finally { fs.writeFileSync(file, was); await again(); }
+});
