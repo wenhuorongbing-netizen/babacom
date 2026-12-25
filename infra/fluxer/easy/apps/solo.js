@@ -2,7 +2,7 @@
 import { h, sheet, size } from './shell.js';
 
 // 存档没存上，进度还在小程序的内存里
-const UNSAVED = { __proto__: null, 0: '网不通，进度还没存上。先别关，网好了会自己存', 401: '登录过期了，进度存不上，关掉就没了', 413: '存档太大，进度存不上，关掉就没了', 507: '服务器存不下了，进度还没存上。先别关，会自己再试' };
+const UNSAVED = { __proto__: null, 0: '网不通，进度还没存上。先别关，网好了会自己存', 401: '登录过期了，进度存不上，关掉就没了', 402: '你开的房间和存档占满了，进度还没存上。先别关，会自己再试', 413: '存档太大，进度存不上，关掉就没了', 507: '服务器存不下了，进度还没存上。先别关，会自己再试' };
 const CSS = `#pick { position: absolute; inset: 0; display: grid; place-content: center; gap: .8em; padding: 1.2em; background: #090A0CE6; color: var(--text-primary); outline: 0; }
 #pick p { max-width: 28em; margin-bottom: .8em; }
 #pick .ghost { justify-content: center; height: auto; min-height: 2.8em; white-space: normal; font-size: 1em; }`;

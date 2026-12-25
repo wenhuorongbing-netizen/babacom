@@ -33,8 +33,9 @@ export function serve(port, { room, save, token, later, ask = () => { throw { st
     if (m.join) { ready = true; if (told.length) port.postMessage(told); told = []; }
     else if (m.again) on(l => l.again());
     else if (m.check) on(l => l.check(m.check));
+    else if (m.snap) on(l => l.snap(m.snap));
     else if (m.k) 'file' in m || 'pick' in m ? answer(m.k, reply(m)) : wait(m);
-    else if ('do' in m) on(l => l.do(String(m.id), m.do));
+    else if ('do' in m || 'sit' in m) on(l => l.do(String(m.id), m));
     else for (const k in SAY) if (SAY[k](m[k])) other({ [k]: m[k] });
   };
   // 关掉以后再等一秒，让它把最后一次存档说完

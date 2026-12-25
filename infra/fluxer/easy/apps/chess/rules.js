@@ -3,7 +3,7 @@ import * as chess from 'app/chess.js';
 import * as xiangqi from 'app/xiangqi.js';
 
 export const GAMES = { chess, xiangqi };
-export const AWAY = 10 * 60e3;   // 轮到的人这么久没动，别人可以坐下来接着下
+export const AWAY = 10 * 60e3;   // 轮到的人这么久没动，别人可以坐下来接着下。和清单里的 away 一样长
 const QUIET = { chess: 100, xiangqi: 120 }; // 这么多步没吃子（国际象棋还要没动兵）算和
 const MOST = 600;                // 一盘最多多少步
 
@@ -12,6 +12,7 @@ export const start = ({ setup }) => fresh(setup, 1, [null, null]);
 export const now = s => s.line.at(-1)?.fen ?? GAMES[s.game].START;
 export const turn = s => s.line.length % 2;
 export const seat = (s, id) => s.seats.findIndex(p => p?.id === id);
+export const chair = (s, side) => (side + s.round - 1) % 2; // 中继的座位号跟着人，每盘换先，所以要换算。反过来也是这一条
 export const away = (s, at) => at - s.at > AWAY && !s.over && s.line.length > 0;
 
 const key = fen => fen.split(' ').slice(0, 4).join(' '); // 不算国际象棋后面的两个计数
@@ -32,19 +33,14 @@ function judge(s, end) {
   return line.length >= MOST ? { win: -1, why: 'long' } : null;
 }
 
-// 不合规矩的操作返回 undefined，等于没发生
-export function step(s, { by, name, at, do: what }) {
+// 不合规矩的操作返回 undefined，等于没发生。谁能坐下、没坐下的人不能动，中继已经管了
+export function step(s, { by, name, at, do: what, sit }) {
   const mine = seat(s, by), other = 1 - mine;
   const next = change => ({ ...s, at, ...change });
-  if (!what || typeof what !== 'object') return;
-  if ('sit' in what) {
-    const i = what.sit;
-    if (i !== 0 && i !== 1 || mine >= 0) return;
-    if (s.seats[i] && !(turn(s) === i && away(s, at))) return;
-    return next({ seats: s.seats.with(i, { id: by, name }) });
-  }
+  if (sit >= 0 && sit !== null) return next({ seats: s.seats.with(chair(s, sit), { id: by, name }) });
   if (mine < 0) return;
-  if (what.stand) return s.line.length && !s.over ? undefined : next({ seats: s.seats.with(mine, null) });
+  if (sit === null) return next({ seats: s.seats.with(mine, null) });
+  if (!what || typeof what !== 'object') return;
   if (what.again) return s.over ? fresh(s.game, s.round + 1, [s.seats[1], s.seats[0]], at) : undefined; // 换先
   if (s.over) return;
   if ('move' in what) {

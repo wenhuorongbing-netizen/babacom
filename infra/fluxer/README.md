@@ -10,6 +10,7 @@
 | `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是几个网页共用的设计元素；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)。需求见 [PRD](../../docs/PRD.md) |
 | `easy.conf`、`looks-server.js` | 上面这些网页的 nginx 设置，和“打扮”的读和存 |
 | `easy/apps/`、`apps-server.js`、`apps-pack.mjs`、`apps-test/` | [小程序](#小程序)：网页和接口、服务器上的中继、打包、测试 |
+| `backup-apps.sh`、`fluxer-backup-apps.*` | 每天[备份](#常用命令)小程序的房间和存档 |
 | `login.conf`、`login-server.js`、`login.env.example` | [Discord 登录](#discord-登录)服务的 nginx 设置、代码和配置模板 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 
@@ -161,7 +162,7 @@ Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的
 
 ## 小程序
 
-点消息里的链接，就在当前网页上打开，不跳走。每个人各跑一份同样的代码，只同步操作：中继给每一步编号，大家按号重放。看的人和玩的人收到的一样。
+点消息里的链接，就在当前网页上打开，不跳走。每个人各跑一份同样的代码，只同步操作：中继给每一步编号，大家按号重放。看的人和玩的人收到的一样，但只有坐下的人能动。
 
 **写一个。** 在 `easy/apps/<名字>/` 里放文件和 `manifest.json`（照着 `chess/` 抄），改完跑 `node apps-pack.mjs`，它填 `list.json` 和 `files` 里每个文件的哈希、字节数。
 
@@ -172,7 +173,11 @@ Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的
 | `entry`、`style` | 入口的 JS；样式，可以不写 |
 | `choices` | 玩法 → 显示的名字，每个是一个入口 |
 | `later` | 只有 `solo` 能用。文件名的几个开头，如 `["game/img/", "game/sound/"]`：这些文件打开以后才下。代码、字体、样式和样式里用到的图不受影响，总是先下 |
-| `rules` | 规则的版本，`solo` 不用写。**同样的操作会算出不同局面时必须加 1**，旧房间会提示开新的 |
+| `rules` | 规则的版本，`solo` 不用写。**同样的操作会算出不同局面，或者局面的样子变了，就必须加 1**，并写 `old` |
+| `old` | 以前各版的规则，如 `["old/1.js"]`，第 1 版在最前面，少一份 `apps-pack.mjs` 会报错。旧房间靠它接着用 |
+| `seats` | 有几个座位，从 0 号数起。写了以后，没坐下的人发的操作中继不收。不写就是谁都能动 |
+| `away` | 整个房间这么多秒没人动，别人就能坐进有人的座位。不写就一直留着 |
+| `tick` | 要知道现在几点的才写，单位秒，最小 4。见下面的“长期开着的房间” |
 
 **接口只有这些：**
 
@@ -185,9 +190,10 @@ const { data, at, now } = await app.load()    // 存档，每人每个小程序�
 await app.save(data)                          // 存不上会抛错；status 是 409 表示另一台设备先存了，要重新 load
 const act = app.room({
   start: ({ setup, random }) => 局面,
-  step: (局面, { n, by, name, at, do: 操作, random }) => 新局面,   // 不合规则就 return，这一步不算
+  step: (局面, { n, by, name, at, do: 操作, sit, tick, random }) => 新局面,   // 不合规则就 return，这一步不算
 }, (局面, { n, here, online, waiting }) => {})  // 局面变了就画。here 是在场的人，waiting 是我发了还没记下的
-act({ from: 'e2', to: 'e4' })                 // 走一步。谁都能发，所以轮到谁、能不能走，由 step 按 by 判断
+act({ from: 'e2', to: 'e4' })                 // 走一步。中继只管坐没坐下，轮到谁、能不能走，由 step 按 by 判断
+act.sit(0); act.stand()                       // 坐下、起身。成了就是一步，step 收到 sit 是座位号或 null，没有 do；这时座位已经定了，不能不认
 ```
 
 **单人的还有三句，** `webgame.js` 已经替游戏说了。参数不对，`sdk.js` 抛 `TypeError`；外壳会再查一遍，内容不对、或者说话的不是单人小程序，就当没听见，`pick` 会抛错：
@@ -198,7 +204,7 @@ await app.pick({ size, note }, { size, note }, at)  // 两台设备都存了，�
 app.reopen()                                  // 说一声自己会重新加载。没说过就加载第二次，外壳当成它想跳走，会关掉它
 ```
 
-**规则要守的：** `step` 是纯函数，局面能转成 JSON。随机用 `random()`，时间用 `at`；里面调 `Date.now()`、`Math.random()` 会抛错。不要改传进来的局面，它是冻住的。`Math.sin` 这类函数和按语言排序，各浏览器结果可能不同，也别用。每 10 步对一次局面的哈希，对不上先从头重算，还不对就告诉大家。操作对房间里的人都是公开的，所以暂时做不了要藏牌的游戏。
+**规则要守的：** `step` 是纯函数，局面能转成 JSON，转一圈回来还是一样。随机用 `random()`，时间用 `at`；里面调 `Date.now()`、`Math.random()` 会抛错。不要改传进来的局面，它是冻住的。`Math.sin` 这类函数和按语言排序，各浏览器结果可能不同，也别用。每 10 步对一次局面的哈希（走得飞快时每 100 步），玩的人之间对不上，先都从头重算，还不对就告诉大家；看的人和玩的人对不上，只有他自己重算。操作对房间里的人都是公开的，所以暂时做不了要藏牌的游戏。
 
 **放一个现成的网页游戏。** 只能单人玩。游戏的文件原样放进 `easy/apps/<名字>/game/`，一个字不改，许可证也放进去。旁边自己写两个文件：`manifest.json`（`kind` 写 `solo`，`entry` 写 `main.js`）和 `main.js`：
 
@@ -219,17 +225,25 @@ await run('game/index.html', { note: items => `第 ${JSON.parse(items.save).day}
 
 不管的有：`XMLHttpRequest`、Web Worker、`sessionStorage`、样式里的 `@import`、写在 `style="…"` 里的 `url()`、文件名里的 `#`、`?`、`%`。`eval` 和 `new Function` 被沙箱拦着，不能放开。
 
+**座位：** 先到先得，一人一个，记的是人，掉线、关掉、中继重启后回来都还坐着。不收的操作不进房间，也不占大小，只有发的人看到原因：没坐下是 428，座位坐不了是 423。
+
+**长期开着的房间：**
+
+- **写不满。** 离上次压过了 1,000 步，或新的步占到 256 KB，中继就在对账时向一个玩的人要当时的局面，换掉那之前的步。进来的人从这份局面开始算。要两个玩的人算得一样才收；只有一个玩的人在场时只能信他。局面本身超过 512 KB 就压不了，房间最后会写满。
+- **换规则。** `rules` 加 1 时，把旧的 `rules.js` 原样存成 `old/<版本>.js`，再加一个 `export const upgrade = (局面, { at, random }) => 新样子的局面`。它引用的文件以后变了、会影响旧结果的，也要存一份。下一个人进来时中继记一行“换到第几版”，那之前的步用旧规则算，到这一行换局面，之后用新规则。还开着旧版的人会看到“重新打开就能接着玩”。
+- **时间。** 清单里写了 `tick`，房间里有人、又这么多秒没有新的一步，中继就记一步 `{ n, at, tick: true, random }`，没有 `by`。没人在的时候不记，有人进来时马上补一次。所以作物熟没熟，在 `step` 里拿 `at` 减去种下的时间就行。还没人走过第一步的房间没有钟。
+
 **它在哪里跑：** 没有来源的沙箱框，读不到登录、cookie 和存储，也发不了网络请求，图片和声音只能用包里的。**但它仍能用 WebRTC 和域名查询把看到的东西递出去**（Chrome 里实测，关不掉），所以只放我们看过代码的小程序，让成员自己上传之前要先解决。每 2 秒问它一次，约 10 秒不回答就关掉。`style/tokens.css` 和 `parts.css` 已经加好。老人版里 `1rem` 是 20px，别的地方是 14.5px，所以字号用 `rem`。
 
-**上限：** 一步 4 KB，一个房间 1 MB，一份存档 512 KB，全部 512 MB；每人每秒 20 个请求、同时 8 个房间。90 天没人动的房间会删，存档不删。关网页那一刻发出的存档，超过 60 KB 的浏览器不保证送到。
+**上限：** 一步 4 KB，一个房间 1 MB，一份存档或快照 512 KB，一个成员 32 MB，全部 512 MB；每人每秒 20 个请求、同时 8 个房间。90 天没人动的房间会删，存档不删。一个成员占的是他走了第一步的房间，加上他的存档，每个文件多算 4 KB。占满了，他开不了新房间，在自己开的房间里走不了，存档不能再变大，只有他看到原因（402）；别人在他开的房间里照常，他在别人开的房间里也照常。关网页那一刻发出的存档，超过 60 KB 的浏览器不保证送到。
 
-**链接：** `/easy/apps/#<名字>/<玩法>/<频道号>-<房间名>`，不写最后一段就用那条消息当房间。单人的没有最后一段，点了直接开，也不往频道里发消息。看不到那个频道的人进不去。中继拿登录令牌问 Fluxer“这是谁”，令牌不保存，也不写日志；权限记住 1 分钟，开着的连接最多 10 分钟重查一次。
+**链接：** `/easy/apps/#<名字>/<玩法>/<频道号>-<房间名>`，不写最后一段就用那条消息当房间。单人的没有最后一段，点了直接开，也不往频道里发消息。看不到那个频道的人进不去。中继拿登录令牌问 Fluxer“这是谁”，令牌不保存，也不写日志；权限记住 1 分钟，开着的连接最多 10 分钟重查一次。假令牌也记 1 分钟，这段时间不再去问；同一个地址连着 20 个假的，1 分钟内没见过的令牌都不替它问，见过的照常。
 
-**装：** 先在 `/opt/fluxer-trial` 里执行 `install -d -m 700 -o 101 -g 101 apps-data`，再传 `easy/`、`easy.conf`、`apps-server.js`、`compose.override.yaml`，`up -d` 后重启 `easy` 容器。nginx 里 `sub_filter` 那行加上 `loader.js`，删掉它聊天里的入口就没了。房间和存档在 `apps-data/`，**不在每日备份里**。
+**装：** 先在 `/opt/fluxer-trial` 里执行 `install -d -m 700 -o 101 -g 101 apps-data`，再传 `easy/`、`easy.conf`、`apps-server.js`、`compose.override.yaml`，`up -d` 后重启 `easy` 容器。nginx 里 `sub_filter` 那行加上 `loader.js`，删掉它聊天里的入口就没了。房间和存档在 `apps-data/`，备份另外装，见[常用命令](#常用命令)。
 
 **测：** `node --test apps-test/*.test.mjs`。`apps-test/naughty/` 是故意捣乱的小程序，`apps-test/idle/` 是试 `webgame.js` 的小网页游戏，都只在测试站用，不要放进 `easy/apps/`。
 
-已知限制：这一轮没做 Windows 和手机应用，那里只是一条普通链接。Chrome 把沙箱框放在另一个进程，小程序死循环不卡聊天；别的浏览器没试过，可能会卡住整个网页。卡死过一次后，要等最多 12 秒才能再开。中继不分玩的人和看的人：能看这个频道的人都能发操作、把房间写满，也能报一个错的哈希，让大家看到“局面不一样了”。长期开着的房间还做不了：写满 1 MB 就不能再记，`rules` 加 1 后旧房间都打不开，没人操作时房间也不知道现在几点。
+已知限制：这一轮没做 Windows 和手机应用，那里只是一条普通链接。Chrome 把沙箱框放在另一个进程，小程序死循环不卡聊天；别的浏览器没试过，可能会卡住整个网页。卡死过一次后，要等最多 12 秒才能再开。座位空着时，能看这个频道的人都能坐；坐下的人能把房间写满，也能报错的哈希，让房间压不了。只有一个玩的人在场时，他能交一份假的局面，中继看不出来。占满了的人不能自己删房间，要等 90 天，或者请管理员删掉文件再重启 `apps` 容器；别人在他开的房间里走得多，也算他的。
 
 ## Discord 登录
 
@@ -291,13 +305,22 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 
 每天北京时间 07:00 自动备份，留 3 份，放在数据卷的 `backups/`。备份里有全部密钥，不要外传。**备份不含图片和文件**，它们只在 R2 里有一份。备份和数据在同一块硬盘上，**还没有异地副本**，硬盘坏了会一起丢。手动备份不会自动清理，用完要自己删。
 
+Fluxer 的备份里没有小程序的房间和存档。它们由 `backup-apps.sh` 每天 07:15 打成一个包，留 3 份，放在 `/opt/fluxer-trial/apps-backups/`，同样没有异地副本。装：把 `backup-apps.sh` 传到 `/opt/fluxer-trial`（权限 700），两个 `fluxer-backup-apps.*` 传到 `/etc/systemd/system/`，再执行：
+
+```sh
+systemctl daemon-reload && systemctl enable --now fluxer-backup-apps.timer
+systemctl start fluxer-backup-apps.service && journalctl -u fluxer-backup-apps.service -n 3    # 马上备份一次，看结果
+```
+
+恢复：先停掉 `apps` 容器，把现在的 `apps-data` 改个名字留着，用 root 在 `/opt/fluxer-trial` 里执行 `tar --numeric-owner -xpzf apps-backups/<包>`，再启动。备份以后走的步和存的档会没有，开着的网页要重新打开。
+
 恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
 
 升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继和 `data-flx` 记号还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
 
 ## 退回旧 BabaCom
 
-1. 停掉本目录的服务：`docker compose -f compose.yaml -f compose.override.yaml stop`，再执行 `systemctl disable --now fluxer-check.timer fluxer-backup-offsite.timer`，否则它们会一直报错。GitHub 上的 monitor 工作流也要停用。
+1. 停掉本目录的服务：`docker compose -f compose.yaml -f compose.override.yaml stop`，再执行 `systemctl disable --now fluxer-check.timer fluxer-backup-offsite.timer fluxer-backup-apps.timer`，否则它们会一直报错。GitHub 上的 monitor 工作流也要停用。
 2. 在 `/opt/nch/Web/deploy/nginx.conf` 里，只把 `app.beidi.games` 的 443 那一段换成 `nginx.conf.before-fluxer-trial-20261222` 里的同一段。**不要整份写回**：2026-12-24 核对时两份已经差 374 行，旧的那份没有 `cinema.beidi.games`，写回去会弄坏别的网站。先备份，用 `cat` 写回，不要用 `mv`，否则容器看不到改动。再执行 `docker exec web-web-1 nginx -t`，通过后才执行 `docker exec web-web-1 nginx -s reload`。
 3. 在 `/etc/letsencrypt/renewal-hooks/deploy/` 里删掉 `restart-coturn-on-renew.sh`，再放回旧的：`cp -p /opt/fluxer-trial/restart-livekit-on-renew.sh.before-fluxer-20261222 /etc/letsencrypt/renewal-hooks/deploy/restart-livekit-on-renew.sh`。
 4. 启动旧服务和它的备份：

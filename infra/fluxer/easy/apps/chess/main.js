@@ -1,6 +1,6 @@
 // 象棋和国际象棋的桌面。规则在 rules.js，棋盘的样子在 look.js，联网和身份都在 sdk 里。
 import app from 'sdk';
-import { GAMES, start, step, now, turn, seat, away } from 'app/rules.js';
+import { GAMES, start, step, now, turn, seat, chair, away } from 'app/rules.js';
 import { board } from 'app/look.js';
 
 const { moves, play, START } = GAMES[app.setup];
@@ -66,7 +66,7 @@ function drawSide(box, i) {
   const free = me < 0 && !s.over && (!p || gone);
   box.className = 'side' + (!s.over && s.line.length + (s.seats[0] && s.seats[1] ? 1 : 0) && turn(s) === i ? ' turn' : '');
   box.replaceChildren(...[h('i', { innerHTML: flat.icon(i ? 'k' : 'K') }), h('b', {}, p?.name ?? (free ? SIDES[i] : `${SIDES[i]}，还没人坐`)), p && h('small', {}, here ? SIDES[i] : `${SIDES[i]}，不在`),
-    free && button(p ? '接着下' : '坐这边', () => act({ sit: i }), !i || s.seats[0] ? 'main' : 'ghost')].filter(Boolean));
+    free && button(p ? '接着下' : '坐这边', () => act.sit(chair(s, i)), !i || s.seats[0] ? 'main' : 'ghost')].filter(Boolean));
 }
 function words() {
   if (!live()) return `第 ${view} 步，共 ${s.line.length} 步`;
@@ -88,7 +88,7 @@ function buttons() {
   if (me < 0) return [];
   if (s.over) return [button('再来一盘', () => act({ again: true }), 'main')];
   if (s.ask) return s.ask.by === me ? [button('算了', () => act({ no: true }))] : [button('同意', () => act({ yes: true }), 'main'), button('不同意', () => act({ no: true }))];
-  if (!s.line.length) return [button('站起来', () => act({ stand: true }))];
+  if (!s.line.length) return [button('站起来', () => act.stand())];
   return [s.line.length > me && button('悔棋', () => act({ ask: 'undo' })), s.seats[1 - me] && button('讲和', () => act({ ask: 'draw' })),
     button(sure ? '真的认输' : '认输', () => { if (sure) act({ resign: true }); sure = !sure; paint(); }, sure ? 'ghost wrong' : 'ghost')];
 }

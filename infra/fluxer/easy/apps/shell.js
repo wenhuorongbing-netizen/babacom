@@ -2,8 +2,8 @@
 // 用法：open('chess', 'xiangqi', '频道号-房间名')。没有房间的小程序不写最后一个。
 const HERE = '/easy/apps/', NOW = { cache: 'no-cache' };
 const ICONS = { side: 'M3 3h10v10H3zM9 3v10', close: 'M4 4l8 8M12 4l-8 8' };
-const WHY = { 401: '登录过期了，请重新登录', 403: '你看不到这个频道，所以进不去', 404: '没有这个小程序', 409: '这个房间记满了，请开一个新的', 413: '这一步太大，没记下来', 507: '服务器存不下了，这一步没记下来' };
-const OLD = '这个房间是旧版开的，现在打不开了，请开一个新的', BAD = '小程序出错了，已经关掉';
+const WHY = { 401: '登录过期了，请重新登录', 402: '你开的房间和存档占满了，这一步没记下来', 403: '你看不到这个频道，所以进不去', 404: '没有这个小程序', 409: '这个房间记满了，请开一个新的', 413: '这一步太大，没记下来', 423: '这个位子坐不了', 428: '先坐下才能动', 507: '服务器存不下了，这一步没记下来' };
+const NEWER = '这个小程序刚更新，重新打开就能接着玩', BAD = '小程序出错了，已经关掉';
 
 // 和 fluxer.js 的 savedToken 一样只读不写。那个文件会往网页上放很多全局的名字，不能放进 Fluxer 的网页。
 // Fluxer 启动后把 indexedDB 从它的网页上拿掉了，所以借一个空白的同源框来读，读完就扔。
@@ -175,7 +175,7 @@ export async function open(app, setup, room) {
     const style = m.style ? await files[m.style].text() : '', { port1, port2 } = new MessageChannel();
     end = serve(port1, { room: !extra && `/easy/play/room/${app}/${setup}/${room}`, save: `/easy/play/save/${app}`, token, later, ask: extra ? async m => (await extra).answer(m) : undefined }, said => {
       if (said.lines) for (const l of said.lines) {
-        if (l.room && l.room.rules !== m.rules) return fail(OLD, false);
+        if ((l.room ?? l).rules > m.rules) return fail(NEWER);
         if (l.here) { crowd.textContent = l.here.length > 1 ? `${l.here.length} 人` : ''; crowd.title = l.here.map(p => p.name).join('，'); }
         if ('online' in l) net.hidden = l.online;
         if (l.refused) return fail(WHY[l.refused] || '打不开', false);
@@ -199,7 +199,7 @@ export async function open(app, setup, room) {
       port1.postMessage({ ping: true });
     }, 2000);
     const css = [tokens, parts, `html { font-size: ${big ? 20 : 14.5}px }`, style].join('\n');
-    frame.contentWindow.postMessage({ files: { ...files, sdk }, entry: m.entry, css, me: { id: me.id, name: me.global_name || me.username }, kind: m.kind, setup, later }, '*', [port2]);
+    frame.contentWindow.postMessage({ files: { ...files, sdk }, entry: m.entry, css, me: { id: me.id, name: me.global_name || me.username }, kind: m.kind, setup, old: m.old, later }, '*', [port2]);
   } catch (e) {
     if (closed) return;
     console.error('小程序打不开', e);
