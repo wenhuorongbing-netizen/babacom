@@ -8,3 +8,4 @@ compose.yaml
 /easy/status.txt
 login.env
 .local/
+/easy/windows/*.zip

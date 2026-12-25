@@ -1,0 +1,15 @@
+/* Windows 版的下载页。版式在 ../wide.css。 */
+main { padding-top: 48px; }
+main > * { max-width: 592px; }
+h1 { margin-bottom: 8px; }
+h2 { margin: 40px 0 8px; font-size: 16px; font-weight: 500; color: var(--text-primary); }
+ol { padding-left: 24px; }
+li + li { margin-top: 12px; }
+b, code { font-weight: 500; color: var(--text-primary); }
+code { overflow-wrap: anywhere; user-select: all; }
+#hash { display: block; margin-top: 8px; }
+.main, .ghost { display: inline-flex; align-items: center; height: 48px; padding: 0 24px; font-size: 16px; text-decoration: none; }
+.ghost { margin-top: 16px; color: var(--text-primary); }
+#get, #other, #other .main { margin-top: 20px; }
+#about { margin-top: 12px; font-size: 13.5px; }
+header a { line-height: 44px; }
