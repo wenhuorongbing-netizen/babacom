@@ -10,7 +10,7 @@
 | `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是几个网页共用的设计元素；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)。需求见 [PRD](../../docs/PRD.md) |
 | `easy.conf`、`looks-server.js` | 上面这些网页的 nginx 设置，和“打扮”的读和存 |
 | `easy/apps/`、`apps-server.js`、`apps-pack.mjs`、`apps-test/` | [小程序](#小程序)：网页和接口、服务器上的中继、打包、测试 |
-| `backup-apps.sh`、`fluxer-backup-apps.*` | 每天[备份](#常用命令)小程序的房间和存档 |
+| `backup-apps.sh`、`fluxer-backup-apps.*` | 每天[备份](#小程序)小程序的房间和存档 |
 | `login.conf`、`login-server.js`、`login.env.example` | [Discord 登录](#discord-登录)服务的 nginx 设置、代码和配置模板 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 
@@ -227,6 +227,15 @@ await run('game/index.html')
 
 **测：** `node --test apps-test/*.test.mjs`。`apps-test/naughty/` 是故意捣乱的小程序，`apps-test/idle/` 是试 `webgame.js` 的小网页游戏，都只在测试站用，不要放进 `easy/apps/`。
 
+**备份：** Fluxer 的备份里没有小程序的房间和存档。它们由 `backup-apps.sh` 每天 07:15 打成一个包，留 3 份，放在 `/opt/fluxer-trial/apps-backups/`，没有异地副本。装：把 `backup-apps.sh` 传到 `/opt/fluxer-trial`（权限 700），两个 `fluxer-backup-apps.*` 传到 `/etc/systemd/system/`，再执行：
+
+```sh
+systemctl daemon-reload && systemctl enable --now fluxer-backup-apps.timer
+systemctl start fluxer-backup-apps.service && journalctl -u fluxer-backup-apps.service -n 3    # 马上备份一次，看结果
+```
+
+恢复：先停掉 `apps` 容器，把现在的 `apps-data` 改个名字留着，用 root 在 `/opt/fluxer-trial` 里执行 `tar --numeric-owner -xpzf apps-backups/<包>`，再启动。备份以后走的步和存的档会没有，开着的网页要重新打开。
+
 已知限制：这一轮没做 Windows 和手机应用，那里只是一条普通链接。Chrome 把沙箱框放在另一个进程，小程序死循环不卡聊天；别的浏览器没试过，可能会卡住整个网页。卡死过一次后，要等最多 12 秒才能再开。座位空着时，能看这个频道的人都能坐；坐下的人能把房间写满，也能报错的哈希，让房间压不了。只有一个玩的人在场时，他能交一份假的局面，中继看不出来。占满了的人不能自己删房间，要等 90 天，或者请管理员删掉文件再重启 `apps` 容器；别人在他开的房间里走得多，也算他的。
 
 ## Discord 登录
@@ -288,15 +297,6 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 ```
 
 每天北京时间 07:00 自动备份，留 3 份，放在数据卷的 `backups/`。备份里有全部密钥，不要外传。**备份不含图片和文件**，它们只在 R2 里有一份。备份和数据在同一块硬盘上，**还没有异地副本**，硬盘坏了会一起丢。手动备份不会自动清理，用完要自己删。
-
-Fluxer 的备份里没有小程序的房间和存档。它们由 `backup-apps.sh` 每天 07:15 打成一个包，留 3 份，放在 `/opt/fluxer-trial/apps-backups/`，同样没有异地副本。装：把 `backup-apps.sh` 传到 `/opt/fluxer-trial`（权限 700），两个 `fluxer-backup-apps.*` 传到 `/etc/systemd/system/`，再执行：
-
-```sh
-systemctl daemon-reload && systemctl enable --now fluxer-backup-apps.timer
-systemctl start fluxer-backup-apps.service && journalctl -u fluxer-backup-apps.service -n 3    # 马上备份一次，看结果
-```
-
-恢复：先停掉 `apps` 容器，把现在的 `apps-data` 改个名字留着，用 root 在 `/opt/fluxer-trial` 里执行 `tar --numeric-owner -xpzf apps-backups/<包>`，再启动。备份以后走的步和存的档会没有，开着的网页要重新打开。
 
 恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
 
