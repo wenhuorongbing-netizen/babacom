@@ -11,20 +11,15 @@ import android.os.IBinder;
 import android.os.PowerManager;
 import android.util.Log;
 
-/** 前台服务：通话时让锁屏后声音不断；可选地，平时也开着，好收消息。 */
+/** 前台服务：应用开着它就在，锁屏后也收得到消息和来电；通话时再加上麦克风和唤醒锁，声音不断。 */
 public final class KeepAlive extends Service {
-    /** 试验用的三档，见 build.sh 的 KEEP。 */
-    private static final int NEVER = 0, CALLS = 1, ALWAYS = 2;
-
     static boolean call; // 只在主线程用
     private static KeepAlive running;
 
     private PowerManager.WakeLock awake;
 
     static void update(Context c) {
-        int keep = c.getResources().getInteger(R.integer.keep);
-        boolean need = keep == ALWAYS && MainActivity.open != null || keep >= CALLS && call;
-        if (!need) {
+        if (MainActivity.open == null) {
             c.stopService(new Intent(c, KeepAlive.class));
         } else if (running != null) {
             running.show();

@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
 # 从源码到 APK，只用 Android SDK 和 JDK 自带的工具，不用 Gradle，也不下载东西。
 #   build.sh              正式构建：线上站，不能调试，只信系统证书。签名暂时也用调试密钥
-#   build.sh debug        调试构建：URL、CA、KEEP 可以换
+#   build.sh debug        调试构建：URL、CA 可以换
 # 环境变量：
 #   URL   打开的网址
 #   CA    调试构建多信的一张证书（.pem），不入仓
-#   KEEP  前台服务：0 不用，1 只在通话时，2 一直开着收消息
 #   OUT   输出目录，默认 infra/fluxer/.local/apk
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 kind=${1:-release}
 url=${URL:-https://app.beidi.games/}   # 打开的网址只写在这一处
-keep=${KEEP:-1}
 local=$here/../../fluxer/.local
 out=${OUT:-$local/apk}
 sdk=${ANDROID_SDK_ROOT:-$LOCALAPPDATA/Android/Sdk}
@@ -27,7 +25,6 @@ cp "$here/../../fluxer/easy/icon.png" "$work/res/drawable/icon.png"
 cat > "$work/res/values/build.xml" <<X
 <resources>
     <string name="home" translatable="false">$url</string>
-    <integer name="keep">$keep</integer>
 </resources>
 X
 flags=()
@@ -45,7 +42,7 @@ javac -Xlint:all,-deprecation,-serial -encoding UTF-8 --release 17 -cp "$jar" -d
 "$tools/zipalign" -f 4 "$work/raw.apk" "$work/aligned.apk"
 
 key=$local/debug.jks
-[ -f "$key" ] || keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias debug -keyalg EC -groupname secp256r1 -validity 3650 -dname CN=babacom-spike 2>/dev/null
+[ -f "$key" ] || keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias debug -keyalg EC -groupname secp256r1 -validity 3650 -dname CN=babacom-debug 2>/dev/null
 "$tools/apksigner.bat" sign --ks "$key" --ks-pass pass:android --min-sdk-version 26 --out "$out/babacom-$kind.apk" "$work/aligned.apk"
 "$tools/apksigner.bat" verify "$out/babacom-$kind.apk"
 rm -rf "$work" "$out/babacom-$kind.apk.idsig"
