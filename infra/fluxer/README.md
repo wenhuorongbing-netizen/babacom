@@ -243,7 +243,7 @@ await run('game/index.html', { note: items => `第 ${JSON.parse(items.save).day}
 
 **删房间：** `/easy/apps/#rooms`，也就是小程序页的下半页，列出自己开的房间、各占多大、上次有人动是什么时候，一间一间删。只有开房间的人能删，中继来判断；看不到那个频道了也能删。删掉就把占的地方还给他，开着的人马上看到“这个房间已经被删掉了”（410），不再重连。`apps-data/gone/` 里给每个删掉的房间留一个空文件，中继靠它认得旧链接，不会在同一个编号上重开，所以不要清。90 天没人动被清掉的不留，旧链接点开是一间新的。
 
-**装：** 先在 `/opt/fluxer-trial` 里执行 `install -d -m 700 -o 101 -g 101 apps-data`，再传 `easy/`、`easy.conf`、`apps-server.js`、`compose.override.yaml`，`up -d` 后重启 `easy` 容器。以后更新，改了 `apps-server.js` 要重启 `apps` 容器，先换它再换网页：新网页配旧中继开不了房间。nginx 里 `sub_filter` 那行加上 `loader.js`，删掉它聊天里的入口就没了。房间和存档在 `apps-data/`，备份另外装，见[常用命令](#常用命令)。
+**装：** 先在 `/opt/fluxer-trial` 里执行 `install -d -m 700 -o 101 -g 101 apps-data`，再传 `apps-server.js`、`login.conf`、`login-server.js`、`compose.override.yaml` 和 `easy/apps/`，然后 `up -d`，最后传 `easy/` 的其余部分、`easy.conf`、`looks-server.js`，重启 `easy` 容器。**前面几样没传齐不要 `up -d`**：少一个文件，Docker 会在那个位置建一个空目录，容器起不来，要先删掉那个目录再传。`login` 是 [Discord 登录](#discord-登录)的，写在同一份 compose 里，不用它也要传；没有 `login.env` 它什么都不做。以后更新，改了 `apps-server.js` 要重启 `apps` 容器，先换它再换网页：新网页配旧中继开不了房间。nginx 里 `sub_filter` 那行加上 `loader.js`，删掉它聊天里的入口就没了。房间和存档在 `apps-data/`，备份另外装，见下面的“备份”。
 
 **测：** `node --test apps-test/*.test.mjs`。`apps-test/naughty/` 是故意捣乱的小程序，`apps-test/idle/` 是试 `webgame.js` 的小网页游戏，都只在测试站用，不要放进 `easy/apps/`。
 
