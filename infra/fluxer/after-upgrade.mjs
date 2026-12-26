@@ -30,7 +30,7 @@ const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
 const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
-for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
+for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -99,11 +99,12 @@ const art = [...packs.flatMap(k => ['frame', 'plate', 'scene', 'front'].map(part
 for (const k of art) if ((await get(`/easy/looks/art/${k}.webp`)).body.subarray(8, 12).toString() !== 'WEBP') lostArt.push(k)
 say(!lostArt.length, `插画 ${art.length - lostArt.length}/${art.length} ${lostArt.join(' ')}`)
 
-// 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）、Windows 壳。
+// 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）、Windows 壳、安卓壳。
 const branding = (await json('/.well-known/fluxer')).app_public?.branding || {}
 say(!!branding.custom_css, '后台自定义 CSS 已填')
 const ours = { 'looks.js': (await get('/easy/looks/looks.js')).body.toString(), 'looks.css': (await get('/easy/looks/looks.css')).body.toString(), 'custom.css': branding.custom_css || '',
-  'Windows 壳': fs.readFileSync(new URL('../apps/windows/Program.cs', import.meta.url), 'utf8') }
+  'Windows 壳': fs.readFileSync(new URL('../apps/windows/Program.cs', import.meta.url), 'utf8'),
+  '安卓壳': fs.readFileSync(new URL('../apps/android/res/raw/page.js', import.meta.url), 'utf8') }
 const used = new Map()
 for (const [file, text] of Object.entries(ours))
   for (const m of text.matchAll(/data-flx\s*[\^$*]?=\s*\\?["']([^"'\\]+)/g)) used.set(m[1], [...(used.get(m[1]) || []), file])
@@ -147,6 +148,8 @@ say(official.used.length > 0, `网页版随时听得到音效板：官方登记�
 for (const [name, ok] of [['_mediaEngineFacade', js.includes('window._mediaEngineFacade=')], ['getAllVoiceStatesInChannel', js.includes('getAllVoiceStatesInChannel(')], ['在网页里用 JSON.parse 读消息', /JSON\.parse\(\w+\);[^;]{0,200}Gateway payload missing/.test(js)]]) say(ok, `sounds/web.js 用到的 ${name}`)
 // 小程序用消息上的这两个记号定房间，从这个库里读登录
 for (const name of ['data-message-id', 'data-channel-id', 'FluxerAccounts']) say(js.includes(name), `小程序用到的 ${name}`)
+// 安卓壳靠这几个认来电、接听、挂断、看通话里还有谁
+for (const name of ['data-incoming-call', '_mediaEngineFacade', 'getAllVoiceStatesInChannel', 'connectToVoiceChannel', 'disconnectFromVoiceChannel']) say(js.includes(name), `安卓壳用到的 ${name}`)
 say(used.size > 0 && !lost.length, `data-flx ${used.size - lost.length}/${used.size}`)
 
 console.log(bad ? `${bad} 处有问题` : '全部正常')
