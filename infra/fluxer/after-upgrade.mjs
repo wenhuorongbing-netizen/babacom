@@ -26,7 +26,7 @@ const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
 const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
-for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/login-down.html', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/frame.html']) {
+for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/frame.html']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -39,6 +39,8 @@ const sso = await json('/api/v1/auth/sso/status')
 const found = await get('/oidc/.well-known/openid-configuration')
 let oidc = {}
 try { oidc = JSON.parse(found.body.toString()) } catch {}
+const down = await get('/easy/login-down.html')
+say(down.status === 200 && down.body.includes('Discord 登录暂时用不了'), `登录服务停掉时给人看的那一页 ${down.status}`)
 if (typeof sso.enabled !== 'boolean') say(false, 'Discord 登录：Fluxer 没有回答')
 else if (!sso.enabled && (oidc.off || found.status === 404 && !oidc.wrong)) say(true, 'Discord 登录没开') // 后一种是 nginx 里还没有 /oidc/
 else if (oidc.off) say(false, 'Discord 登录：login.env 关了或不见了，Fluxer 还开着。再执行一次 up -d；还这样就是管理后台存过单点登录设置')
