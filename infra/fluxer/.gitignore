@@ -7,5 +7,6 @@ compose.yaml
 /apps-data/
 /apps-backups/
 /easy/status.txt
+/easy/apps/adarkroom/game/
 login.env
 .local/

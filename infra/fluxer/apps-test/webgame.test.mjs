@@ -3,7 +3,9 @@ import './hooks.mjs';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { hashes } from '../apps-pack.mjs';
+import os from 'node:os';
+import { pathToFileURL } from 'node:url';
+import { hashes, pack } from '../apps-pack.mjs';
 
 const page = new EventTarget();
 globalThis.document = Object.assign(new EventTarget(), { hidden: false });
@@ -17,7 +19,7 @@ const pass = async ms => { for (; ms > 0; ms -= 500) { mock.timers.tick(Math.min
 
 // 服务器上的一份，和 apps-server.js 一样按版本收
 const server = () => ({ version: 0, data: null, puts: 0, down: false, full: false, mute: false, max: 1000 });
-async function open(s) {
+async function open(s, first) {
   let version = 0;
   const fail = status => { throw Object.assign(Error('存不上'), { status }); };
   const c = { said: [], asked: [] };
@@ -32,7 +34,7 @@ async function open(s) {
       if (s.mute) fail(0);
       version = s.version;
     },
-  }, why => c.said.push(why), (other, mine) => new Promise(ok => c.asked.push({ other: other.data.items, mine: { ...mine }, ok })));
+  }, why => c.said.push(why), (other, mine) => new Promise(ok => c.asked.push({ other: other.data.items, mine: { ...mine }, ok })), first);
   return c;
 }
 const hide = async () => { document.hidden = true; document.dispatchEvent(new Event('visibilitychange')); await settle(); document.hidden = false; };
@@ -170,10 +172,33 @@ test('网页和样式里的网址找得到包里的文件', () => {
   assert.equal(css, 'a{background:url(blob:a)}b{src:url("blob:a"),url(\'data:x,(1)\')}c{background:url(https://cdn.test/i.png)}');
 });
 
+test('first 是一开始就有的，存档里有同名的用存档的', async () => {
+  const s = server(), a = await open(s, { lang: 'zh_cn' });
+  assert.equal(a.local.lang, 'zh_cn');
+  await pass(5000);
+  assert.equal(s.puts, 0, '没玩过就不存');
+  a.local.lang = 'en';
+  await pass(5000);
+  assert.equal((await open(s, { lang: 'zh_cn' })).local.lang, 'en');
+});
+
 test('打包连子目录一起', () => {
   const names = Object.keys(hashes(new URL('idle/', import.meta.url)));
   for (const name of ['main.js', 'game/index.html', 'game/css/look.css', 'game/img/tile.png', 'vendor/webgame.js']) assert.ok(names.includes(name), name);
   assert.ok(!names.some(n => n === 'manifest.json' || n.includes('\\') || n === 'game'));
+});
+
+test('别人的游戏没取下来：清单照旧，说一句；取下来了就重算', t => {
+  const said = t.mock.method(console, 'log', () => {}), apps = pathToFileURL(fs.mkdtempSync(os.tmpdir() + '/pack-') + '/');
+  t.after(() => fs.rmSync(apps, { recursive: true }));
+  fs.mkdirSync(new URL('a/', apps));
+  fs.writeFileSync(new URL('a/main.js', apps), '1');
+  fs.writeFileSync(new URL('a/manifest.json', apps), JSON.stringify({ kind: 'solo', files: { 'game/x.js': '旧的 1', 'gone.js': '旧的 2' } }));
+  const files = () => JSON.parse([...pack(apps).values()][0]).files;
+  assert.deepEqual([Object.keys(files()), files()['game/x.js']], [['game/x.js', 'main.js'], '旧的 1'], '只有 game/ 里的照旧');
+  assert.match(said.mock.calls[0].arguments[0], /^a：没有 game\/，那 1 个文件/);
+  fs.mkdirSync(new URL('a/game/', apps));
+  assert.deepEqual(Object.keys(files()), ['main.js']);
 });
 
 test('写了 later 的：代码、字体、样式里用到的图照样先下', () => {

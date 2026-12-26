@@ -244,9 +244,26 @@ await run('game/index.html')
 await run('game/index.html', { note: items => `第 ${JSON.parse(items.save).day} 天` })
 ```
 
+游戏的默认设置不合适，比如要默认中文，用 `first` 写上第一次打开时 `localStorage` 里就有的东西；存档里有同名的，用存档的：`{ first: { lang: 'zh_cn' } }`。
+
 **包大的话写 `later`。** 不写就是全部下完才开始。写了的文件游戏要到哪个先下哪个，其余的在后台接着下，下次就都在浏览器里；开了省流量的只下要到的。没下到之前图是空的，声音等到了再响。直接写 `"later": ["game/"]` 就行，拿不准的只有一种：游戏等图全部到了才开始，那写不写一样慢。打开时 20 秒没有一点进展才算失败，慢不算。改了一个文件，下次只重新下那一个。
 
 不管的有：`XMLHttpRequest`、Web Worker、`sessionStorage`、样式里的 `@import`、写在 `style="…"` 里的 `url()`、文件名里的 `#`、`?`、`%`。`eval` 和 `new Function` 被沙箱拦着，不能放开。
+
+**已经放了一款：A Dark Room。** 作者 Michael Townsend，MPL-2.0，来源和提交号写在 [`adarkroom/manifest.json`](easy/apps/adarkroom/manifest.json)，怎么让它在沙箱里走得通写在 [`main.js`](easy/apps/adarkroom/main.js)。游戏的文件约 5.6 MB，将近九成是声音，不入仓，要用时在 `infra/fluxer` 里用 bash 取一次：
+
+```bash
+C=1fada4620b6c66bd07bf15a3f1eb8223df8bc1d7 D=adarkroom-$C G=easy/apps/adarkroom/game
+rm -rf $G && mkdir $G
+curl -fsS https://codeload.github.com/doublespeakgames/adarkroom/tar.gz/$C | tar xz -C $G --strip-components=1 \
+  --exclude=dropbox.js --exclude=icu.js $D/{LICENSE.md,index.html,favicon.ico,css,audio,script,lib} \
+  $D/img/adr.png $D/lang/langs.js $D/lang/zh_{cn,tw}/{main.css,strings.js}
+node apps-pack.mjs && git diff --exit-code easy/apps/adarkroom/manifest.json
+```
+
+最后一行没有输出，就是每个文件都和清单里的哈希一样，一个不多一个不少；有输出就不要用。没取的时候，`apps-pack.mjs` 和测试照清单里原来的写，会说一句；但网页上点开会说“没有这个小程序”，所以传 `easy/` 到服务器之前要先取。
+
+没放进来的：开发和翻译工具、说明文档、网页没用到的文件，还有中文、英文以外的 23 种语言（代码总是先下，全放会让第一次打开慢几秒）。
 
 **座位：** 先到先得，一人一个，记的是人，掉线、关掉、中继重启后回来都还坐着。不收的操作不进房间，也不占大小，只有发的人看到原因：没坐下是 428，座位坐不了是 423。
 

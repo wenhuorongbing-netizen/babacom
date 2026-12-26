@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 
-const apps = new URL('easy/apps/', import.meta.url)
+const here = new URL('easy/apps/', import.meta.url)
 const text = value => JSON.stringify(value, null, 2) + '\n'
 const FIRST = /\.(html?|css|m?js|woff2?|ttf|otf|eot)$/i
 const path = (url, from = '') => URL.parse(url, 'http://x/' + from)?.pathname
@@ -19,7 +19,7 @@ export function hashes(dir, later = []) {
   }
   for (const name of all) {
     add(name, new URL(name, dir))
-    if (name.endsWith('.js')) for (const [, lib] of fs.readFileSync(new URL(name, dir), 'utf8').matchAll(/from 'app\/(vendor\/[\w.-]+)'/g)) add(lib, new URL('../' + lib, apps))
+    if (name.endsWith('.js')) for (const [, lib] of fs.readFileSync(new URL(name, dir), 'utf8').matchAll(/from 'app\/(vendor\/[\w.-]+)'/g)) add(lib, new URL('../' + lib, here))
   }
   return files
 }
@@ -29,12 +29,15 @@ export function whole({ rules = 1, old = [] }, files) {
   return files
 }
 // 返回该写的内容：文件 → 文字。测试拿它和现在的比。
-export function pack() {
+export function pack(apps = here) {
   const out = new Map(), list = {}
   for (const { name: app } of fs.readdirSync(apps, { withFileTypes: true }).filter(d => d.isDirectory())) {
     const dir = new URL(app + '/', apps), at = new URL('manifest.json', dir), m = JSON.parse(fs.readFileSync(at))
     if (m.later && m.kind !== 'solo') throw Error(app + '：later 只有 solo 能用')
-    out.set(at, text({ ...m, files: whole(m, hashes(dir, m.later)) }))
+    // 别人的游戏不入仓，在 game/ 里。没取下来，就照清单里原来的写
+    const kept = fs.existsSync(new URL('game/', dir)) ? [] : Object.entries(m.files ?? {}).filter(([n]) => n.startsWith('game/'))
+    if (kept.length) console.log(`${app}：没有 game/，那 ${kept.length} 个文件照清单里原来的写。取法见 README.md`)
+    out.set(at, text({ ...m, files: whole(m, { ...Object.fromEntries(kept), ...hashes(dir, m.later) }) }))
     list[app] = { kind: m.kind, choices: m.choices }
   }
   return out.set(new URL('list.json', apps), text(list))
