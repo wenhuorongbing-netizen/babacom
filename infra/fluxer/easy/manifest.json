@@ -1,0 +1,12 @@
+{
+  "id": "/easy/",
+  "name": "BabaCom",
+  "short_name": "BabaCom",
+  "lang": "zh-CN",
+  "start_url": "/easy/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf7f1",
+  "theme_color": "#faf7f1",
+  "icons": [{ "src": "icon.png", "sizes": "any", "type": "image/png" }]
+}
