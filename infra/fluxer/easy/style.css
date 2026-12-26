@@ -66,8 +66,9 @@ article small { font-size: 20px; line-height: 1.2; color: var(--sub) }
 #talk { flex: 1; min-height: 72px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: inset 0 1px rgba(255, 255, 255, .14); font-variant-numeric: tabular-nums; touch-action: none }
 #talk.on { border-color: var(--gold); background: linear-gradient(var(--accent-line) 0 0) var(--bg-surface-2); color: var(--ink); box-shadow: 0 0 24px var(--accent-glow) }
 #talk.off { border-color: var(--stop); background: linear-gradient(var(--status-danger-glow) 0 0) var(--bg-surface-2); color: var(--stop) }
-textarea { flex: 1; min-width: 0; min-height: 60px; max-height: 160px; padding: 13px 0; border-bottom: 2px solid; font-size: 24px; line-height: 32px; resize: none; field-sizing: content }
-textarea:focus { outline: 0; border-color: var(--gold) }
+textarea { flex: 1; min-width: 0; min-height: 60px; max-height: 160px; padding: 14px 16px; border-radius: var(--r); background: var(--mine); font-size: 24px; line-height: 32px; resize: none; field-sizing: content }
+textarea:focus { outline: 0 }
+textarea::placeholder { color: var(--sub); opacity: 1 }
 #send { padding: 0 16px }
 
 /* 通话 */
