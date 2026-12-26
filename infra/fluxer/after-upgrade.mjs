@@ -81,6 +81,10 @@ for (const f of fonts) {
   if (r.status !== 200 || r.body.subarray(0, 4).toString() !== 'wOF2') gone.push(f)
 }
 say(fonts.length > 0 && !gone.length, `字体 ${fonts.length - gone.length}/${fonts.length} ${gone.join(' ')}`)
+// 四套风格的插画，同样看文件头。套系用到别的插画时，这里也要加。
+const art = [...packs.map(k => `frame-${k}`), 'petals', 'petals-soft', 'ink', 'plate-sakura'], lostArt = []
+for (const k of art) if ((await get(`/easy/looks/art/${k}.webp`)).body.subarray(8, 12).toString() !== 'WEBP') lostArt.push(k)
+say(!lostArt.length, `插画 ${art.length - lostArt.length}/${art.length} ${lostArt.join(' ')}`)
 
 // 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）。
 const branding = (await json('/.well-known/fluxer')).app_public?.branding || {}
