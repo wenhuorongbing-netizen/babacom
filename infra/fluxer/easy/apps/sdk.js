@@ -1,4 +1,4 @@
-// 小程序唯一能用的接口，用法见 README.md 的“小程序”。小程序里写 import app from 'sdk'。
+// 小程序唯一能用的接口，用法见 docs/apps.md。小程序里写 import app from 'sdk'。
 
 // 局面的指纹。各端拿它对账。
 export function hash(state) {

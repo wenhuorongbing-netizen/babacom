@@ -1,4 +1,4 @@
-// 让现成的网页游戏住进沙箱，一个字不改。用法见 README.md
+// 让网页游戏住进沙箱，一个字不改。用法见 docs/apps.md
 import app from 'sdk';
 
 // 样子和 localStorage 一样，内容在内存里
