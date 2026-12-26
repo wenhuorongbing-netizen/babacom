@@ -4,7 +4,7 @@ const FULL = [402, 409, 413, 423, 428, 507];   // 这一步不收，别的照常
 const QUIET = 10e3;                       // 中继每 4 秒有一次心跳，这么久没声音就当断了
 const FIRST = 5000;                       // 接上以后中继马上会说话，这么久没有第一句就换一条线
 
-// 进房间。hear(lines) 收到的每一行要么是中继说的（见 README“小程序”），要么是 {online}、{refused}、{lost}。
+// 进房间。hear(lines) 收到的每一行要么是中继说的（见 docs/apps.md），要么是 {online}、{refused}、{lost}。
 export function join(url, token, hear) {
   const out = new Map(); // 还没得到回音的操作：编号 → 内容
   let last = 0, online, closed = false, sending = false, tries = 0, cut = new AbortController();

@@ -54,7 +54,7 @@ services:
       - ./looks-server.js:/etc/nginx/looks-server.js:ro
       - ./looks:/looks # 每人一个小文件，目录归 101（容器里的 nginx 用户）
 
-  # 小程序的中继，见 README.md 的“小程序”。
+  # 小程序的中继，见 docs/apps.md。
   apps:
     image: node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
     restart: unless-stopped

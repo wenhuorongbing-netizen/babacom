@@ -1,5 +1,5 @@
 // 小程序的中继：给一个房间里的每步操作编号、盖时间、记到文件，再发给房间里的每个人。它不懂任何游戏的规则。
-// 只用 Node 自带的模块。接口说明见 README.md 的“小程序”。令牌不保存，也不写日志。
+// 只用 Node 自带的模块。接口说明见 docs/apps.md。令牌不保存，也不写日志。
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { createHash, randomBytes, randomInt } = require('node:crypto');
 

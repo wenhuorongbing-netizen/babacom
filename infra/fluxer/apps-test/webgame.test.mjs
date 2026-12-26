@@ -381,6 +381,6 @@ test('进度的说明：游戏写的一句放在大小前面，只留一行，�
   assert.equal(say('😀'.repeat(1e5)), '😀'.repeat(40) + '，0 KB');
 });
 
-test('sdk.js 和 webgame.js 各不超过 8192 字节', () => { // 上限写在 README“小程序”的“上限”里
+test('sdk.js 和 webgame.js 各不超过 8192 字节', () => { // 上限写在 docs/apps.md 的“上限”里
   for (const f of ['apps/sdk.js', 'vendor/webgame.js']) assert.ok(fs.statSync(new URL('../easy/' + f, import.meta.url)).size <= 8192, f + ' 太大了');
 });
