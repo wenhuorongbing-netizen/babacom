@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 把最新的 Fluxer 备份和服务器上的配置文件加密后传到 R2，再核对大小。用 root 执行；输出里没有密钥。
+# 把最新的 Fluxer 备份、小程序备份和服务器上的配置文件加密后传到 R2，再核对大小。用 root 执行；输出里没有密钥。
 set -euo pipefail
 umask 077
-cd /opt/fluxer-trial
+cd "${DIR:-/opt/fluxer-trial}"
 
 FLUXER=fluxer-trial-fluxer-1
 BUCKET=${BUCKET:-babacom-backups}
@@ -21,10 +21,16 @@ docker exec "$FLUXER" cat "$src" | age -R backup.pub -o "$tmp/$name.tar.zst.age"
 # 网页和脚本也在里面，换机器时不用去找是哪个分支。status.txt 每小时重写，打包时变了会让 tar 报错，所以不带。
 tar -cf - --exclude='easy/status.txt*' compose.yaml compose.override.yaml *.env *.conf *.js *.sh looks easy backup.pub "$KEY_FILE" \
   -C "$NGINX_DIR" nginx.conf | age -R backup.pub -o "$tmp/$name.config.tar.age"
+files=("$name.tar.zst.age" "$name.config.tar.age")
+apps=$(ls -t apps-backups/apps-*.tar.gz 2>/dev/null | head -n 1) || true # 没装小程序就没有
+if [ -n "$apps" ]; then
+  age -R backup.pub -o "$tmp/$name.apps.tar.gz.age" < "$apps"
+  files+=("$name.apps.tar.gz.age")
+fi
 
 # 密钥走标准输入，不出现在进程列表里
 r2() { local file=$1; shift; printf 'user = "%s"\n' "$(cat "$KEY_FILE")" | curl -fsS --max-time 600 --aws-sigv4 aws:amz:auto:s3 -K - "$@" "$endpoint/$BUCKET/$file"; }
-for file in "$name.tar.zst.age" "$name.config.tar.age"; do
+for file in "${files[@]}"; do
   r2 "$file" -T "$tmp/$file"
   size=$(stat -c %s "$tmp/$file")
   remote=$(r2 "$file" -I | tr -d '\r' | awk 'tolower($1) == "content-length:" { print $2 }')

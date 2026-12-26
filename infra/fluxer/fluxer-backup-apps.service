@@ -1,5 +1,7 @@
 [Unit]
 Description=Back up mini program rooms and saves
+# 没有定时器：每天由 fluxer-backup-offsite.service 带起来。没装小程序就跳过。
+ConditionPathExists=/opt/fluxer-trial/apps-data/rooms
 
 [Service]
 Type=oneshot

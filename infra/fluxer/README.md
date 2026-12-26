@@ -119,7 +119,7 @@ docker exec web-web-1 nginx -t && docker exec web-web-1 nginx -s reload
 
 ## 检查
 
-`check.sh` 每小时检查一次 Fluxer 和 coturn 容器、网址、硬盘、内存、Fluxer 的备份和异地备份、注册数量和中继的证书，结果写到公开的 <https://app.beidi.games/easy/status.txt>，只有 ok 或 bad 和时间。它不看 `easy`、`apps`、`login` 三个容器，也不看小程序的备份。硬盘剩余低于 4 GB 就先清理，再继续用。
+`check.sh` 每小时检查一次五个容器、网址、硬盘、内存、Fluxer 和小程序的备份、异地备份、注册数量和中继的证书，结果写到公开的 <https://app.beidi.games/easy/status.txt>，只有 ok 或 bad 和时间。`login` 只在开着 Discord 登录时看；`easy`、`apps`、`login` 没建过的不算问题，所以容器被整个删掉它也不报。备份超过 26 小时算太旧。硬盘剩余低于 4 GB 就先清理，再继续用。
 
 立即检查：`/opt/fluxer-trial/check.sh`，有 WARN 时退出码是 1。看上次结果：`journalctl -u fluxer-check -n 20`。
 
@@ -150,8 +150,8 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 | 什么 | 什么时候（北京时间） | 放在哪 | 留多久 |
 |---|---|---|---|
 | Fluxer：账号、消息、后台设置 | 每天 07:00 | 数据卷的 `backups/` | 3 份 |
-| 上面最新的一份，加配置文件 | 每天 07:10 | R2 的 `babacom-backups`，加密 | 30 天，桶的 `delete-after-30-days` 规则删 |
-| 小程序的房间和存档 | 每天 07:15 | `/opt/fluxer-trial/apps-backups/`，没有异地副本 | 3 份 |
+| 小程序的房间和存档 | 每天 07:10 | `/opt/fluxer-trial/apps-backups/` | 3 份 |
+| 上面两样最新的一份，加配置文件 | 小程序的备份一做完 | R2 的 `babacom-backups`，加密 | 30 天，桶的 `delete-after-30-days` 规则删 |
 
 - Fluxer 的备份里有它自己生成的密钥和所有消息，不要外传。手动备份不会自动清理，用完要自己删。
 - **备份不含图片和文件**，它们只在 R2 里有一份，丢了以后消息还在，图片打不开。
@@ -171,7 +171,7 @@ docker compose -f compose.yaml -f compose.override.yaml up -d
 
 ### 异地备份
 
-`backup-offsite.sh` 传两个文件，传完核对大小。`….tar.zst.age` 是数据。`….config.tar.age` 是配置：两份 compose 文件、所有 `.env`、`.conf`、`.js` 和 `.sh`、`easy/`、大家选的打扮 `looks/`、共用的 `nginx.conf` 和备份密钥。不在里面的：`apps-data/`、`geoip/` 和定时任务。
+`backup-offsite.sh` 传三个文件，传完核对大小。`….tar.zst.age` 是 Fluxer 的数据。`….apps.tar.gz.age` 是小程序的房间和存档，还没有小程序备份时不传。`….config.tar.age` 是配置：两份 compose 文件、所有 `.env`、`.conf`、`.js` 和 `.sh`、`easy/`、大家选的打扮 `looks/`、共用的 `nginx.conf` 和备份密钥。不在里面的：`geoip/` 和定时任务。
 
 用 `age` 加密，钥匙是 Jack 电脑上登录这台服务器的 SSH 公钥，**只有那台电脑上的私钥能解开**。服务器和那台电脑同时坏掉，备份就打不开了。
 
@@ -182,29 +182,29 @@ docker compose -f compose.yaml -f compose.override.yaml up -d
 `check.sh`（权限 755）、`backup-apps.sh`（权限 700）和 `backup-offsite.sh`（也要能执行）传到 `/opt/fluxer-trial`，`fluxer-*.service` 和 `fluxer-*.timer` 传到 `/etc/systemd/system/`，再执行：
 
 ```sh
-systemctl daemon-reload && systemctl enable --now fluxer-check.timer fluxer-backup-offsite.timer fluxer-backup-apps.timer
-./backup-offsite.sh   # 手动跑一次异地备份
-systemctl start fluxer-backup-apps.service && journalctl -u fluxer-backup-apps.service -n 3   # 马上备份一次小程序，看结果
+systemctl daemon-reload && systemctl enable --now fluxer-check.timer fluxer-backup-offsite.timer
+systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps -u fluxer-backup-offsite -n 10   # 马上备份一次小程序，再传异地，看结果
 ```
 
 ### 换机器恢复
 
-第 1、3、4 步是照配置写的，还没有在新机器上走过。
+第 1、3、4 步和第 5 步里小程序那一半，还没有在新机器上走过。
 
 1. 新机器装好 Docker、`age` 和 nginx，放行 TCP 80、443 和[文件表](#fluxer-部署)下面列的端口。
-2. 从 R2 下载日期相同的两个 `.age` 文件，在有私钥的电脑上解密，传到新机器的 `/opt/fluxer-trial`，再执行 `tar -xf config.tar`：
+2. 从 R2 下载名字开头相同的三个 `.age` 文件（没用过小程序的只有两个），在有私钥的电脑上解密，传到新机器的 `/opt/fluxer-trial`，再执行 `tar -xf config.tar`：
 
    ```sh
    age -d -i <SSH 私钥> <文件>.tar.zst.age > fluxer.tar.zst
    age -d -i <SSH 私钥> <文件>.config.tar.age > config.tar
+   age -d -i <SSH 私钥> <文件>.apps.tar.gz.age > apps.tar.gz
    ```
 
 3. 改 IP：`fluxer.env` 的 `FLUXER_LIVEKIT_NODE_IP`，`turnserver.conf` 的 `listening-ip`、`relay-ip`、`external-ip`、`allowed-peer-ip`。新机器的 Docker 网关不是 `172.18.0.1` 时，`compose.override.yaml` 和 nginx 里也要改。
 4. 把 `app.beidi.games` 和 `rtc.beidi.games` 的 DNS 指到新机器，申请两张证书，照 `nginx.conf.example` 配好 nginx。解出来的 `nginx.conf` 是整台旧服务器的，只抄 `app`、`rtc` 两段和它们用到的三个 `map`：`$babacom_alpha_connection`、`$fluxer_encoding`、`$fluxer_etag`。少一个，nginx 起不来。把 `restart-coturn-on-renew.sh` 装到 `/etc/letsencrypt/renewal-hooks/deploy/`。
-5. 恢复：`docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < fluxer.tar.zst`，再 `up -d`。
+5. 恢复：`docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < fluxer.tar.zst`，再恢复小程序的存档：`tar --numeric-owner -xpzf apps.tar.gz`，解出 `apps-data/`；没有这个文件就照[上线](#上线)第 2 步建空的。最后 `up -d`。
 6. 备份不含搜索索引：在管理后台打开 Search Index，点 Reindex everything，否则搜不到旧消息。
 7. 用自己的账号登录，看一条旧消息和一张旧图片，再发一条新消息。都行才算恢复成功。
-8. 删掉解密出来的两个文件，再[装定时任务](#装定时任务)和[位置数据](docs/voice.md#位置数据)。
+8. 删掉解密出来的文件，再[装定时任务](#装定时任务)和[位置数据](docs/voice.md#位置数据)。
 
 ## 退掉一次更新
 
@@ -227,7 +227,7 @@ cp -a looks /opt/nch/Web/deploy/nginx.conf $B/
    docker compose -f compose.yaml -f compose.override.yaml restart easy
    ```
 
-3. 旧版还没有小程序或 Discord 登录的，停掉它们：`docker compose -f compose.yaml -f compose.override.yaml stop apps login`。旧版也有的不要停，把 `apps-server.js`、`login.conf`、`login-server.js` 也解出来，再重启这两个容器。
+3. 旧版还没有小程序或 Discord 登录的，删掉它们的容器：`docker compose -f compose.yaml -f compose.override.yaml rm -sf apps login`，存档不会动。只停不删，`check.sh` 会一直报。旧版也有的不要停，把 `apps-server.js`、`login.conf`、`login-server.js` 也解出来，再重启这两个容器。
 4. 在旧版那个提交上执行 `node after-upgrade.mjs https://app.beidi.games`，再登录发一条消息。到这里就退完了。
 5. 问题出在 `compose.override.yaml` 才做这一步：`tar -xf $B/files.tar compose.override.yaml`，再 `up -d`。Fluxer 会重启，网站断十几秒。
 
@@ -239,7 +239,7 @@ cp -a looks /opt/nch/Web/deploy/nginx.conf $B/
 
 ## 退回旧 BabaCom
 
-1. 停掉本目录的服务：`docker compose -f compose.yaml -f compose.override.yaml stop`，再执行 `systemctl disable --now fluxer-check.timer fluxer-backup-offsite.timer fluxer-backup-apps.timer`，否则它们会一直报错。GitHub 上的 monitor 工作流也要停用。
+1. 停掉本目录的服务：`docker compose -f compose.yaml -f compose.override.yaml stop`，再执行 `systemctl disable --now fluxer-check.timer fluxer-backup-offsite.timer`，否则它们会一直报错。GitHub 上的 monitor 工作流也要停用。
 2. 在 `/opt/nch/Web/deploy/nginx.conf` 里，只把 `app.beidi.games` 的 443 那一段换成 `nginx.conf.before-fluxer-trial-20261222` 里的同一段。**不要整份写回**：旧的那份没有 `cinema.beidi.games`，写回去会弄坏别的网站。怎么备份、写回和重新载入，见[改 nginx](#改-nginx)。
 3. 在 `/etc/letsencrypt/renewal-hooks/deploy/` 里删掉 `restart-coturn-on-renew.sh`，再放回旧的：`cp -p /opt/fluxer-trial/restart-livekit-on-renew.sh.before-fluxer-20261222 /etc/letsencrypt/renewal-hooks/deploy/restart-livekit-on-renew.sh`。
 4. 启动旧服务和它的备份：
