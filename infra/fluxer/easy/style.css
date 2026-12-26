@@ -1,6 +1,6 @@
 /* 老人版。颜色、字号和基本样式在 base.css。 */
 /* 能点的字：下面一条钛金的线 */
-#settings a, #mic-help .no { font-size: 24px; color: var(--ink); text-decoration: underline 2px var(--gold); text-underline-offset: 8px }
+#settings a, #mic-help .no, #remind { font-size: 24px; color: var(--ink); text-decoration: underline 2px var(--gold); text-underline-offset: 8px }
 /* 一屏只有一个金色按钮 */
 #talk, #send, #sound, #login button, #settings button, #mic-help .yes, #toast button { flex: none; min-height: 64px; padding: 0 24px; border-radius: var(--r); background: var(--gold); color: var(--on-gold); font-size: 24px; font-weight: 600 }
 /* 只有图的按钮 */
@@ -21,6 +21,7 @@
 .live, .bar p { color: var(--gold); font-weight: 600 }
 .last svg { width: 24px; height: 24px; vertical-align: -5px }
 .badge { min-width: 30px; padding: 0 9px; border-radius: 15px; background: var(--stop); color: #fff; font-weight: 600; line-height: 30px; text-align: center }
+#remind { flex: none; min-height: 64px; margin: 16px 24px 0; text-align: left }
 .empty { padding: 0 24px; font-size: 32px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere }
 
 /* 聊天 */
@@ -81,12 +82,25 @@ textarea:focus { outline: 0; border-color: var(--gold) }
 #people.many .ava { --s: 64px }
 #people.many b { flex: none; max-width: 100%; font-size: 20px }
 #sound { margin: 16px 0 }
-#call footer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 16px }
-#call footer button { min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 22px; background: var(--mine); font-size: 24px; font-weight: 600 }
-#call footer b { display: contents }
-#call footer svg { width: 40px; height: 40px }
+#call footer, #ring footer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 16px }
+#call footer button, #ring footer button { min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 22px; background: var(--mine); font-size: 24px; font-weight: 600 }
+#call footer b, #ring footer b { display: contents }
+#call footer svg, #ring footer svg { width: 40px; height: 40px }
 #call #mute.on { background: var(--status-danger-glow); color: var(--stop) }
-#call #leave { background: var(--stop); color: #fff }
+#call #leave, #ring .no { background: var(--stop); color: #fff }
+/* 有人共享屏幕或开摄像头：画面占满，名字和时间缩成一行小字 */
+#screen { display: none; flex: 1; min-height: 0; margin: 12px -24px 0; width: calc(100% + 48px); object-fit: contain }
+#call.watching { max-width: none; padding-top: calc(var(--top) + 16px) }
+.watching #screen { display: block }
+.watching #people { display: none }
+.watching header { display: flex; justify-content: space-between; gap: 16px }
+.watching h1 { font-size: 20px; line-height: 1.45; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.watching #status { margin: 0; font-size: 20px }
+.watching footer { width: 100%; max-width: 512px; margin: 0 auto }
+/* 来电 */
+#ring div { margin-top: auto; margin-bottom: auto; display: grid; justify-items: center; gap: 24px; text-align: center }
+#ring .face { width: 120px; height: 120px; font-size: 48px }
+#ring .yes { background: var(--gold); color: var(--on-gold) }
 
 /* 登录、微信、设置、麦克风：都是整页，不是浮在上面的卡片 */
 #login, #wechat { overflow: auto }
@@ -94,7 +108,7 @@ textarea:focus { outline: 0; border-color: var(--gold) }
 #login > *, #wechat > * { flex: none }
 #login h1, #wechat h1 { margin: 32px 0 }
 #login p, #wechat p { font-size: 24px; line-height: 1.5 }
-#login button, #settings button { position: sticky; bottom: 0; margin-top: auto; box-shadow: 0 0 0 24px var(--paper), 0 48px 0 24px var(--paper) } /* 内容长时按钮也一直看得见 */
+#login button, #settings button { position: sticky; bottom: 0; align-self: center; width: 240px; margin: auto auto 0; box-shadow: -48px 0 0 24px var(--paper), 48px 0 0 24px var(--paper), 0 48px 0 24px var(--paper) } /* 内容长时按钮也一直看得见 */
 #wechat :first-child { align-self: flex-end; margin-top: -24px; font-size: 48px; line-height: 1 }
 dialog { margin: 0; border: 0; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; overflow: auto; background: var(--paper); color: var(--ink) }
 dialog[open] { display: flex; flex-direction: column }
@@ -169,6 +183,7 @@ input:checked::before { content: ""; width: 8px; height: 14px; margin-top: -4px;
   #call { display: grid; grid: auto minmax(0, 1fr) auto / 1fr 200px; gap: 0 32px; padding: calc(var(--top) + 24px) max(24px, env(safe-area-inset-right)) calc(var(--bottom) + 16px) max(24px, env(safe-area-inset-left)) }
   #call footer { grid-area: 1 / 2 / -1; grid-template-columns: 1fr; align-content: center; padding: 0 }
   #people { margin-top: 16px }
+  #screen { margin: 8px 0 0 -24px; width: calc(100% + 24px) }
   #sound { margin: 8px 0 0 }
 }
 /* 键盘弹出后剩下的地方很小 */

@@ -31,6 +31,7 @@
 <main id="list" hidden>
   <header><h1>聊天</h1><button id="open-settings" aria-label="设置"><svg><use href="#gear"/></svg></button></header>
   <div id="rows"></div>
+  <button id="remind" hidden>有新消息时提醒我</button>
 </main>
 <main id="chat" hidden>
   <header><button class="back" aria-label="返回"><svg><use href="#back"/></svg></button><h1></h1><button id="dial" aria-label="通话" hidden><svg><use href="#phone"/></svg></button></header>
@@ -50,6 +51,7 @@
 </main>
 <main id="call" hidden>
   <header><h1></h1><p id="status" role="status"></p></header>
+  <video id="screen" playsinline muted autoplay></video>
   <div id="people"></div>
   <button id="sound" hidden>打开声音</button>
   <footer>
@@ -59,6 +61,13 @@
 </main>
 <main id="login" hidden><svg class="mark"><use href="#mark"/></svg><h1>BabaCom</h1><p></p><button>登录</button></main>
 <main id="wechat" hidden><p aria-hidden="true">↗&#xfe0e;</p><h1>在浏览器<wbr>里打开</h1><p>点右上角的三个点，选带“浏览器”的那一项。</p></main>
+<dialog id="ring" aria-label="来电">
+  <div></div>
+  <footer>
+    <button class="no"><b><svg><use href="#hang"/></svg></b><span>不接</span></button>
+    <button class="yes"><b><svg><use href="#phone"/></svg></b><span>接听</span></button>
+  </footer>
+</dialog>
 <dialog id="settings"><h2 tabindex="-1" autofocus>设置</h2><div></div><a href="/app">完整版</a><button>完成</button></dialog>
 <dialog id="mic-help"><h2 tabindex="-1" autofocus>麦克风没开</h2><p></p><button class="yes">再试一次</button><button class="no">先不说</button></dialog>
 <dialog id="viewer"><button class="back" aria-label="返回"><svg><use href="#back"/></svg></button><img alt=""></dialog>

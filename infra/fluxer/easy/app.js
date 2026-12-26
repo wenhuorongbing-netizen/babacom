@@ -23,6 +23,7 @@ async function start(rejected) {
     show('login');
     $('#toast').hidden = true;
   });
+  subscribe();
   navigator.storage?.persist?.().catch(() => {}); // 请浏览器别清掉登录
   history.replaceState('list', '');
   show('list');
@@ -41,15 +42,22 @@ function ready() {
   if (failed.length) resend();
 }
 Object.assign(page, {
-  signedOut(old) { hangUp(); start(old); },
-  READY(d) {
+  signedOut(old) { hangUp(); rings.clear(); drawRing(); unsubscribe(); start(old); },
+  async READY(d) {
     chats.clear();
+    mood = d.user_settings?.status || mood;
+    away();
+    subscribe();
+    noticeCalls(true);
+    drawRing();
     for (const r of d.read_states || []) read.set(r.id, r.last_message_id);
     ready();
-    load();
     if (call) hangUp('通话断了');
+    await load();
+    jump(location.hash.slice(1)); // 从提醒点进来的
   },
-  RESUMED: ready,
+  RESUMED: () => { ready(); away(); },
+  USER_SETTINGS_UPDATE(d) { mood = d.status || mood; },
   GUILD_CREATE: () => load(),
   GUILD_UPDATE: draw,
   GUILD_DELETE: draw,
@@ -58,7 +66,11 @@ Object.assign(page, {
   CHANNEL_DELETE: draw,
   MESSAGE_CREATE(d) {
     keepUser(d.author);
-    const list = chats.get(d.channel_id);
+    const list = chats.get(d.channel_id), own = direct.channels.get(d.channel_id);
+    if (own) own.last_message_id = d.id;
+    const c = visible().find(c => c.id === d.channel_id);
+    if (c && isNormal(d) && d.author.id !== me.id) remind(c, preview(d, c).map(x => x.ariaLabel ? `[${x.ariaLabel}]` : x || '').join(''), d.id);
+    if (c && !list) return load(); // 刚开始的私聊
     if (!list || list.some(m => m.id === d.id)) return;
     list.push(d);
     if (d.author.id === me.id) read.set(d.channel_id, d.id);
@@ -67,14 +79,22 @@ Object.assign(page, {
   },
   MESSAGE_UPDATE(d) {
     const m = chats.get(d.channel_id)?.find(m => m.id === d.id);
-    if (m) { Object.assign(m, d); draw(); }
+    if (!m) return;
+    const c = !missed(m) && visible().find(c => c.id === d.channel_id);
+    Object.assign(m, d);
+    if (c && missed(m)) remind(c, '没接到的通话', m.id);
+    draw();
   },
   MESSAGE_DELETE(d) {
     const list = chats.get(d.channel_id), i = list?.findIndex(m => m.id === d.id);
     if (i >= 0) { list.splice(i, 1); draw(); }
   },
   MESSAGE_ACK(d) { read.set(d.channel_id, d.message_id); drawList(); },
-  VOICE_STATE_UPDATE() { drawList(); drawCalls(); drawCall(); },
+  VOICE_STATE_UPDATE() { noticeCalls(); drawList(); drawCalls(); drawCall(); },
+  CALL_CREATE: ringing,
+  CALL_UPDATE: ringing,
+  CALL_DELETE: ringing,
+  refused,
   VOICE_SERVER_UPDATE: d => call && joinRoom(d),
 });
 
@@ -85,8 +105,16 @@ function channelsOf(g, type) {
   return [...g.channels.values()].filter(c => c.type === type && c.id !== g.afk_channel_id).sort(by(spot));
 }
 let picked = JSON.parse(localStorage.getItem('easy.chats') || 'null');
+let hidden = JSON.parse(localStorage.getItem('easy.hidden') || '[]'); // 不看的私聊。新来的私聊不在里面，所以会自己出现
+function privateChat(c) {
+  const ids = (c.recipients || []).map(u => u.id);
+  return { id: c.id, guild: direct, one: c.type === 1 && ids[0], name: c.name || people(ids, direct) || '私聊' };
+}
+// 只列已经聊过的，最近的 20 个：每个都要去取消息，太多会被服务器限速
+const privates = () => [...direct.channels.values()].filter(c => (c.type === 1 || c.type === 3) && c.last_message_id)
+  .sort((a, b) => (later(b.last_message_id, a.last_message_id) ? 1 : -1)).slice(0, 20).map(privateChat);
 function visible() {
-  const all = [];
+  const all = [], own = privates().filter(c => !hidden.includes(c.id));
   for (const g of guilds.values()) {
     // 社区的第一个聊天用社区的名字和图标，其余用频道名。
     channelsOf(g, 0).forEach((c, i) => {
@@ -94,12 +122,13 @@ function visible() {
     });
   }
   const out = all.filter(c => picked?.includes(c.id));
-  return out.length ? out : all.filter(c => c.first); // 没选过，或选的频道都不在了
+  // 没选过，或选的频道都不在了，就显示每个社区的第一个聊天。只留私聊也可以。
+  return [...own, ...(out.length || (own.length && picked?.length === 0) ? out : all.filter(c => c.first))];
 }
-const chatFace = c => face(c.id, c.name, c.first && c.guild.icon && `icons/${c.guild.id}/${c.guild.icon}`);
+const chatFace = c => c.one ? userFace(c.one) : face(c.id, c.name, c.first && c.guild.icon && `icons/${c.guild.id}/${c.guild.icon}`);
 function inCall(g) {
   const rooms = new Map();
-  for (const v of voices.values()) if (v.guild_id === g.id && v.user_id !== me.id) rooms.set(v.channel_id, new Set(rooms.get(v.channel_id)).add(v.user_id));
+  for (const v of voices.values()) if ((v.guild_id ?? '@me') === g.id && v.user_id !== me.id) rooms.set(v.channel_id, new Set(rooms.get(v.channel_id)).add(v.user_id));
   return rooms;
 }
 const people = (ids, g) => {
@@ -116,7 +145,7 @@ function when(iso, full) {
   const label = ago === 1 ? '昨天' : Math.abs(ago) < 7 ? d.toLocaleDateString('zh-CN', { weekday: 'long' }) : d.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' });
   return full ? `${label} ${time}` : label;
 }
-const JOINED = 7, VOICE = 1 << 13;
+const JOINED = 7, CALLED = 3, VOICE = 1 << 13;
 const plain = (m, g) => m.content
   .replace(/<@!?(\d+)>/g, (_, id) => '@' + nameOf(id, g))
   .replace(/<#(\d+)>/g, (_, id) => '#' + ([...guilds.values()].map(g => g.channels.get(id)?.name).find(Boolean) || '聊天'))
@@ -124,11 +153,16 @@ const plain = (m, g) => m.content
   .replace(/<t:(\d{1,11})(:\w)?>/g, (_, s) => when(s * 1000, true))
   .replace(/<a?:(\w+):\d+>/g, '[$1]');
 const isNormal = m => m.type === 0 || m.type === 19;
-function preview(m, g) {
-  if (m.type === JOINED) return [`${nameOf(m.author.id, g)}来了`];
+// 通话在聊天里留下的记录
+const missed = m => m.type === CALLED && m.call?.ended_timestamp && m.author.id !== me.id && !m.call.participants.includes(me.id);
+const note = (m, g) => m.type === JOINED ? `${nameOf(m.author.id, g)}来了`
+  : m.type !== CALLED ? '' : missed(m) ? '没接到的通话' : m.call?.ended_timestamp && m.call.participants.length < 2 ? '没人接' : '通话';
+function preview(m, c) {
+  const g = c.guild;
+  if (note(m, g)) return [note(m, g)];
   const file = m.attachments?.[0], type = file?.content_type || '';
   const what = m.flags & VOICE ? pic('mic', '语音') : type.startsWith('image/') ? pic('photo', '照片') : type.startsWith('video/') ? pic('play', '视频') : file ? file.filename : m.content ? '' : '[表情]';
-  return [m.author.id !== me.id && `${nameOf(m.author.id, g)}：`, what, plain(m, g).replace(/\s+/g, ' ')];
+  return [m.author.id !== me.id && !c.one && `${nameOf(m.author.id, g)}：`, what, plain(m, g).replace(/\s+/g, ' ')];
 }
 
 // ---------- 页面 ----------
@@ -169,26 +203,29 @@ async function load() {
 const LOADING = Object.assign([], { loading: true });
 function drawList() {
   const shown = visible(), rows = shown.map(c => {
-    const list = chats.get(c.id) || LOADING, last = list.findLast(m => isNormal(m) || m.type === JOINED);
-    const unread = list.filter(m => isNormal(m) && m.author.id !== me.id && later(m.id, read.get(c.id))).length;
-    const busy = new Set(c === shown.find(o => o.guild === c.guild) ? [...inCall(c.guild).values()].flatMap(s => [...s]) : []);
-    return { at: last?.id, row: h('button', { className: 'row', onclick: () => openChat(c) },
+    const list = chats.get(c.id) || LOADING, last = list.findLast(m => isNormal(m) || note(m, c.guild));
+    const unread = list.filter(m => (isNormal(m) || missed(m)) && m.author.id !== me.id && later(m.id, read.get(c.id))).length;
+    const busy = c.guild === direct ? inCall(direct).get(c.id) || new Set() : new Set(c === shown.find(o => o.guild === c.guild) ? [...inCall(c.guild).values()].flatMap(s => [...s]) : []);
+    return { at: last?.id, unread, row: h('button', { className: 'row', onclick: () => openChat(c) },
       busy.size ? marked(chatFace(c), '在通话') : chatFace(c),
       h('span', { className: 'text' },
         h('span', { className: 'line' }, h('b', {}, c.name), last && h('time', {}, when(last.timestamp))),
         h('span', { className: 'line' },
-          busy.size ? h('span', { className: 'live' }, people(busy, c.guild)) : h('span', { className: 'last' }, ...(last ? preview(last, c.guild) : [list.loading && '…'])),
+          busy.size && !c.one ? h('span', { className: 'live' }, people(busy, c.guild)) : h('span', { className: 'last' }, ...(last ? preview(last, c) : [list.loading && '…'])),
           unread > 0 && h('span', { className: 'badge', ariaLabel: `${unread} 条没看` }, unread > 49 ? '50+' : unread)))) };
   });
   rows.sort((a, b) => (later(b.at, a.at) ? 1 : later(a.at, b.at) ? -1 : 0));
   $('#rows').replaceChildren(...(rows.length ? rows.map(r => r.row) : [h('p', { className: 'empty' }, '还没有聊天')]));
+  const all = rows.reduce((n, r) => n + r.unread, 0);
+  document.title = all ? `(${all}) BabaCom` : 'BabaCom';
+  navigator.setAppBadge?.(all).catch(() => {});
 }
 
 function openChat(c) {
   if (open?.id !== c.id) $('textarea').value = ''; // 没写完的话不带到别的聊天
   open = c;
   typing(false);
-  go('chat');
+  view === 'chat' || go('chat');
   $('#messages').replaceChildren();
   drawChat();
   seen();
@@ -197,28 +234,31 @@ function seen() {
   const last = chats.get(open.id)?.at(-1);
   if (document.hidden || !last || !later(last.id, read.get(open.id))) return;
   read.set(open.id, last.id);
+  tellWorker({ type: 'notification_clear', data: { channel_id: open.id } });
   api('POST', `/channels/${open.id}/messages/${last.id}/ack`, {}).catch(() => {});
   drawList();
 }
 function drawCalls() {
   if (!open) return;
-  const g = guilds.get(open.guild.id) || open.guild, busy = [...inCall(g)], free = channelsOf(g, 2)[0];
+  const g = guilds.get(open.guild.id) || open.guild, busy = [...inCall(g)].filter(([id]) => g !== direct || id === open.id), free = g === direct ? open : channelsOf(g, 2)[0];
   $('#calls').replaceChildren(...busy.map(([id, who]) => h('div', { className: 'bar' },
     h('i', { className: 'lit', role: 'img', ariaLabel: '在通话' }), h('p', {}, people(who, g)), h('button', { onclick: () => join(g, id) }, '加入'))));
   $('#dial').hidden = busy.length || !free;
   $('#dial').onclick = () => join(g, free.id);
 }
 const nearEnd = box => box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+// 同一种通话记录连着来，只留最后一条
+const repeated = (m, next) => next?.type === CALLED && m.type === CALLED && note(m) === note(next);
 function drawChat() {
   const box = $('#messages'), list = chats.get(open.id) || LOADING;
   const low = !box.childElementCount || nearEnd(box), fromEnd = box.scrollHeight - box.scrollTop;
   $('#chat h1').textContent = open.name;
   drawCalls();
-  box.replaceChildren(...(list.length ? list.flatMap((m, i) => message(m, list[i - 1])) : list.loading ? [h('p', { className: 'note' }, '…')] : []));
+  box.replaceChildren(...(list.length ? list.filter((m, i) => !repeated(m, list[i + 1])).flatMap((m, i, shown) => message(m, shown[i - 1])) : list.loading ? [h('p', { className: 'note' }, '…')] : []));
   box.scrollTop = box.scrollHeight - (low ? 0 : fromEnd);
 }
 function addMessage(m, before) {
-  if (!before) return drawChat();
+  if (!before || repeated(before, m)) return drawChat();
   const box = $('#messages'), low = nearEnd(box) || m.author.id === me.id;
   box.append(...message(m, before));
   if (low) box.scrollTop = box.scrollHeight;
@@ -244,7 +284,7 @@ $('#messages').onscroll = async e => {
 function message(m, before) {
   const out = [], g = open.guild;
   if (!before || new Date(m.timestamp) - new Date(before.timestamp) > 3e5) out.push(h('time', {}, when(m.timestamp, true)));
-  if (m.type === JOINED) return [...out, h('p', { className: 'note' }, `${nameOf(m.author.id, g)}来了`)];
+  if (note(m, g)) return [...out, h('p', { className: 'note' }, note(m, g))];
   if (!isNormal(m)) return out;
   const mine = m.author.id === me.id, parts = [];
   const more = !out.length && isNormal(before) && before.author.id === m.author.id; // 同一个人接着说，不重复头像和名字
@@ -252,7 +292,7 @@ function message(m, before) {
   for (const a of m.attachments || []) parts.push(attachment(a, m));
   for (const s of m.stickers || []) parts.push(h('div', { className: 'bubble' }, `[${s.name}]`));
   if (!parts.length) parts.push(h('a', { className: 'bubble', href: `/channels/${g.id}/${m.channel_id}` }, '在完整版里看'));
-  return [...out, h('article', { className: (mine ? 'mine' : '') + (more ? ' more' : '') }, userFace(m.author.id, g), h('div', {}, !mine && h('small', {}, nameOf(m.author.id, g)), ...parts))];
+  return [...out, h('article', { className: (mine ? 'mine' : '') + (more ? ' more' : '') }, userFace(m.author.id, g), h('div', {}, !mine && !open.one && h('small', {}, nameOf(m.author.id, g)), ...parts))];
 }
 const links = text => text.split(/(https?:\/\/[^\s<>，。！？、）]+)/).map((s, i) => (i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener noreferrer' }, s) : s));
 function attachment(a, m) {
@@ -427,12 +467,12 @@ async function sendVoice(to, blob, ms) {
 // ---------- 通话 ----------
 let lock, left;
 const stayAwake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
-const voiceState = extra => ({ guild_id: call.guild.id, channel_id: call.channel, connection_id: call.id, self_mute: call.muted, self_deaf: false, self_video: false, self_stream: false, is_mobile: innerWidth < 700, ...extra });
+const voiceState = extra => ({ guild_id: call.guild === direct ? null : call.guild.id, viewer_stream_keys: call.shown?.key ? [call.shown.key] : [], channel_id: call.channel, connection_id: call.id, self_mute: call.muted, self_deaf: false, self_video: false, self_stream: false, is_mobile: innerWidth < 700, ...extra });
 function join(guild, channel) {
   if (call) return;
   if (ws?.readyState !== 1) return toast('网还没连上');
   player.pause();
-  call = { guild, channel, muted: false };
+  call = { guild, channel, muted: false, ring: guild === direct && !inCall(direct).has(channel) };
   tell(4, voiceState());
   stayAwake();
   go('call');
@@ -440,20 +480,33 @@ function join(guild, channel) {
   requestAnimationFrame(sway);
   call.slow = setTimeout(() => leave('没接通'), 20000);
 }
+// 没进成。私聊里两个人直连的通话，这个页面进不去：请服务器把它改成普通通话，再进一次。
+async function refused({ code }) {
+  const c = call, straight = code === 'VOICE_P2P_CONSENT_REQUIRED';
+  if (!c || c.from) return;
+  if (straight && c.guild === direct && !c.moved) try {
+    c.moved = true;
+    await api('PATCH', `/channels/${c.channel}/call`, { region: 'automatic' });
+    return call === c && tell(4, voiceState());
+  } catch {}
+  if (call === c) leave(code === 'VOICE_CHANNEL_FULL' ? '人满了' : straight ? '这个通话要在完整版里打开' : '没接通');
+}
 async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
   const c = call;
   c.id = connection_id;
   if (!pass || e2ee_key) return leave('这个通话要在完整版里打开');
   c.room?.removeAllListeners();
   c.room?.disconnect();
-  const { Room, RoomEvent: E } = LivekitClient, room = c.room = new Room();
+  c.shown = null;
+  const { Room, RoomEvent: E } = LivekitClient, room = c.room = new Room({ adaptiveStream: true }); // 画面按屏幕大小收，切到后台就不收
   const current = () => call === c && c.room === room;
-  const listen = p => { if (p.kind === 'audio') p.setSubscribed(true); }; // 只收声音，不收画面，省流量
+  const listen = p => { if (p.kind === 'audio') p.setSubscribed(true); }; // 声音全收，画面只收一路，见 watch
   const listenAll = () => { for (const p of room.remoteParticipants.values()) p.trackPublications.forEach(listen); };
   const shaky = bad => () => { c.bad = bad; drawTime(); if (!bad) listenAll(); };
-  room.on(E.TrackPublished, listen)
-    .on(E.TrackSubscribed, t => { $('#call').append(t.attach()); drawCall(); })
-    .on(E.TrackUnsubscribed, t => t.detach().forEach(e => e.remove()))
+  room.on(E.TrackPublished, p => { listen(p); drawCall(); })
+    .on(E.TrackSubscribed, t => { t.kind === 'video' ? t.attach($('#screen')) : $('#call').append(t.attach()); drawCall(); })
+    .on(E.TrackUnsubscribed, t => t.detach().forEach(e => e.id || e.remove()))
+    .on(E.TrackUnpublished, drawCall).on(E.TrackMuted, drawCall).on(E.TrackUnmuted, drawCall).on(E.ParticipantDisconnected, drawCall)
     .on(E.ActiveSpeakersChanged, drawCall)
     .on(E.AudioPlaybackStatusChanged, () => ($('#sound').hidden = room.canPlaybackAudio))
     .on(E.Reconnecting, shaky(true)).on(E.SignalReconnecting, shaky(true)).on(E.Reconnected, shaky(false))
@@ -466,6 +519,7 @@ async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
   clearTimeout(c.slow);
   c.from ??= Date.now();
   c.timer ??= setInterval(drawTime, 1000);
+  if (c.ring) api('POST', `/channels/${c.channel}/call/ring`, {}).catch(() => {});
   drawCall();
   if (!c.muted) microphone();
 }
@@ -479,7 +533,7 @@ async function microphone() {
 function hangUp(why) {
   const c = call;
   if (!c) return;
-  left = voiceState({ channel_id: null });
+  left = voiceState({ channel_id: null, viewer_stream_keys: [] });
   tell(4, left);
   call = null;
   clearTimeout(c.slow);
@@ -492,6 +546,7 @@ function hangUp(why) {
   $('#sound').hidden = true;
   lock?.release().catch(() => {});
   if (why) { toast(why); if (view === 'call') history.back(); }
+  drawRing();
 }
 const leave = why => { hangUp(why); if (!why) history.back(); };
 $('#leave').onclick = () => call && leave();
@@ -503,11 +558,29 @@ $('#mute').onclick = () => {
   microphone();
 };
 addEventListener('pagehide', () => hangUp());
-const drawTime = () => { $('#status').textContent = call?.bad ? '网不好' : !call?.from ? '接通中…' : call.alone ? '等人来' : clock(Date.now() - call.from); };
+const drawTime = () => { $('#status').textContent = call?.bad ? '网不好' : !call?.from ? '接通中…' : call.alone ? (rings.get(call.channel)?.length ? '等对方接' : '等人来') : clock(Date.now() - call.from); };
+// 只收一路画面，省服务器的上行：共享屏幕优先，其次是说话人的摄像头。正在看的尽量不换。
+function watch() {
+  const c = call, room = c.room, speakers = room?.activeSpeakers || [];
+  const all = [...room?.remoteParticipants.values() || []].flatMap(p => [...p.trackPublications.values()].filter(t => t.kind === 'video' && !t.isMuted).map(t => ({ p, t })));
+  const screens = all.filter(x => x.t.source === 'screen_share'), from = screens.length ? screens : all;
+  const now = from.find(x => x.t === c.shown?.t), talking = !screens.length && speakers.map(p => from.find(x => x.p === p)).find(Boolean);
+  const next = now && (!talking || speakers.includes(now.p) || Date.now() - c.shown.since < 4000) ? now : talking || now || from[0];
+  if (next?.t !== c.shown?.t) {
+    c.shown?.t.setSubscribed(false);
+    next?.t.setSubscribed(true);
+    const [, user, id] = next?.p.identity.split('_') || [];
+    // key 告诉共享的人谁在看，他那边才会选大家都能看的格式
+    c.shown = next && { t: next.t, user, since: Date.now(), key: screens.length && `${c.guild === direct ? 'dm' : c.guild.id}:${c.channel}:${id}` };
+    tell(4, voiceState());
+  }
+  $('#call').classList.toggle('watching', !!c.shown);
+}
 function drawCall() {
   if (!call) return;
-  const { guild: g, channel, room, muted } = call;
-  $('#call h1').textContent = g.name;
+  watch();
+  const { guild: g, channel, room, muted, shown } = call;
+  $('#call h1').textContent = shown ? nameOf(shown.user, g) : g === direct ? privateChat(direct.channels.get(channel) || {}).name : g.name;
   const loud = new Set((room?.activeSpeakers || []).map(p => p.identity.split('_')[1]));
   const here = new Map([[me.id, muted]]);
   for (const v of voices.values()) if (v.channel_id === channel && v.user_id !== me.id) here.set(v.user_id, v.self_mute || v.mute);
@@ -524,6 +597,91 @@ function drawCall() {
   $('#mute').ariaPressed = muted;
   $('#mute use').setAttribute('href', muted ? '#mic-off' : '#mic');
 }
+
+// ---------- 来电 ----------
+let bell, tone;
+const ringer = () => [...rings].find(([, who]) => who.includes(me.id))?.[0];
+function ringing(d) {
+  const c = call;
+  if (c?.channel === d.channel_id) {
+    drawTime();
+    // 铃停了还是没人来。等两秒，因为接起来时铃也会先停。
+    if (rings.get(c.channel)?.length) c.rang = true;
+    else if (c.rang) setTimeout(() => call === c && c.alone && leave('没人接'), 2000);
+  }
+  drawList(); drawCalls(); drawRing();
+}
+function drawRing() {
+  const id = !call && ringer(), box = $('#ring'), c = id && privateChat(direct.channels.get(id) || { id });
+  if (!id) { clearInterval(bell); bell = null; return box.close(); }
+  $('#ring div').replaceChildren(chatFace(c), h('h2', { tabIndex: -1, autofocus: true }, c.name));
+  $('#ring .yes').onclick = () => { rings.delete(id); join(direct, id); drawRing(); };
+  $('#ring .no').onclick = box.oncancel = () => { rings.delete(id); drawRing(); api('POST', `/channels/${id}/call/stop-ringing`, {}).catch(() => {}); };
+  if (bell) return;
+  box.showModal();
+  player.pause();
+  tone ??= new AudioContext();
+  const once = () => {
+    [660, 880].forEach((frequency, i) => { // 两声短音，三秒一次
+      const at = tone.currentTime + i * .3, o = new OscillatorNode(tone, { frequency }), v = new GainNode(tone, { gain: 0 });
+      v.gain.setTargetAtTime(.25, at, .02); v.gain.setTargetAtTime(0, at + .15, .06);
+      o.connect(v).connect(tone.destination); o.start(at); o.stop(at + .6);
+    });
+    if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([300, 100, 300]);
+  };
+  once();
+  bell = setInterval(once, 3000);
+}
+
+// ---------- 提醒 ----------
+// 页面在后台时由页面自己提醒，关掉以后由 Fluxer 推送。都交给 sw.js 显示，同一条不会响两次。
+let mood = 'online';
+const allowed = () => globalThis.Notification?.permission === 'granted';
+const tellWorker = m => allowed() && navigator.serviceWorker?.ready.then(r => r.active.postMessage(m));
+const remind = (c, body, id) => document.hidden && tellWorker({ title: c.name, body, data: { channel_id: c.id, message_id: id } });
+// 有一个连接说自己在前台，Fluxer 就不推送。所以切到后台时要说一声。
+function away() {
+  page.presence = { status: mood, afk: document.hidden && allowed() };
+  tell(3, page.presence);
+}
+document.addEventListener('visibilitychange', away);
+// 通话从没人到有人，提醒一次；散了就收起来。群里一分钟内断线又回来的不算，私聊每次打来都算。
+const rooms = new Map();
+function noticeCalls(quiet) {
+  const now = new Map([...guilds.values(), direct].flatMap(g => [...inCall(g)].map(([id, who]) => [id, { g, who }])));
+  const busy = call || [...voices.values()].some(v => v.user_id === me.id); // 自己在别的设备上通话，也不用提醒
+  for (const [id, room] of rooms) if (!room.end && !now.has(id)) {
+    room.end = Date.now();
+    tellWorker({ type: 'call_over', data: { channel_id: room.chat } });
+  }
+  for (const [id, { g, who }] of now) {
+    const old = rooms.get(id), c = visible().find(c => (g === direct ? c.id === id : c.guild === g));
+    rooms.set(id, { chat: c?.id });
+    if (old && (!old.end || (g !== direct && Date.now() - old.end < 6e4)) || quiet || busy || !c) continue;
+    remind(c, c.one ? '打来电话' : `${people(who, g)}在通话`);
+  }
+}
+async function subscribe() {
+  $('#remind').hidden = globalThis.Notification?.permission !== 'default' || !navigator.serviceWorker;
+  if (!allowed() || !navigator.serviceWorker) return;
+  try {
+    const { pushManager } = await navigator.serviceWorker.register('sw.js') && await navigator.serviceWorker.ready;
+    if (!me || !pushManager) return;
+    const { push } = await (await fetch('/.well-known/fluxer')).json();
+    if (localStorage.getItem('easy.push') !== me.id) await unsubscribe(); // 换了人，别把上一个人的消息推到这里
+    const { endpoint, keys } = (await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: push.public_vapid_key })).toJSON();
+    await api('POST', '/users/@me/push/subscribe', { endpoint, keys, user_agent: navigator.userAgent, installed_app: asApp() });
+    localStorage.setItem('easy.push', me.id);
+  } catch {} // 这个浏览器收不了推送：页面开着时照样提醒
+}
+const unsubscribe = async () => (await (await navigator.serviceWorker?.getRegistration('/easy/'))?.pushManager?.getSubscription())?.unsubscribe();
+$('#remind').onclick = async () => { await Notification.requestPermission(); subscribe(); };
+function jump(id) {
+  if (location.hash) history.replaceState(history.state, '', location.pathname);
+  const c = !call && visible().find(c => c.id === id);
+  if (c && !(view === 'chat' && open.id === id)) openChat(c);
+}
+if (navigator.serviceWorker) navigator.serviceWorker.onmessage = e => jump(e.data);
 
 // 戴了头像框的人，框跟着他在通话里的声音动。框的画法在 style/voice.js
 const worn = new Map();
@@ -566,15 +724,18 @@ function sway(now) {
 // ---------- 设置 ----------
 $('#open-settings').onclick = () => {
   const now = new Set(visible().map(c => c.id));
-  const all = [...guilds.values()].flatMap(g => channelsOf(g, 0).map(c =>
-    h('label', {}, h('input', { type: 'checkbox', value: c.id, checked: now.has(c.id) }), guilds.size > 1 ? `${g.name}：${c.name}` : c.name)));
+  const pick = (c, name) => h('label', {}, h('input', { type: 'checkbox', value: c.id, checked: now.has(c.id) }), name);
+  const all = [...privates().map(c => pick(c, c.name)), ...[...guilds.values()].flatMap(g => channelsOf(g, 0).map(c => pick(c, guilds.size > 1 ? `${g.name}：${c.name}` : c.name)))];
   $('#settings div').replaceChildren(...(all.length > 1 ? all : [])); // 只有一个聊天就不用选
   $('#settings').showModal();
 };
 $('#settings button').onclick = () => {
-  const chosen = [...document.querySelectorAll('#settings input:checked')].map(i => i.value);
-  picked = chosen.length ? chosen : null; // 一个都不勾就回到默认
-  localStorage.setItem('easy.chats', JSON.stringify(picked));
+  const boxes = [...document.querySelectorAll('#settings input')], on = boxes.filter(i => i.checked);
+  const ids = list => list.map(i => i.value), own = i => direct.channels.has(i.value);
+  picked = on.length ? ids(on.filter(i => !own(i))) : null; // 一个都不勾就回到默认
+  hidden = on.length ? ids(boxes.filter(i => own(i) && !i.checked)) : [];
+  if (boxes.length) localStorage.setItem('easy.chats', JSON.stringify(picked));
+  localStorage.setItem('easy.hidden', JSON.stringify(hidden));
   $('#settings').close();
   load();
 };

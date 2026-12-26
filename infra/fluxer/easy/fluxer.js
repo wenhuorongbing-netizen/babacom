@@ -13,6 +13,9 @@ function h(tag, props = {}, ...kids) {
 
 let token, me;
 const guilds = new Map(), users = new Map(), voices = new Map();
+// 私聊不属于任何社区。给它一个假的“社区”，列表、聊天和通话就能用同一套代码。
+const direct = { id: '@me', name: '私聊', channels: new Map(), members: new Map() };
+const rings = new Map(); // 私聊通话里，还在响铃的人：频道 → 用户
 
 // ---------- 登录 ----------
 // Fluxer 把登录存在 IndexedDB。这里只读，数据库还不存在时不创建它。
@@ -88,6 +91,7 @@ function connect() {
     else if (op === 1) tell(1, seq);
     else if (op === 7) s.close(4000);
     else if (op === 9) { session = null; identify(); }
+    else if (op === 12) page.refused?.(d);
     else if (op === 11) { alive = true; $('#net').hidden = true; }
     else if (op === 10) {
       alive = true;
@@ -140,24 +144,40 @@ function keepVoice(v) {
   if (v.member) { keepUser(v.member.user); guilds.get(v.guild_id)?.members.set(v.user_id, v.member); }
   v.channel_id ? voices.set(v.connection_id, v) : voices.delete(v.connection_id);
 }
+function keepChannel(c) {
+  if (c.guild_id) return guilds.get(c.guild_id)?.channels.set(c.id, c);
+  c.recipients?.forEach(keepUser);
+  direct.channels.set(c.id, { ...direct.channels.get(c.id), ...c });
+}
+function keepCall(d) {
+  rings.set(d.channel_id, d.ringing || []);
+  d.voice_states?.forEach(keepVoice);
+}
 function online() { $('#net').hidden = true; wait = 1000; }
 const on = {
   READY(d) {
     session = d.session_id;
     me = d.user;
     keepUser(me);
-    guilds.clear(); voices.clear();
+    guilds.clear(); voices.clear(); rings.clear(); direct.channels.clear();
     d.users?.forEach(keepUser);
     d.guilds.forEach(keepGuild);
+    d.private_channels?.forEach(keepChannel);
     online();
   },
   RESUMED: online,
   GUILD_CREATE: keepGuild,
   GUILD_UPDATE(d) { const g = guilds.get(d.id); if (g) Object.assign(g, d.properties || d); },
   GUILD_DELETE(d) { if (!d.unavailable) guilds.delete(d.id); },
-  CHANNEL_CREATE(d) { guilds.get(d.guild_id)?.channels.set(d.id, d); },
-  CHANNEL_UPDATE(d) { guilds.get(d.guild_id)?.channels.set(d.id, d); },
-  CHANNEL_DELETE(d) { guilds.get(d.guild_id)?.channels.delete(d.id); },
+  CHANNEL_CREATE: keepChannel,
+  CHANNEL_UPDATE: keepChannel,
+  CHANNEL_DELETE(d) { (d.guild_id ? guilds.get(d.guild_id) : direct)?.channels.delete(d.id); },
+  CALL_CREATE: keepCall,
+  CALL_UPDATE: keepCall,
+  CALL_DELETE(d) {
+    rings.delete(d.channel_id);
+    for (const [k, v] of voices) if (v.channel_id === d.channel_id) voices.delete(k);
+  },
   VOICE_STATE_UPDATE: keepVoice,
 };
 
