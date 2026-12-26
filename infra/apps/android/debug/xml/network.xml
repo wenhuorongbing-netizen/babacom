@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 调试构建用它盖掉 res/xml/network.xml，多信一张测试站的证书 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors><certificates src="system" /></trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <trust-anchors><certificates src="@raw/test_ca" /></trust-anchors>
+    </debug-overrides>
+</network-security-config>
