@@ -1,4 +1,5 @@
 // 打扮每一款的名字，和它跟别的款有什么不同。打扮页和样例页用。款式本身在 looks.js，头像框的名字在 ../style/parts.js。
+export const packs = { sakura: '夜樱', astral: '星轨', neon: '霓虹', dossier: '代号', plain: '素色' };
 export const plates = {
   titanium: ['钛金', '只有底色，暖'],
   grey: ['冷灰', '只有底色，没有色相'],

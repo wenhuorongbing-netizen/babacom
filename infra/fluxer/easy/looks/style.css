@@ -8,7 +8,6 @@ b { font-weight: 500; }
 .said { display: flex; gap: 14px; min-height: 52px; font-size: 14.5px; line-height: 1.5; color: var(--text-chat); }
 .said p { min-width: 0; }
 .said b { display: inline-block; vertical-align: top; font-size: 13.5px; color: var(--text-primary); }
-/* 和聊天里右边那一栏一样宽，一样高 */
 #list { width: 272px; } /* 和聊天里的成员名单一样宽，铭牌下的名字才放得下 6 个字 */
 #list h2 { padding: 12px 8px 8px; }
 #list .talking { height: 64px; }
@@ -37,12 +36,10 @@ button.row, #list .talking { --bb-max: 1.75; }
 .name { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
 .names { display: flex; align-items: center; min-width: 0; }
 /* 名字：每一格用自己的名字写给自己看 */
-#style .pick, #font .pick { flex-direction: column; gap: 2px; padding: 10px 6px 8px; }
-#style .name, #font .name { max-width: 100%; padding: 0 6px; font-size: 18px; line-height: 1.4; font-weight: 600; color: var(--text-primary); }
+:is(#style, #font, #over) .pick { flex-direction: column; gap: 2px; padding: 10px 6px 8px; }
+:is(#style, #font, #over) .name { padding: 0 6px; font-size: 18px; line-height: 1.4; font-weight: 600; color: var(--text-primary); }
 .choices > #tag { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-#over .pick { flex-direction: column; gap: 2px; padding: 10px 6px 8px; }
 .choices > #over { grid-template-columns: repeat(2, minmax(0, 180px)); }
-#over .name { padding: 0 6px; font-size: 18px; line-height: 1.4; font-weight: 600; }
 /* 成套的：四样摆成一排。鼠标放上去动一次 */
 #tabs { display: flex; margin-top: 20px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--border-hairline); }
 #tabs .pick { padding: 0 18px; }
@@ -63,10 +60,10 @@ button.row, #list .talking { --bb-max: 1.75; }
 .swatch input::-webkit-color-swatch-wrapper { padding: 0; }
 .swatch input::-webkit-color-swatch { border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%; }
 .swatch input::-moz-color-swatch { border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%; }
-#frame .pick { flex-direction: column; justify-content: flex-start; gap: 0; padding: 12px 4px 8px; }
+:is(#frame, #effect, #border) .pick { flex-direction: column; justify-content: flex-start; gap: 0; padding: 8px 8px 6px; }
+#frame .pick { padding: 12px 4px 8px; }
 #frame .ava { --s: 40px; margin-bottom: 10px; }
 /* 资料卡：和 Fluxer 里的小卡同样的比例。鼠标放上去，或刚选中时，动一次给人看 */
-:is(#effect, #border) .pick { flex-direction: column; justify-content: flex-start; gap: 0; padding: 8px 8px 6px; }
 .card { --background-primary: var(--bg-surface-1); --g: 2.5px !important; position: relative; display: block; overflow: hidden; width: 100%; max-width: 150px; margin-bottom: 6px; aspect-ratio: 3 / 2; border: 1px solid var(--border-hairline); border-top-color: rgba(255, 255, 255, .16); border-radius: 6px; background: var(--background-primary); text-align: left; }
 .card header { display: block; height: auto; padding: 0; border: 0; background: none; }
 .banner { position: relative; display: block; overflow: hidden; aspect-ratio: 20 / 7; background: var(--bg-surface-hover); }

@@ -37,7 +37,7 @@ const voices = (who, id) => { const [follow, breath] = [0, 1].map(() => pic(who,
 const column = (k, who, latin, long, words) => {
   const s = sets[k], id = wear({ frame: k, plate: k, effect: k, name: { style: k } }), hero = pic(who, id, 128); loud.push(hero);
   const hues = box('p', 'hues', ...Object.entries(s.colors).map(([hex, name]) => { const e = Object.assign(el('i'), { title: `${name} ${hex}` }); e.style.background = hex; return e; }));
-  return box('div', 'look', box('div', 'title', el('h3', '', s.name), el('small', '', latin), hues),
+  return box('div', 'look', box('div', 'title', el('h3', '', names.packs[k]), el('small', '', latin), hues),
     part('128px，跟着测试声亮', hero), part('语音 40px，右边是 Fluxer 里说话时', voices(who, id)),
     part('聊天 32px', ...words.map(w => { const e = said(who, id, w); e.firstChild.style.setProperty('--s', '32px'); return e; })),
     part('成员名单，下面是长名字', box('div', 'rows', online(who, id), online(long, id, who))), part(`资料卡，点一下再看一遍。${s.move}`, card(who, id)));
