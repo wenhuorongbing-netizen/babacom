@@ -183,7 +183,7 @@ docker compose -f compose.yaml -f compose.override.yaml up -d
 
 ```sh
 systemctl daemon-reload && systemctl enable --now fluxer-check.timer fluxer-backup-offsite.timer
-systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps -u fluxer-backup-offsite -n 10   # 马上备份一次小程序，再传异地，看结果
+systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps -u fluxer-backup-offsite -n 20   # 马上备份一次小程序，再传异地，看结果
 ```
 
 ### 换机器恢复
@@ -211,7 +211,7 @@ systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps 
 只退我们自己的文件，Fluxer 的版本不动。上线前先[手动备份](#常用命令)一次，挑没人的时候：Fluxer 会停约 7 秒。再在 `/opt/fluxer-trial` 里留一份旧文件：
 
 ```sh
-umask 077; B=before-$(date +%Y%m%d); mkdir $B
+umask 077; B=before-$(date +%Y%m%d%H%M); mkdir $B
 tar -cf $B/files.tar --exclude='easy/status.txt*' compose.override.yaml *.conf *.js easy
 cp -a looks /opt/nch/Web/deploy/nginx.conf $B/
 ```
