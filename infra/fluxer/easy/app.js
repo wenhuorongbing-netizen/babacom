@@ -744,12 +744,17 @@ $('#open-apps').onclick = async () => {
 $('#apps-list .no').onclick = () => $('#apps-list').close();
 async function playNew(app, setup, name, kind) {
   $('#apps-list').close();
+  const shell = import('./apps/shell.js'); // 等中继的时候先下载
   let room;
   if (kind !== 'solo') { // 单人的不用约人
-    room = `${open.id}-${crypto.randomUUID().slice(0, 8)}`;
-    send(open.id, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
+    const to = open.id;
+    room = `${to}-${crypto.randomUUID().slice(0, 8)}`;
+    toast('正在打开…', null, true);
+    try { await openRoom(`${app}/${setup}/${room}`); } catch (e) { return toast(e.words ?? '没打开，再点一次'); }
+    settle();
+    send(to, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
   }
-  (await import('./apps/shell.js')).open(app, setup, room);
+  (await shell).open(app, setup, room);
 }
 
 // ---------- 设置 ----------
