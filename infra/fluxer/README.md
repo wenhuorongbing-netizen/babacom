@@ -105,7 +105,7 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `1
 
 先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。备份，换成新版官方 `compose.yaml`，再 `up -d`。[官方说明](https://docs.fluxer.com/operator/upgrades/)
 
-升完执行 `node after-upgrade.mjs https://app.beidi.games`。它不登录，也不改东西（开着 Discord 登录时，会拿一个假的登录码走一遍）。它查我们的页面和脚本、字体、插画、小程序的中继、Discord 登录、P2P 开关的位置、音效板的指纹、`data-flx` 记号，和 Windows 壳的 zip 是不是本机构建的那一份。它查不了的自己试：网页版和老人版的收发消息、通话，[自动建号是不是真的关着](docs/login.md#自动建号是不是真的关着)，[Windows 壳](../apps/windows/README.md)的按住说话和通知。
+升完执行 `node after-upgrade.mjs https://app.beidi.games`。它不登录，也不改东西（开着 Discord 登录时，会拿一个假的登录码走一遍）。它查不了的自己试：网页版和老人版的收发消息、通话，[自动建号是不是真的关着](docs/login.md#自动建号是不是真的关着)，[Windows 壳](../apps/windows/README.md)的按住说话和通知。
 
 ### 改 nginx
 
@@ -119,7 +119,7 @@ docker exec web-web-1 nginx -t && docker exec web-web-1 nginx -s reload
 
 ## 检查
 
-`check.sh` 每小时检查一次五个容器、网址、硬盘、内存、Fluxer 和小程序的备份、异地备份、注册数量和中继的证书，结果写到公开的 <https://app.beidi.games/easy/status.txt>，只有 ok 或 bad、时间，和管理页要显示的三个数：硬盘剩余、上次备份、小程序存档。`login` 只在开着 Discord 登录时看；`easy`、`apps`、`login` 没建过的不算问题，所以容器被整个删掉它也不报。备份超过 26 小时算太旧。硬盘剩余低于 4 GB 就先清理，再继续用。
+[`check.sh`](check.sh) 每小时检查一次，查什么、到多少算不正常都写在脚本里。结果写到 <https://app.beidi.games/easy/status.txt>，谁都能打开，所以只写 ok 或 bad、时间和管理页要显示的几个数。硬盘剩余低于 4 GB 就先清理，再继续用。
 
 立即检查：`/opt/fluxer-trial/check.sh`，有 WARN 时退出码是 1。看上次结果：`journalctl -u fluxer-check -n 20`。
 
