@@ -17,8 +17,8 @@ export default ({ svg, line, n, at }) => {
   const town = (x, y, s) => `M${x} ${y}${[[3, 7], [2, 4], [4, 11], [1, 13], [3, 9], [3, 5], [5, 8], [2, 14], [3, 6], [4, 3]].map(([w, h]) => `V${n(y - h * s)}h${n(w * s)}`).join('')}V${y}z`;
   const hud = (x, y, w, h, k) => `M${x} ${y + k}V${y}H${x + k}M${x + w - k} ${y}H${x + w}V${y + k}M${x + w} ${y + h - k}V${y + h}H${x + w - k}M${x + k} ${y + h}H${x}V${y + h - k}`;
   const night = `<path d='M0 0H64V64H0z' fill='${black}'/>`;
-  const plate = (c, sky) => svg(120, 40, `<linearGradient id='g' gradientUnits='userSpaceOnUse' x1='34' x2='96'><stop stop-color='${c}' stop-opacity='0'/><stop offset='1' stop-color='${c}'/></linearGradient><linearGradient id='h' gradientUnits='userSpaceOnUse' x1='30' x2='84'><stop stop-color='${sky}' stop-opacity='0'/><stop offset='1' stop-color='${sky}'/></linearGradient><path d='M0 0H120V40H0z' fill='url(#h)'/>${floor(102, 29, 80, 11, 'url(#g)', .7)}`);
-  const sign = svg(120, 40, `${glow}<circle cx='102' cy='20' r='13.5' fill='${acid}' filter='url(#b)' opacity='.45'/>${sun(102, 20, 13, acid)}${tube('M44 23L62 23L68 11L75 30L80 18H84', 1.6)}<path d='M57 7h9v2h-9z' fill='${pink}'/><path d='M61 10h9v1.5h-9z' fill='${cyan}'/>`);
+  const plate = (c, sky) => svg(120, 40, `<linearGradient id='g' gradientUnits='userSpaceOnUse' x1='50' x2='96'><stop stop-color='${c}' stop-opacity='0'/><stop offset='1' stop-color='${c}'/></linearGradient><linearGradient id='h' gradientUnits='userSpaceOnUse' x1='50' x2='88'><stop stop-color='${sky}' stop-opacity='0'/><stop offset='1' stop-color='${sky}'/></linearGradient><path d='M0 0H120V40H0z' fill='url(#h)'/>${floor(102, 29, 80, 11, 'url(#g)', .7)}`);
+  const sign = svg(120, 40, `${glow}<circle cx='102' cy='20' r='13.5' fill='${acid}' filter='url(#b)' opacity='.45'/>${sun(102, 20, 13, acid)}${tube('M52 23L62 23L68 11L75 30L80 18H84', 1.6)}<path d='M57 7h9v2h-9z' fill='${pink}'/><path d='M61 10h9v1.5h-9z' fill='${cyan}'/>`);
   const place = "transform='translate(0 .2) rotate(-9) scale(.87)'";
   return {
     name: '霓虹', note: '一根灯管，一个荧光色', ink: black, paper: white,
@@ -39,7 +39,7 @@ export default ({ svg, line, n, at }) => {
       front: svg(64, 64, glow + at(`<g ${place}>${tube('M-11 19H-25Q-31 19-28.5 13L-7.5-22.5', 2.8)}</g><g transform='translate(21 -18.5) rotate(12) scale(.8)'>${split(bolt, 1.8)}</g>`)),
       from: ['opacity:.05', 'opacity:.05'],
     },
-    plate: { top: sign, dark: plate(acid, black), light: plate(black, white), badge: black },
+    plate: { wide: 1.75, top: sign, dark: plate(acid, black), light: plate(black, white), badge: black },
     effect: {
       far: svg(100, 100, `<linearGradient id='g' x2='0' y2='1'><stop stop-color='${black}' stop-opacity='0'/><stop offset='1' stop-color='${black}'/></linearGradient>${glow}<path d='M0 4H100V27H0z' fill='url(#g)'/><path d='M0 27H100V48H0z' fill='${black}'/><circle cx='74' cy='20' r='14' fill='${acid}' filter='url(#b)' opacity='.35'/>${sun(74, 19.5, 13, acid)}<path d='${town(29, 27, .72)}${town(86, 27, .5)}' fill='${black}' stroke='${acid}' stroke-width='.35'/>${floor(74, 27, 104, 13, acid, .35)}`),
       near: svg(100, 100, `${glow}${tube('M37 9H45L48 15L52 3L55 11H59', 1)}<path d='M80 11h17v1.8H80zM60 30h9v1h-9z' fill='${pink}'/><path d='M85 14h15v1.2H85zM55 32h11v1H55z' fill='${cyan}'/>`),

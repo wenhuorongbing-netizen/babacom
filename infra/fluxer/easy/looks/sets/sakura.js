@@ -42,7 +42,7 @@ export default ({ svg, line, n, on, at }) => {
       front: svg(64, 64, `<defs>${defs}</defs>` + at(flower(-20.5, -14.5, .92, -20) + flower(-10.5, -23.5, .66, 25) + fallen(-26, 3, .5, -60) + fallen(27, -14, .52, 70) + fallen(22, -25, .4, 20, rose) + seal(-24, 14, .62))),
       from: ['rotate:-50deg;opacity:0', 'rotate:14deg;translate:4% -6%'],
     },
-    plate: { top: bloom, dark: plate(paper, paper), light: plate(ink, pink), badge: ink },
+    plate: { wide: 2, top: bloom, dark: plate(paper, paper), light: plate(ink, pink), badge: ink },
     effect: {
       far: svg(100, 100, `<circle cx='80' cy='20.5' r='12.5' fill='${paper}'/><g fill='${ink}' font-family='KaiTi,Kaiti SC,STKaiti,serif' font-size='8.5' text-anchor='middle'><text x='80' y='20.3'>夜</text><text x='80' y='29'>樱</text></g>${seal(88, 25.5, .36)}`),
       near: svg(100, 100, `<defs>${defs}</defs><path d='${branch}' fill='${ink}' stroke='${paper}' stroke-width='.35'/>${flower(65, 10.5, .78, 10)}${flower(56, 14.5, .55, -30)}${flower(90, 5, .85, 30)}${flower(47, 14, .38, 50)}${fallen(44, 24, .36, 70)}${fallen(35, 20, .28, 10, rose)}${fallen(60, 29, .32, 130)}${fallen(97, 25, .4, -50)}`),

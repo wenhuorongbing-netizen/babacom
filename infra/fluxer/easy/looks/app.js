@@ -28,7 +28,7 @@ const badge = k => `<svg class="badge" viewBox="0 0 12 12" aria-hidden="true"><p
 const mark = () => { const s = h('span', { className: 'mark' }); if (look.badge) s.innerHTML = badge(look.badge); if (look.plate) s.style.color = sets[look.plate]?.plate.badge || `rgb(${plates[look.plate][0]})`; return s; };
 function show() {
   $('#big').replaceChildren(ava(look.frame, 96));
-  const row = h('li', { className: 'talking' }, ava(look.frame, 40), called(me.id), mark());
+  const row = h('li', { className: 'talking' }, ava(look.frame, 40), hook(h('span', { className: 'names' }, called(me.id)), 'channel.member-list-item.name'), mark());
   if (look.plate) row.style.cssText = sheen(look.plate);
   $('#list ul').replaceChildren(row);
 }
@@ -37,6 +37,7 @@ function hook(e, name) { e.dataset.flx = name; return e; }
 const picture = (size, id = me.id) => { const e = h('span', { className: 'pic' }, userFace(me.id)); e.dataset.flxUserId = id; if (size) e.style.setProperty('--s', size + 'px'); return e; };
 const called = (id, words = nameOf(me.id)) => { const e = hook(h('b', { className: 'name' }, words), 'channel.message-username.preview'); e.dataset.userId = id; return e; };
 function chat() {
+  $('#look').classList.toggle('long', [...nameOf(me.id)].length > 8);
   $('#chat').replaceChildren(h('div', { className: 'said' }, picture(40), h('p', {}, called(me.id), h('br'), '这张拍得真好')), card(me.id));
   $('#rest').replaceChildren(member(me.id));
 }

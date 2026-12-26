@@ -11,6 +11,12 @@ b { font-weight: 500; }
 #list h2 { padding: 12px 8px 8px; }
 #list .talking { height: 64px; }
 .row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 12px 0 8px; border-radius: var(--radius-control); font-size: 13.5px; font-weight: 500; text-align: left; color: var(--text-secondary); cursor: default; }
+/* 名字超过 8 个字，在铭牌的画前面截断。--bb- 开头的说明在 looks.css。说话时那行矮一点，画跟着变窄，才放得下几个字 */
+button.row { container-type: normal; }
+button.row, #list .talking { --bb-max: 1.75; }
+.long button.row { container-type: inline-size; --bb-h: 44px; --bb-rest: 36px; }
+.long #list .talking { container-type: inline-size; height: 44px; --bb-h: 44px; --bb-rest: 44px; }
+.long .stand .row { contain-intrinsic-inline-size: 210px; }
 .row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mark { margin-left: auto; line-height: 0; color: var(--text-secondary); }
 .pic { position: relative; flex: none; width: var(--s); height: var(--s); }
