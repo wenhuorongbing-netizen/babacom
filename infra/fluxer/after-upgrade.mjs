@@ -2,6 +2,7 @@
 // 只发公开的 GET，不登录。
 import dns from 'node:dns'
 import { packs } from './easy/looks/looks.js'
+import { webPage } from './sound.check.mjs'
 const site = (process.argv[2] || '').replace(/\/$/, '')
 if (!site) { console.error('用法：node after-upgrade.mjs https://网址'); process.exit(2) }
 if (new URL(site).hostname.endsWith('.localhost')) {
@@ -25,8 +26,8 @@ const get = async path => {
 const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
 const page = (await get('/app')).body
-for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
-for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html']) {
+for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js', 'sounds/web.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
+for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/sounds/web.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -68,6 +69,7 @@ say(used.size > 0, `找到 ${used.size} 个 data-flx 名字`)
 // 4. 网站的 JS：先取首页列出的，再取它们提到的按需加载的分块。
 const seen = new Set()
 let js = ''
+const entrance = [] // 有入场音效那段代码的文件
 let queue = [...new Set([...shell.matchAll(/\/assets\/([\w.-]+)\.js/g)].map(m => m[1]))]
 while (queue.length) {
   const batch = queue.splice(0, 12).filter(n => !seen.has(n) && seen.add(n))
@@ -75,6 +77,7 @@ while (queue.length) {
     if (r.status !== 200 || !r.type.includes('javascript')) continue
     const text = r.body.toString()
     js += text + '\n'
+    if (text.includes('joinToken')) entrance.push(text)
     // 分块表里两种写法都有：1007:"哈希" 和 return"assets/哈希.js"，所以取所有 16 位哈希；取到样式的会被上面跳过。
     if (text.includes('assets/${')) queue.push(...[...text.matchAll(/\b[0-9a-f]{16}\b/g)].map(m => m[0]))
   }
@@ -89,6 +92,10 @@ const lost = [...used].filter(([name]) => !js.includes(name) && !built(name))
 for (const [name, files] of lost) say(false, `data-flx 没了：${name}（${[...new Set(files)].join('、')}）`)
 say(js.includes('in-call-behavior'), '设置里还有“通话中的行为”，P2P 开关加在那里')
 say(js.includes('ENTRANCE_SOUND_PLAY'), '音效板用的入场音效事件还叫 ENTRANCE_SOUND_PLAY，老人版靠它放')
+const official = webPage(entrance)
+official.hear()
+say(official.used.length > 0, `网页版随时听得到音效板：官方登记进场的代码${official.used.length > 0 ? '认得出' : `认不出了，现在的指纹是 ${official.marks.join('、') || '没有'}。进语音约 30 秒后又听不到，见 easy/sounds/web.js`}`)
+for (const [name, ok] of [['_mediaEngineFacade', js.includes('window._mediaEngineFacade=')], ['getAllVoiceStatesInChannel', js.includes('getAllVoiceStatesInChannel(')], ['在网页里用 JSON.parse 读消息', /JSON\.parse\(\w+\);[^;]{0,200}Gateway payload missing/.test(js)]]) say(ok, `sounds/web.js 用到的 ${name}`)
 // 小程序用消息上的这两个记号定房间，从这个库里读登录
 for (const name of ['data-message-id', 'data-channel-id', 'FluxerAccounts']) say(js.includes(name), `小程序用到的 ${name}`)
 say(used.size > 0 && !lost.length, `data-flx ${used.size - lost.length}/${used.size}`)
