@@ -612,3 +612,15 @@ test('一边走一边删：不出错，删了的不会活过来', async () => {
   assert.equal(relay.exitCode, null);
   assert.equal(logs.slice(said), '');
 });
+test('收得慢的人连接到期，别人接着走，中继不退出', async () => {
+  await again({ LIFE: 1500 });
+  const at = 'room/list/main/100000000000000001-slow', step = async n => (await call(at, 'token-of-user' + n % 40, 'POST', { id: crypto.randomUUID(), do: 'x'.repeat(3500) })).status;
+  for (let n = 0; n < 230; n++) assert.equal(await step(n), 200); // 比网络缓冲大得多，才会积在中继里
+  const slow = net.connect(port, '127.0.0.1').on('error', () => {}).pause();
+  slow.write(`GET /easy/play/${at} HTTP/1.1\r\nHost: x\r\nAuthorization: token-of-user47\r\n\r\n`);
+  await new Promise(r => setTimeout(r, 2000));
+  for (let n = 0; n < 3; n++) { assert.equal(await step(n), 200); await new Promise(r => setTimeout(r, 50)); }
+  assert.equal(relay.exitCode, null);
+  slow.destroy();
+  await again();
+});
