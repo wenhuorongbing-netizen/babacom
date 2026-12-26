@@ -194,7 +194,7 @@ async function server() {
     fetch('/easy/status.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').catch(() => '')]);
   const all = (await Promise.all(regions.map(r => admin('GET', `/voice/regions/${r.id}/servers`).then(({ servers }) => servers.map(s => ({ ...s, region: r })))))).flat();
   const taking = all.filter(s => s.is_active && !s.draining && s.health.status !== 'down');
-  const [, ok, at] = check.match(/^(ok|bad) (\d+)/) || [], stale = at && Date.now() - at * 1000 > 15 * 60e3;
+  const [, ok, at] = check.match(/^(ok|bad) (\d+)/) || [], stale = at && Date.now() - at * 1000 > 2 * 3600e3; // 服务器每小时检查一次，和 monitor.yml 一样按 2 小时算停
   const health = !at ? '还没有自动检查的结果' : stale ? `自动检查停了，上次是 ${when(at * 1000)}` : `${ok === 'ok' ? '一切正常' : '有问题，看服务器日志'}，${when(at * 1000)} 检查的`;
   return [
     h('h2', {}, '网站'),
@@ -217,7 +217,7 @@ const span = s => s >= 86400 ? `${Math.floor(s / 86400)} 天` : s >= 3600 ? `${M
 
 // ---------- 记录 ----------
 const did = {
-  create_registration_url: '建了注册链接', update_instance_config: '改了站点设置', rename_registration_url: '改了注册链接的名字', revoke_registration_url: '作废了注册链接', remove_registration_url: '删了注册链接',
+  create_registration_url: '建了注册链接', update_instance_config: '改了站点设置', upload_branding_asset: '换了站点图片', create_badge: '建了徽章', rename_registration_url: '改了注册链接的名字', revoke_registration_url: '作废了注册链接', remove_registration_url: '删了注册链接',
   create_user: '建了账号', create_password_reset_link: '建了重设密码的链接', send_password_reset: '发了重设密码的邮件', terminate_sessions: '退出了所有设备', change_username: '改了用户名',
   temp_ban: '停用了账号', unban: '恢复了账号', end_enforcement_decision: '恢复了账号', schedule_deletion: '安排了删除账号', cancel_deletion: '取消了删除账号', warn_user: '发了警告', disable_mfa: '关了两步验证', set_acls: '改了管理权限',
   resolve_report: '处理了举报', delete_message: '删了消息', kick_member: '移出了社区', ban_member: '在社区里封禁了', unban_member: '在社区里解封了', force_add_to_guild: '加进了社区', delete_invite: '删了邀请', update_guild: '改了社区',
