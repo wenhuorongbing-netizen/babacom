@@ -152,8 +152,9 @@ export async function open(app, setup, room) {
       const more = n => { if (slow) alive(); bar.value = (got += n) / all; had.textContent = `正在下载，已下 ${size(got)}，共 ${size(all)}`; };
       if (later.length) load.append(h('p', {}, `还有 ${size(sum(later))} 边玩边下`));
       more(0);
-      const extra = m.kind === 'solo' && import('./solo.js').then(s => s.solo({ root, frame, tell, again, names: later, signal: cut.signal, load: (name, signal, more) => file(app, name, part(name, 0), signal, () => { more(); if (slow) alive(); }) }));
-      return [m, Object.fromEntries(await Promise.all(first.map(async name => [name, await file(app, name, part(name, 0), cut.signal, more)]))), extra, later];
+      const extra = m.kind === 'solo' && import('./solo.js').then(s => s.solo({ app, root, frame, tell, again, names: later, signal: cut.signal, load: (name, signal, more) => file(app, name, part(name, 0), signal, () => { more(); if (slow) alive(); }) }));
+      const files = Object.fromEntries(await Promise.all(first.map(async name => [name, await file(app, name, part(name, 0), cut.signal, more)])));
+      return [m, files, await extra, later];
     });
     const dressed = looks().then(all => { root.adoptedStyleSheets = all.map(s => sheet(s.replaceAll(':root', ':host'))); return all; });
     const rest = Promise.all([pack, get('/api/v1/users/@me', { ...auth, cache: 'no-store' }, 'json'), get(HERE + 'sdk.js', NOW, 'blob'), dressed, import('./link.js'), loaded]);
@@ -169,11 +170,10 @@ export async function open(app, setup, room) {
     const [[m, files, extra, later], me, sdk, [tokens, parts], { serve }] = await rest;
     if (closed || !frame.isConnected) return;
     alive();
-    if (extra) extra.catch(() => fail('没读到，请看看网通不通'));
     title.textContent = m.choices[setup];
     if (!extra && !room) return fail('这个链接没写是哪一间，请从聊天里的卡片进去', false);
     const style = m.style ? await files[m.style].text() : '', { port1, port2 } = new MessageChannel();
-    end = serve(port1, { room: !extra && `/easy/play/room/${app}/${setup}/${room}`, save: `/easy/play/save/${app}`, token, later, ask: extra ? async m => (await extra).answer(m) : undefined }, said => {
+    end = serve(port1, { room: !extra && `/easy/play/room/${app}/${setup}/${room}`, save: `/easy/play/save/${app}`, token, later, shelf: extra ? extra.shelf(me.id) : undefined, ask: extra ? extra.answer : undefined }, said => {
       if (said.lines) for (const l of said.lines) {
         if ((l.room ?? l).rules > m.rules) return fail(NEWER);
         if (l.here) { crowd.textContent = l.here.length > 1 ? `${l.here.length} 人` : ''; crowd.title = l.here.map(p => p.name).join('，'); }
@@ -182,14 +182,14 @@ export async function open(app, setup, room) {
         if (l.lost) tell(WHY[l.status] || '这一步没记下来', false, l.status);
       }
       else if (said.pong) missed = 0;
-      else if (said.ready) { since = Date.now(); clearTimeout(slow); slow = 0; load.remove(); frame.classList.add('ready'); frame.focus(); if (extra) extra.then(x => x.rest()); }
+      else if (said.ready) { since = Date.now(); clearTimeout(slow); slow = 0; load.remove(); frame.classList.add('ready'); frame.focus(); if (extra) extra.rest(); }
       else if (said.failed) fail('小程序出错了，打不开');
       else if (said.flood) fail(BAD);
       else if (said.esc) close();
       else if (said.split) tell('大家的局面不一样了，请都关掉再打开');
       else if (!extra) return;
       else if (said.reopen) { reopen = true; frame.classList.add('web'); }
-      else if ('unsaved' in said) extra.then(x => x.unsaved(said.unsaved));
+      else if ('unsaved' in said) extra.unsaved(said.unsaved);
     });
     // 每 2 秒问一声。连着 4 次不答，就是卡死了
     pulse = setInterval(() => {
