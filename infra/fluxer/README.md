@@ -7,7 +7,7 @@
 | `compose.yaml`（不入仓） | [官方发布页](https://github.com/fluxerapp/fluxer/releases)下载的原文件，版本号就在里面 |
 | `compose.override.yaml` | 我们和官方不同的设置，另加 coturn（通话连不通时用的中继） |
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
-| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是几个网页共用的设计元素；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)；`login.js` 是 [Discord 登录](#discord-登录)失败时的那句说明。需求见 [PRD](../../docs/PRD.md) |
+| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `sounds/` 是“音效板”，地址 <https://app.beidi.games/easy/sounds/>；`looks/` 是“打扮”，地址 <https://app.beidi.games/easy/looks/>；`style/` 是几个网页共用的设计元素；`p2p.js` 让[私聊通话默认走直连](#私聊通话默认走直连)；`login.js` 是 [Discord 登录](#discord-登录)失败时的那句说明；`sounds/web.js` 让官方网页版也随时听得到音效板。需求见 [PRD](../../docs/PRD.md) |
 | `easy.conf`、`looks-server.js` | 上面这些网页的 nginx 设置，和“打扮”的读和存 |
 | `easy/apps/`、`apps-server.js`、`apps-pack.mjs`、`apps-test/` | [小程序](#小程序)：网页和接口、服务器上的中继、打包、测试 |
 | `backup-apps.sh`、`fluxer-backup-apps.*` | 每天[备份](#小程序)小程序的房间和存档 |
@@ -96,7 +96,10 @@ flowchart LR
 - `style/fonts.css` 用的是 Fluxer 自带的字体文件，升级 Fluxer 后文件名会变，要重抄一次；不抄就退回系统字体。
 - “音效板”用的是 Fluxer 的“入场音效”，声音存在每个人自己的账号里。每人最多 8 个，每个最长 5 秒，每人每个频道 30 秒放 3 次，这些是 Fluxer 的限制。
   - 老人版：在同一个语音频道里就听得到，什么时候按都行。没进语音的那一页不下载也不放。
-  - **网页版：只在放的人进语音后大约 30 秒内听得到，之后听不到**。服务器每次都通知到了，是官方网页自己丢掉的：它把这个声音当成“进场时放的”，对不上最近一次进场就不放。音效板那边照样显示放出去了。
+  - 网页版：同样什么时候按都行，靠 `sounds/web.js`，nginx 把它加进 Fluxer 的每个网页。官方网页自己只肯在放的人进语音后大约 30 秒内放，之后的当成迟到的丢掉；这个文件在收到声音时告诉它“这个人刚进来”，下载、播放、音量和耳机静音都还是官方的。
+  - **Windows 应用：仍然只在放的人进语音后大约 30 秒内听得到。** 它用自己带的网页文件，不经过 nginx。音效板那边照样显示放出去了。
+  - `sounds/web.js` 按内容认官方的那段代码，官方改了一点就认不出，这时它什么都不做，网页版退回大约 30 秒。`after-upgrade.mjs` 会报出来，并给出新指纹：先看官方改了什么，意思没变就换掉 `web.js` 里的 `MARK` 和 `sound.official.js` 里的那段原文，再跑 `node --test`；官方已经修好就撤掉。
+  - 撤掉：删掉 nginx 里 `sub_filter` 那行的 `sounds/web.js` 并重新载入，再删 `sounds/web.js`、`sound.official.js`、`sound.check.mjs`，以及 `sound.test.mjs` 和 `after-upgrade.mjs` 里用到它们的地方。
   - 放得太勤被 Fluxer 限速时，音效板写“放得太勤，别人没听到”，自己这边也停下。
 - 音效板最下面的“按键声”默认关，只记在这台设备上，只有自己听得到。声音是 `wide.js` 现算的，没有音频文件。
 - 改完把 `easy/` 传到服务器的 `/opt/fluxer-trial/easy`，不用重启。改了 `looks/looks.js`、`looks/sets/` 里的 `.js`、`looks-server.js` 或 `easy.conf` 要重启 `easy` 容器。不要删掉 `easy/` 再传，盖上去就行：别的脚本会往里面写 `status.txt`，浏览器里存着的旧网页也还要用旧文件。
@@ -110,7 +113,7 @@ Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的
 - 只管私聊。社区语音频道不变。
 - **Windows 应用没有这个开关，打电话还是会问**，按回车就是 P2P。它用自己带的网页文件，不经过 nginx。接听时可以勾“不再询问，始终同意”。
 - 改完 `p2p.js` 传上去就行。每个人的浏览器有离线缓存，nginx 里加上这一行之后，第二次打开网页才生效。
-- 要关掉：删掉 nginx 里 `sub_filter` 那一行并重新载入，Fluxer 就恢复成每次都问。
+- 要关掉：删掉 nginx 里 `sub_filter` 那行的 `p2p.js` 并重新载入，Fluxer 就恢复成每次都问。
 
 ## 打扮
 
@@ -322,7 +325,7 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 
 恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
 
-升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继、Discord 登录服务和 `data-flx` 记号还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
+升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继、Discord 登录服务、`data-flx` 记号和 `sounds/web.js` 要认的那段官方代码还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
 
 ## 退掉一次更新
 
