@@ -211,7 +211,7 @@ systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps 
 只退我们自己的文件，Fluxer 的版本不动。上线前先[手动备份](#常用命令)一次，挑没人的时候：Fluxer 会停约 7 秒。再在 `/opt/fluxer-trial` 里留一份旧文件：
 
 ```sh
-umask 077; B=before-$(date +%Y%m%d); mkdir $B
+umask 077; B=before-$(date +%Y%m%d%H%M); mkdir $B
 tar -cf $B/files.tar --exclude='easy/status.txt*' compose.override.yaml *.conf *.js easy
 cp -a looks /opt/nch/Web/deploy/nginx.conf $B/
 ```
