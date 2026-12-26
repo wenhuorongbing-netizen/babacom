@@ -18,7 +18,7 @@ curl -fL -o ../../fluxer/.local/webview2/microsoft.web.webview2.1.0.4443.33.nupk
 
 输出目录里有两样要用：
 
-- `BabaCom.zip`：发给朋友的，里面是程序、三个 DLL 和 WebView2 的许可。
+- `BabaCom.zip`：发给朋友的，里面是程序、三个 DLL、WebView2 的许可和第三方声明。
 - `windows.txt`：四行，版本、下载页的网址、zip 的 SHA-256、zip 的字节数。壳和下载页都读它。
 
 同样的代码再构建一次，zip 的哈希也会变，所以这两个文件要用同一次构建出来的。

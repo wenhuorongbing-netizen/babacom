@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -15,7 +16,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 // 版本号只写在这里，build.sh 抄进 windows.txt。发新版的步骤见 README.md。
-[assembly: AssemblyVersion("1.0")]
+[assembly: AssemblyVersion("1.1")]
 
 static class Program
 {
@@ -53,6 +54,7 @@ class Window : Form
     protected Window(bool test)
     {
         this.test = test;
+        Text = "BabaCom";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         if (test) { StartPosition = FormStartPosition.Manual; Location = new Point(-20000, -20000); }
     }
@@ -76,10 +78,8 @@ sealed class Popup : Window
 
     public Popup(bool test, CoreWebView2WindowFeatures want) : base(test)
     {
-        Text = "BabaCom";
         ClientSize = want.HasSize ? new Size((int)want.Width, (int)want.Height) : new Size(960, 600);
         Controls.Add(View);
-        FormClosed += delegate { View.Dispose(); };
     }
 }
 
@@ -128,8 +128,6 @@ sealed class Shell : Window
     [DllImport("user32.dll")]
     static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")]
-    static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr w, IntPtr l);
-    [DllImport("user32.dll")]
     static extern bool ShowWindow(IntPtr hWnd, int how);
 
     // 字母、数字和 F1 到 F24 以外能用的键，后面是网页里的 code 和 key。
@@ -156,8 +154,7 @@ sealed class Shell : Window
     public readonly string DataDir;
     readonly Dictionary<string, string> settings = new Dictionary<string, string>();
     Keys key = Keys.F8;
-    volatile bool testHeld;
-    bool held, quitting;
+    bool held, testHeld, quitting;
     Action tipClick; // 点了最近弹出的那条提示要做什么
     public int ExitCode;
 
@@ -170,7 +167,6 @@ sealed class Shell : Window
         logFile = Arg(args, "--log", null);
         LoadSettings();
 
-        Text = "BabaCom";
         PlaceWindow();
         Controls.Add(view);
 
@@ -180,18 +176,18 @@ sealed class Shell : Window
         tray.ContextMenuStrip.Items.Add(keyItem);
         tray.ContextMenuStrip.Items.Add("退出", null, delegate { Quit(); });
         tray.BalloonTipClicked += delegate { ClickTip(); };
-        tray.MouseClick += delegate(object s, MouseEventArgs a) { if (a.Button == MouseButtons.Left) OpenWindow(); };
+        tray.MouseClick += (s, a) => { if (a.Button == MouseButtons.Left) OpenWindow(); };
         tray.Icon = Icon;
         tray.Text = Text;
 
         releasePoll.Interval = 15;
         releasePoll.Tick += delegate { if (!IsHeld()) Forward(false); };
-        Load += delegate { tray.Visible = !test; };
         Load += OnLoad;
     }
 
     async void OnLoad(object sender, EventArgs e)
     {
+        tray.Visible = !test;
         try
         {
             var env = await CoreWebView2Environment.CreateAsync(null, DataDir, new CoreWebView2EnvironmentOptions(browserArgs));
@@ -211,7 +207,7 @@ sealed class Shell : Window
         Log("webview2 ready " + view.CoreWebView2.Environment.BrowserVersionString);
 
         Guard(view.CoreWebView2, this);
-        view.CoreWebView2.NotificationReceived += delegate(object s, CoreWebView2NotificationReceivedEventArgs a)
+        view.CoreWebView2.NotificationReceived += (s, a) =>
         {
             a.Handled = true;
             if (!IsHome(a.SenderOrigin)) return;
@@ -220,7 +216,7 @@ sealed class Shell : Window
             Tip(n.Title, n.Body, delegate { OpenWindow(); n.ReportClicked(); });
             n.ReportShown();
         };
-        view.CoreWebView2.NavigationCompleted += delegate(object s, CoreWebView2NavigationCompletedEventArgs a)
+        view.CoreWebView2.NavigationCompleted += (s, a) =>
         {
             Log("navigation " + a.IsSuccess + " " + a.WebErrorStatus);
         };
@@ -346,7 +342,7 @@ sealed class Shell : Window
 
     void Guard(CoreWebView2 core, Form window)
     {
-        core.PermissionRequested += delegate(object s, CoreWebView2PermissionRequestedEventArgs a)
+        core.PermissionRequested += (s, a) =>
         {
             if (!IsHome(a.Uri)) a.State = CoreWebView2PermissionState.Deny;
             else if (a.PermissionKind == CoreWebView2PermissionKind.Microphone || a.PermissionKind == CoreWebView2PermissionKind.Camera
@@ -354,11 +350,11 @@ sealed class Shell : Window
             Log("permission " + a.PermissionKind + " " + a.Uri + " -> " + a.State);
         };
         // 框里的网页要权限时，上面那条看到的是外层的地址，所以按框自己的地址再拦一次。
-        core.FrameCreated += delegate(object s, CoreWebView2FrameCreatedEventArgs f)
+        core.FrameCreated += (s, f) =>
         {
             string at = "";
-            f.Frame.NavigationStarting += delegate(object s2, CoreWebView2NavigationStartingEventArgs a) { at = a.Uri; };
-            f.Frame.PermissionRequested += delegate(object s2, CoreWebView2PermissionRequestedEventArgs a)
+            f.Frame.NavigationStarting += (s2, a) => { at = a.Uri; };
+            f.Frame.PermissionRequested += (s2, a) =>
             {
                 if (IsHome(at)) return;
                 a.State = CoreWebView2PermissionState.Deny;
@@ -366,12 +362,12 @@ sealed class Shell : Window
                 Log("permission " + a.PermissionKind + " frame " + at + " -> " + a.State);
             };
         };
-        core.ScreenCaptureStarting += delegate(object s, CoreWebView2ScreenCaptureStartingEventArgs a)
+        core.ScreenCaptureStarting += (s, a) =>
         {
             a.Cancel = !IsHome(a.OriginalSourceFrameInfo.Source);
             Log("screen capture " + a.OriginalSourceFrameInfo.Source + (a.Cancel ? " -> Deny" : " -> Allow"));
         };
-        core.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs a)
+        core.NavigationStarting += (s, a) =>
         {
             Uri u;
             // 用 Discord 登录要在壳里走完，登录的状态才留在壳里。
@@ -381,7 +377,7 @@ sealed class Shell : Window
             OpenOutside(a.Uri);
             if (window != this) window.Close();
         };
-        core.NewWindowRequested += async delegate(object s, CoreWebView2NewWindowRequestedEventArgs a)
+        core.NewWindowRequested += async (s, a) =>
         {
             a.Handled = true;
             if (!IsHome(a.Uri) && a.Uri != "about:blank" && !a.Uri.StartsWith("blob:")) { OpenOutside(a.Uri); return; }
@@ -425,8 +421,8 @@ sealed class Shell : Window
     {
         UnregisterHotKey(Handle, HotkeyId);
         bool ok = WebKey(combo) != null && RegisterHotKey(Handle, HotkeyId, MOD_NOREPEAT
-            | ((combo & Keys.Alt) != 0 ? MOD_ALT : 0) | ((combo & Keys.Control) != 0 ? MOD_CONTROL : 0)
-            | ((combo & Keys.Shift) != 0 ? MOD_SHIFT : 0), (uint)(combo & Keys.KeyCode));
+            | (combo.HasFlag(Keys.Alt) ? MOD_ALT : 0) | (combo.HasFlag(Keys.Control) ? MOD_CONTROL : 0)
+            | (combo.HasFlag(Keys.Shift) ? MOD_SHIFT : 0), (uint)(combo & Keys.KeyCode));
         if (ok) key = combo;
         keyItem.Text = "按住说话的键：" + KeyName(key) + (ok ? "…" : "（没生效）…");
         Log("hotkey " + KeyName(combo) + (ok ? " registered" : " failed"));
@@ -448,7 +444,7 @@ sealed class Shell : Window
     {
         Keys k = combo & Keys.KeyCode;
         string n = k.ToString(), other;
-        if (k >= Keys.A && k <= Keys.Z) return new[] { "Key" + n, (combo & Keys.Shift) != 0 ? n : n.ToLowerInvariant() };
+        if (k >= Keys.A && k <= Keys.Z) return new[] { "Key" + n, combo.HasFlag(Keys.Shift) ? n : n.ToLowerInvariant() };
         if (k >= Keys.D0 && k <= Keys.D9) return new[] { "Digit" + n[1], n.Substring(1) };
         if (k >= Keys.NumPad0 && k <= Keys.NumPad9) return new[] { "Numpad" + n[6], n.Substring(6) };
         if (k >= Keys.F1 && k <= Keys.F24) return new[] { n, n };
@@ -459,7 +455,6 @@ sealed class Shell : Window
     {
         if (held) Forward(false);
         UnregisterHotKey(Handle, HotkeyId); // 不然按现在这个键，对话框收不到
-        bool done = false;
         using (var ask = new Form())
         {
             var text = new Label { Dock = DockStyle.Fill, Padding = new Padding(16), Text =
@@ -475,18 +470,17 @@ sealed class Shell : Window
             ask.StartPosition = FormStartPosition.CenterScreen;
             ask.KeyPreview = true;
             ask.Controls.Add(text);
-            ask.KeyDown += delegate(object s, KeyEventArgs a)
+            ask.KeyDown += (s, a) =>
             {
                 a.SuppressKeyPress = true;
                 if (a.KeyCode == Keys.ControlKey || a.KeyCode == Keys.ShiftKey || a.KeyCode == Keys.Menu) return;
                 if (a.KeyData == Keys.Escape) { ask.Close(); return; }
-                done = UseKey(a.KeyData);
-                if (done) ask.Close();
+                if (UseKey(a.KeyData)) ask.Close();
                 else text.Text = KeyName(a.KeyData) + " 用不了，可能是别的软件占着。换一个试试，按 Esc 不改。";
             };
             ask.ShowDialog();
         }
-        if (!done) Register(key);
+        Register(key);
     }
 
     protected override void WndProc(ref Message m)
@@ -507,10 +501,11 @@ sealed class Shell : Window
         Log(down ? "key down" : "key up");
         if (view.CoreWebView2 == null || !IsHome(view.CoreWebView2.Source)) return;
         string[] web = WebKey(key);
+        Func<Keys, string> has = k => key.HasFlag(k) ? "true" : "false";
         view.CoreWebView2.PostWebMessageAsJson(string.Format(
             "{{\"type\":\"{0}\",\"code\":\"{1}\",\"key\":\"{2}\",\"ctrlKey\":{3},\"altKey\":{4},\"shiftKey\":{5}}}",
             down ? "keydown" : "keyup", web[0], web[1].Replace("\\", "\\\\"),
-            (key & Keys.Control) != 0 ? "true" : "false", (key & Keys.Alt) != 0 ? "true" : "false", (key & Keys.Shift) != 0 ? "true" : "false"));
+            has(Keys.Control), has(Keys.Alt), has(Keys.Shift)));
     }
 
     bool IsHome(string uri)
@@ -542,30 +537,35 @@ sealed class Shell : Window
     void SaveSettings()
     {
         Directory.CreateDirectory(DataDir);
-        var lines = new List<string>();
-        foreach (var s in settings) lines.Add(s.Key + "=" + s.Value);
-        File.WriteAllLines(SettingsFile, lines);
+        File.WriteAllLines(SettingsFile, settings.Select(s => s.Key + "=" + s.Value));
     }
 
     // ---- 测试 ----
 
-    // 测试从标准输入假装按键，不往桌面发真的按键。
+    // 测试从标准输入假装按键，不往桌面发真的按键。收到 quit 或输入断了就退出。
     void ReadTestCommands()
     {
         string line;
-        while ((line = Console.In.ReadLine()) != null)
-        {
-            string[] c = line.Split(new[] { ' ' }, 2);
-            if (c[0] == "down") { testHeld = true; BeginInvoke((Action)delegate { PostMessage(Handle, WM_HOTKEY, (IntPtr)HotkeyId, IntPtr.Zero); }); }
-            else if (c[0] == "up") testHeld = false;
-            else if (c[0] == "close") BeginInvoke((Action)Close);
-            else if (c[0] == "open") BeginInvoke((Action)OpenWindow);
-            else if (c[0] == "click") BeginInvoke((Action)ClickTip);
-            else if (c[0] == "min") BeginInvoke((Action)delegate { WindowState = FormWindowState.Minimized; });
-            else if (c[0] == "key") BeginInvoke((Action)delegate { UseKey((Keys)new KeysConverter().ConvertFromInvariantString(c[1])); });
-            else break;
-        }
+        while ((line = Console.In.ReadLine()) != null && line != "quit") BeginInvoke((Action<string>)TestCommand, line);
         BeginInvoke((Action)Quit);
+    }
+
+    void TestCommand(string line)
+    {
+        switch (line)
+        {
+            case "down":
+                testHeld = true;
+                var m = Message.Create(Handle, WM_HOTKEY, IntPtr.Zero, IntPtr.Zero);
+                WndProc(ref m);
+                break;
+            case "up": testHeld = false; break;
+            case "close": Close(); break;
+            case "open": OpenWindow(); break;
+            case "click": ClickTip(); break;
+            case "min": WindowState = FormWindowState.Minimized; break;
+            default: UseKey((Keys)new KeysConverter().ConvertFromInvariantString(line.Substring(4))); break; // “key 键名”
+        }
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
@@ -573,7 +573,6 @@ sealed class Shell : Window
         if (held) Forward(false);
         UnregisterHotKey(Handle, HotkeyId);
         tray.Dispose();
-        view.Dispose();
         base.OnFormClosed(e);
     }
 
