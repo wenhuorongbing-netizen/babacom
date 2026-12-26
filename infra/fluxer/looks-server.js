@@ -2,12 +2,12 @@
 // 登录令牌只转给 Fluxer 问“这是谁”“他在哪些社区”，不保存也不写日志。
 import fs from 'fs';
 import { clean, cleanGuild, css, known, guildKnown, icons, number, add } from 'looks.js';
-// 四套风格，一套一个文件。去掉一套，见 looks.js
+// 四套风格，加和删见 docs/looks.md
 import sakura from 'sets/sakura.js';
 import astral from 'sets/astral.js';
 import neon from 'sets/neon.js';
 import dossier from 'sets/dossier.js';
-add('sakura', sakura); add('astral', astral); add('neon', neon); add('dossier', dossier);
+Object.entries({ sakura, astral, neon, dossier }).forEach(([k, make]) => add(k, make));
 const dir = '/looks/';
 const read = (name, sift = clean) => { try { return sift(JSON.parse(fs.readFileSync(dir + name, 'utf8'))); } catch { return {}; } };
 const files = shape => fs.readdirSync(dir).filter(name => shape.test(name));
@@ -47,8 +47,8 @@ async function mine(r) {
   r.return(204);
 }
 
-// 社区那一份，在里面的人都能看。群主和管理员都能改；另外，标签和渐变身份组，有“管理身份组”权限的人能改；
-// 名字样式和身份组颜色谁优先（over），有“管理社区”权限的人能改
+// 社区那一份，在里面的人都能看，谁能改哪一项见 docs/looks.md
+// 8 是管理员，0x10000000 是管理身份组，0x20 是管理社区
 const may = (bits, g, me) => g.owner_id === me.id || (BigInt(g.permissions || 0) & (bits | 8n)) !== 0n;
 const manages = (g, me) => may(0x10000000n, g, me), runs = (g, me) => may(0x20n, g, me);
 const differ = (a, b, keys) => keys.some(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
@@ -98,7 +98,7 @@ async function discovery(r) {
 async function app(r) {
   const info = await ask(r, '/easy/looks/manifest');
   if (!info) return;
-  if (icons.includes(r.args.icon)) info.icons = [{ src: `/easy/looks/icons/${r.args.icon}.png`, sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: `/easy/looks/icons/${r.args.icon}.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' }];
+  if (icons.includes(r.args.icon)) info.icons = ['any', 'maskable'].map(purpose => ({ src: `/easy/looks/icons/${r.args.icon}.png`, sizes: '512x512', type: 'image/png', purpose }));
   r.headersOut['Cache-Control'] = 'no-cache';
   r.return(200, JSON.stringify(info));
 }

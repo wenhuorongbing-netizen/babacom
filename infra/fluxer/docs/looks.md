@@ -47,8 +47,8 @@
 
 1. 照 `looks/sets/` 里的样子写一个文件，四张插画放进 `looks/art/`。
 2. 在 `looks.js` 的 `packs` 里加名字。
-3. 在 `looks-server.js` 开头加一行 `import`，再加一个 `add()`。
-4. 在 `easy/looks/app.js` 的 `PACKS` 里加中文名。
+3. 在 `looks-server.js` 开头加一行 `import`，下面那一行 `add()` 的花括号里加上它。
+4. 在 `names.js` 的 `packs` 里加中文名。
 
 删一套就删这几处。
 
