@@ -1,0 +1,32 @@
+name: monitor
+
+# 网站打不开，或服务器自己的检查有问题时，这个工作流会失败，GitHub 就会发邮件。
+# 邮件发给最后改 cron 那一行的人。收到后怎么办见 infra/fluxer/README.md 的“检查”。
+on:
+  schedule:
+    - cron: "23 */3 * * *" # 每 3 小时；避开整点，整点最容易延迟
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check the site and the server's own result
+        env:
+          SITE: https://app.beidi.games
+          RETRY_DELAY: 60 # 秒；最多试 6 次，短暂断网或重启不报
+          MAX_AGE: 7200 # 秒；服务器每小时检查一次
+        run: |
+          fail() { echo "::error::$*"; exit 1; }
+          get() { curl -fsS --connect-timeout 10 --max-time 20 --retry 5 --retry-delay "$RETRY_DELAY" --retry-all-errors "$1"; }
+
+          get "$SITE/_health" >/dev/null || fail "网站打不开"
+          status=$(get "$SITE/easy/status.txt") || fail "网站能打开，但读不到服务器的检查结果"
+          [[ $status =~ ^(ok|bad)\ ([0-9]{10})$ ]] || fail "服务器的检查结果格式不对"
+          age=$(($(date +%s) - BASH_REMATCH[2]))
+          [ "${age#-}" -le "$MAX_AGE" ] || fail "服务器的检查停了，上次结果是 $((age / 60)) 分钟前的"
+          [ "${BASH_REMATCH[1]}" = ok ] || fail "服务器的检查发现了问题"
+          echo "正常，服务器 $((age / 60)) 分钟前检查过"
