@@ -1,5 +1,6 @@
+// 例外：Discord 登录开着时，trySso() 会发几个 POST，拿假的登录码试密钥，不改东西。其余照下面说的。
 // 升级 Fluxer 后跑一次：node after-upgrade.mjs https://app.beidi.games
-// 不登录，不改东西。只有 Discord 登录开着时，会拿一个假的登录码走一遍登录，看密钥对不对。
+// 只发公开的 GET，不登录。
 import dns from 'node:dns'
 import { packs } from './easy/looks/looks.js'
 const site = (process.argv[2] || '').replace(/\/$/, '')
@@ -67,6 +68,7 @@ async function trySso() {
     const end = JSON.stringify(await post('complete', { code: 'check', state: start.state, client_binding: start.client_binding }))
     say(end.includes('INVALID_SSO_AUTHORIZATION_CODE'), end.includes('INVALID_SSO_AUTHORIZATION_CODE') ? 'Fluxer 和登录服务的密钥对得上' : `Discord 登录：Fluxer 换不到身份，多半是管理后台存过别的密钥：${end.slice(0, 160)}`)
     console.log(`     回调地址查不了，要人在登录页点一次“使用 Discord 继续”。Discord 后台的 Redirects 里应该有：${site}/oidc/discord`)
+    console.log('     自动建号是不是关着也查不了，照 README“自动建号是不是真的关着”在服务器上查一次')
   } catch (e) { say(false, `Discord 登录：走到一半断了，${e.cause?.code || e.message}`) }
 }
 

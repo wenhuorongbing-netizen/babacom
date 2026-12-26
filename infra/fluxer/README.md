@@ -308,7 +308,7 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 
 恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
 
-升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继、Discord 登录和 `data-flx` 记号还在不在；Discord 登录开着时，再[查一次自动建号](#自动建号是不是真的关着)；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
+升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继、Discord 登录服务和 `data-flx` 记号还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
 
 ## 退回旧 BabaCom
 
