@@ -61,15 +61,18 @@ async function signIn(rejected, ask) {
 }
 
 // ---------- 接口 ----------
-async function api(method, path, body) {
+async function api(method, path, body, headers) {
   const form = body instanceof FormData;
   const r = await fetch('/api/v1' + path, {
     method,
-    headers: { Authorization: token, ...(body && !form && { 'Content-Type': 'application/json' }) },
+    headers: { Authorization: token, ...(body && !form && { 'Content-Type': 'application/json' }), ...headers },
     body: form ? body : body && JSON.stringify(body),
     signal: AbortSignal.timeout?.(form ? 180000 : 20000),
   });
-  if (!r.ok) throw Object.assign(new Error(path + ' ' + r.status), { status: r.status, code: (await r.json().catch(() => ({}))).code });
+  if (!r.ok) {
+    const { code, errors } = await r.json().catch(() => ({}));
+    throw Object.assign(new Error(path + ' ' + r.status), { status: r.status, code, detail: errors?.[0]?.message });
+  }
   return r.status === 204 ? null : r.json();
 }
 

@@ -12,6 +12,7 @@
 | `easy.conf`、`looks-server.js` | 上面这些网页的 nginx 设置，和“打扮”的读和存 |
 | `easy/apps/`、`apps-server.js`、`apps-pack.mjs`、`apps-test/` | [小程序](#小程序)：网页和接口、服务器上的中继、打包、测试 |
 | `login.conf`、`login-server.js`、`login.env.example` | [Discord 登录](#discord-登录)服务的 nginx 设置、代码和配置模板 |
+| `easy/admin/` | [管理页](#管理页)，只有管理员能用 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 | [`copy.md`](copy.md) | 建社区时要贴的文字和发给朋友的说明 |
 | [`theme/`](theme/README.md) | 图标、文字标志、主题色，以及登录页和主界面的样式 |
@@ -62,9 +63,24 @@ flowchart LR
 
 `fluxer.env` 里还关掉了“探索社区”（我们没有公开社区，点进去是空的），并让 IP 地址在 14 天不用后清掉。官方默认是最后使用的 IP 留 90 天，登录记录里的 IP 一直留着。
 
-### 发注册链接
+### 管理页
 
-管理后台 → Instance Config → Registration Controls → Create Admin-Issued Registration URL。每人发一条：Label 写给谁，Expires In Days 填 `7`，Max Uses 填 `1`。链接谁拿到都能用，只私下发。
+<https://app.beidi.games/easy/admin/>，电脑和手机都能开，用的是你在聊天里的登录。常用的事都在这里：
+
+| 页签 | 能做什么 |
+|---|---|
+| 邀请 | 建注册链接，写上给谁，复制后私下发。一条只能注册一个人，7 天有效，注册完直接进社区。没用的可以作废 |
+| 成员 | 看谁多久没来，建重设密码的链接，退出一个人的所有设备，改用户名，停用和恢复账号 |
+| 举报 | 看被举报的原话，删掉那条消息，记下处理结果 |
+| 服务器 | 自动检查的结果、多少人在线、每台语音服务器的状态，让一台语音服务器暂停接新通话 |
+| 记录 | 管理员改过什么。Fluxer 自己记的，这里只是翻成中文 |
+
+- 能不能用由 Fluxer 判断：账号没有管理权限，打开只有一句“这一页只有管理员能用”。页面里没有密钥，也没有自己的后端。
+- 入口放在社区里一个只有管理员看得见的链接频道，指向上面的地址。频道只是方便找，不是保护。
+- 停用账号必须写一句说明，对方会看到。管理员和你自己的账号不能在这里停用。
+- 删消息用的是你在社区里的权限，所以只能删你管理的社区里的消息。
+- 发公告、建频道、踢人在聊天里做。注册方式、存储、删除账号在官方后台 `/admin` 做。
+- 注册链接和社区邀请是两回事：社区邀请只能让已有账号的人进社区，没有账号的人要发注册链接。
 
 ## 图片和文件
 
@@ -92,7 +108,7 @@ flowchart LR
 - 安卓 Chrome 的推送走 Google，国内不翻墙大概收不到；iPhone 要先加到主屏幕。这两样都没用真手机试过。
 - 对方用 P2P 打来，在老人版接听后会自动改走服务器。
 - 颜色只写在 `style/tokens.css`，所有网页都引用它。`custom.css`、`looks/looks.css` 和 `looks/looks.js` 是给 Fluxer 用的，引用不了，里面的色值要手动改成一样。
-- `fluxer.js` 是老人版、音效板和打扮共用的：登录、接口、实时连接。`base.css` 只给老人版：大字和版式。`wide.js` 和 `wide.css` 给音效板和打扮用：版式、提示和出错重试。
+- `fluxer.js` 是老人版、音效板、打扮和管理页共用的：登录、接口、实时连接。`base.css` 只给老人版：大字和版式。`wide.js` 和 `wide.css` 给音效板和打扮用：版式、提示和出错重试。
 - `style/parts.css`、`parts.js` 是按钮、图标、开关这些零件，`voice.js` 是声纹和头像框，由一个 `AnalyserNode` 的真实音量驱动。声纹每根上面的点是峰值：停 120 毫秒再落回来。音效板和打扮直接用它们。
 - 零件样板和聊天主界面样板在 `samples/`，只给验收看，不传到服务器。声音是真的，人和消息是假的。在 `infra/fluxer/` 里运行 `python -m http.server`，再打开 `http://localhost:8000/samples/`，打扮的全部款式在 `samples/looks/`。这样看的是系统字体，因为 Fluxer 的字体文件不在仓库里。
 - `style/fonts.css` 用的是 Fluxer 自带的字体文件，升级 Fluxer 后文件名会变，要重抄一次；不抄就退回系统字体。
