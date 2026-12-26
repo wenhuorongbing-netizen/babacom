@@ -1,8 +1,8 @@
 /* 老人版。颜色、字号和基本样式在 base.css。 */
 /* 能点的字：下面一条钛金的线 */
 #settings a, #mic-help .no, #remind { font-size: 24px; color: var(--ink); text-decoration: underline 2px var(--gold); text-underline-offset: 8px }
-/* 一屏只有一个金色按钮 */
-#talk, #send, #sound, #login button, #settings button, #mic-help .yes, #toast button { flex: none; min-height: 64px; padding: 0 24px; border-radius: var(--r); background: var(--gold); color: var(--on-gold); font-size: 24px; font-weight: 600 }
+/* 主按钮：钛金细线、钛金字，一点点底色。一屏只有一个 */
+#talk, #send, #sound, #login button, #settings button, #mic-help .yes, #toast button, .bar button { flex: none; min-height: 64px; padding: 0 24px; border: 1px solid var(--accent-line); border-radius: var(--r); background: var(--press); color: var(--gold); font-size: 24px; font-weight: 600 }
 /* 只有图的按钮 */
 #open-settings, #dial, .back { flex: none; width: 56px; height: 56px; display: grid; place-items: center }
 
@@ -25,15 +25,17 @@
 .empty { padding: 0 24px; font-size: 32px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere }
 
 /* 聊天 */
-#chat header { display: flex; align-items: center; padding: calc(var(--top) + 8px) 10px 8px }
+/* 顶上一条是实的，左右铺满，消息滚上去不会叠在名字上 */
+#chat header { display: flex; align-items: center; padding: calc(var(--top) + 8px) 10px 8px; border-image: linear-gradient(var(--bg-surface-1) calc(100% - 1px), var(--bg-surface-hover) 0) fill 0 // 0 100vmax }
 #chat h1 { flex: 1; font-size: 32px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-#calls { flex: none; max-height: 45%; overflow: auto; margin: 0 24px; border-bottom: var(--hair) }
+#calls { flex: none; max-height: 45%; overflow: auto; margin: 0 24px; padding-top: 12px; border-bottom: var(--hair) }
 #calls:empty { display: none }
 .bar { display: flex; align-items: center; gap: 12px; padding: 0 0 12px }
-.bar .lit { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--gold) }
+.bar .lit { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--gold); animation: breathe 2.8s ease-in-out infinite }
+@keyframes breathe { 50% { box-shadow: 0 0 0 7px var(--accent-glow) } }
+@media (prefers-reduced-motion: reduce) { .bar .lit { animation: none } }
 .bar p { flex: 1; min-width: 0; line-height: 1.4 }
-.bar button { flex: none; min-height: 60px; padding: 0 24px; border-radius: var(--r); background: var(--ink); color: var(--paper); font-size: 24px; font-weight: 600 }
-#messages { flex: 1; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; padding: 24px }
+#messages { flex: 1; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; padding: 24px }
 #messages > * { flex: none }
 #messages > :first-child { margin-top: auto }
 #messages > time, .note { align-self: center; color: var(--sub); text-align: center }
@@ -49,7 +51,8 @@ article small { font-size: 20px; line-height: 1.2; color: var(--sub) }
 .bubble a, a.bubble { display: inline-block; max-width: 100%; padding: 12px 0; color: inherit; text-decoration: underline 2px var(--gold); text-underline-offset: 6px }
 .mine .face { display: none }
 .mine > div { align-items: flex-end; padding-left: 60px }
-.mine .bubble { padding: 10px 16px; border-radius: var(--r); background: var(--mine) }
+/* 自己说的：一层暖金，加一条细边，太阳底下也看得出边界 */
+.mine .bubble { padding: 10px 16px; border: 1px solid rgba(200, 169, 110, .3); border-radius: var(--r); background: var(--accent-fill) }
 /* 语音：圆按钮和秒数。气泡越长，说得越久 */
 .voice { display: flex; align-items: center; gap: 12px; min-height: 60px }
 .voice svg { width: 44px; height: 44px; padding: 11px; border-radius: 50%; background: var(--ink); color: var(--paper) }
@@ -58,9 +61,9 @@ article small { font-size: 20px; line-height: 1.2; color: var(--sub) }
 #say, #write { display: flex; align-items: center; gap: 12px; margin: 0 16px; padding: 12px 0 calc(var(--bottom) + 16px) }
 .tool { flex: none; min-width: 64px; min-height: 64px; display: grid; place-items: center }
 .tool svg { width: 36px; height: 36px }
-#talk { flex: 1; min-height: 72px; padding: 0; font-variant-numeric: tabular-nums; touch-action: none }
-#talk.on { background: var(--ink) }
-#talk.off { background: var(--stop); color: #fff }
+#talk { flex: 1; min-height: 72px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: inset 0 1px rgba(255, 255, 255, .14); font-variant-numeric: tabular-nums; touch-action: none }
+#talk.on { border-color: var(--gold); background: linear-gradient(var(--accent-line) 0 0) var(--bg-surface-2); color: var(--ink); box-shadow: 0 0 24px var(--accent-glow) }
+#talk.off { border-color: var(--stop); background: linear-gradient(var(--status-danger-glow) 0 0) var(--bg-surface-2); color: var(--stop) }
 textarea { flex: 1; min-width: 0; min-height: 60px; max-height: 160px; padding: 13px 0; border-bottom: 2px solid; font-size: 24px; line-height: 32px; resize: none; field-sizing: content }
 textarea:focus { outline: 0; border-color: var(--gold) }
 #send { padding: 0 16px }
@@ -87,7 +90,8 @@ textarea:focus { outline: 0; border-color: var(--gold) }
 #call footer b, #ring footer b { display: contents }
 #call footer svg, #ring footer svg { width: 40px; height: 40px }
 #call #mute.on { background: var(--status-danger-glow); color: var(--stop) }
-#call #leave, #ring .no { background: var(--stop); color: #fff }
+#call #leave { background: var(--stop); color: #fff }
+#ring .no { color: var(--stop) }
 /* 有人共享屏幕或开摄像头：画面占满，名字和时间缩成一行小字 */
 #screen { display: none; flex: 1; min-height: 0; margin: 12px -24px 0; width: calc(100% + 48px); object-fit: contain }
 #call.watching { max-width: none; padding-top: calc(var(--top) + 16px) }
@@ -100,7 +104,7 @@ textarea:focus { outline: 0; border-color: var(--gold) }
 /* 来电 */
 #ring div { margin-top: auto; margin-bottom: auto; display: grid; justify-items: center; gap: 24px; text-align: center }
 #ring .face { width: 120px; height: 120px; font-size: 48px }
-#ring .yes { background: var(--gold); color: var(--on-gold) }
+#ring .yes { border: 1px solid var(--accent-line); background: var(--press); color: var(--gold) }
 
 /* 登录、微信、设置、麦克风：都是整页，不是浮在上面的卡片 */
 #login, #wechat { overflow: auto }

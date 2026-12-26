@@ -6,6 +6,7 @@
    画面只读 AnalyserNode，不知道声音从哪来。声音不外放、不上传、不保存。 */
 const FLOOR = -50, SPAN = 35; // -50 dB 以下算没说话，-15 dB 算最响
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches; // 系统里关了动效
 
 const voice = {
   level: 0,                     // 现在有多响，0 到 1
@@ -100,23 +101,34 @@ function speech() {
   return spoken;
 }
 
-/* 声纹条：2px 圆头细条，低频在中间。没声音时收成一排小点 */
+/* 声纹条：2px 圆头细条，低频在中间。没声音时收成一排小点。
+   每根上面有一颗峰值点：声音冲高时马上顶上去，停 120 ms，再带阻尼落回来，并进那排小点里 */
+const HOLD = 120, FALL = 7, DRAG = 3.5; // 毫秒；每秒加速、每秒阻尼，单位是满格
 function drawWave(canvas, bars, tall = t => voice.bands[Math.round(t * (voice.bands.length - 1) * .8)]) {
   const r = devicePixelRatio, w = canvas.clientWidth, h = canvas.clientHeight; if (!w) return;
   if (canvas.width !== Math.round(w * r)) { canvas.width = Math.round(w * r); canvas.height = Math.round(h * r); }
   const g = canvas.getContext('2d'), step = (w - 2) / (bars - 1), mid = (bars - 1) / 2;
+  const dots = !still && h >= 24, full = h / 2 - (dots ? Math.max(6, h * .12) : 1); // 矮的画布放不下峰值点
+  const now = performance.now(), dt = Math.min(.1, (now - (canvas.drawn ?? now)) / 1000); canvas.drawn = now;
+  if (canvas.peaks?.length !== bars) canvas.peaks = Array.from({ length: bars }, () => ({ at: 0, speed: 0, until: 0 }));
   g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
   g.lineWidth = 2; g.lineCap = 'round';
   const css = getComputedStyle(document.documentElement), hot = css.getPropertyValue('--accent-titanium'), cold = css.getPropertyValue('--text-muted');
   for (let i = 0; i < bars; i++) {
-    const y = tall(Math.abs(i - mid) / mid) * (h - 2) / 2;
-    g.strokeStyle = y > .5 ? hot : cold;
-    g.beginPath(); g.moveTo(1 + i * step, h / 2 - y); g.lineTo(1 + i * step, h / 2 + y + .01); g.stroke();
+    const high = tall(Math.abs(i - mid) / mid), y = high * full, x = 1 + i * step;
+    g.strokeStyle = y > .5 ? hot : cold; g.globalAlpha = dots && y > .5 ? .6 : 1;
+    g.beginPath(); g.moveTo(x, h / 2 - y); g.lineTo(x, h / 2 + y + .01); g.stroke();
+    if (!dots) continue;
+    const p = canvas.peaks[i];
+    if (high >= p.at) Object.assign(p, { at: high, speed: 0, until: now + HOLD });
+    else if (now > p.until) { p.speed = (p.speed + FALL * dt) * Math.exp(-DRAG * dt); p.at = Math.max(high, p.at - p.speed * dt); }
+    const up = p.at * full; if (up < .5) continue;
+    g.globalAlpha = clamp(up / 3); g.fillStyle = hot;
+    g.beginPath(); g.arc(x, h / 2 - up - Math.min(4, up), 1, 0, 7); g.fill();
   }
 }
 
 /* 头像框。每款给一段 SVG 和一个 draw(元素, 每帧秒数)。线宽都不超过 2px */
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const soft = (id, from) => `<radialGradient id="${id}"><stop offset="${from}" stop-color="var(--accent-titanium)"/><stop offset="1" stop-color="var(--accent-titanium)" stop-opacity="0"/></radialGradient>`; // 边缘散开，没有硬边
 const circle = (R, r, rest = '') => `<circle cx="${R}" cy="${R}" r="${r}" ${rest}/>`;
 const frames = {

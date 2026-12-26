@@ -1,19 +1,33 @@
 /* 音效板。键在 ../style/parts.css 的 .pad，版式在 ../wide.css。 */
-#heard { display: flex; flex-direction: column; gap: 20px; padding: 24px 0 32px; }
-#heard canvas { width: min(480px, 100%); height: 56px; }
-#room { min-height: 1.6em; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+/* 桌面上整块放在屏幕中间偏上，窗口矮就从顶上排 */
+main { padding-top: max(16px, calc((100dvh - 510px) * .45)); }
+/* 仪表框：上面一行读数，下面声纹，中间一条轴线 */
+#heard { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; margin: 16px 0 24px; font-size: 13px; font-variant-numeric: tabular-nums; }
+#heard p { min-height: 44px; padding: 11px 16px; }
+#room { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+#left.wait { color: var(--accent-titanium); }
+#heard canvas { grid-column: 1 / -1; width: calc(100% - 32px); height: 104px; margin: 0 16px; border-top: 1px solid var(--border-hairline); background: linear-gradient(var(--border-hairline) 0 0) center / 100% 1px no-repeat; }
 fieldset { min-width: 0; border: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; transition: opacity var(--ease); }
 fieldset:disabled { opacity: .45; }
 fieldset:disabled .pad { pointer-events: none; }
 .pad { width: 100%; height: 96px; column-gap: 8px; }
 .pad span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 进场时放的那个，右上角有个小图标 */
-.pad .join { grid-column: auto; position: absolute; top: 14px; right: 14px; width: 14px; height: 14px; }
+/* 右上角：进场时放的那个有小图标，后面是键盘上的数字 */
+.pad .corner { position: absolute; top: 13px; right: 14px; display: flex; align-items: center; gap: 8px; height: 18px; }
+.pad .join, .pad:hover .join { width: 14px; height: 14px; color: var(--accent-titanium); }
+kbd { min-width: 18px; border: 1px solid var(--border-hairline); border-radius: 4px; font: 500 11px/16px var(--sans); text-align: center; color: var(--text-muted); }
+@media (hover: none) { kbd { display: none; } }
 /* 空位：虚线，点了加声音 */
 .pad.free { border-style: dashed; border-color: rgba(255, 255, 255, .12); background: none; color: var(--text-secondary); }
 .pad.free:hover { background: var(--bg-surface-2); color: var(--text-primary); }
-#acts { display: flex; align-items: center; margin: 16px 0 0 -12px; }
-#acts .gold { margin-left: 12px; }
+#acts { padding: 0 16px 0 4px; }
+#acts:empty { display: none; }
+#foot { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 16px; font-size: 12px; color: var(--text-muted); }
+@media (hover: none) { #hint { display: none; } }
+#click { height: 36px; padding: 0 12px; transition: color var(--ease); }
+#click:hover { color: var(--text-secondary); }
+#click b { margin-left: 6px; font-weight: 500; }
+#click[aria-checked=true] b { color: var(--accent-titanium); }
 
 /* 整理：一行一个声音 */
 .editing { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -43,6 +57,8 @@ dialog footer { display: flex; justify-content: flex-end; gap: 4px; margin-top: 
 #edit #try { margin: 0 auto 0 -12px; }
 @media (max-width: 760px) {
   fieldset:not(.editing) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  #heard { gap: 16px; padding: 16px 0 24px; }
+  main { padding-top: 8px; }
+  #heard { margin: 8px 0 16px; }
+  #heard canvas { height: 88px; }
   .editing .word { padding: 0 8px; }
 }

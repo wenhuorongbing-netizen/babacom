@@ -27,7 +27,6 @@ code { font-size: 12px; }
 .gold { background: var(--accent-titanium); }
 .glow { background: var(--accent-glow); }
 .danger { background: var(--status-danger); }
-.gold, .danger { width: 72px; }
 .chips figcaption { margin-top: 12px; }
 .chips code { display: block; }
 .large { gap: 24px; }
@@ -79,7 +78,7 @@ code { font-size: 12px; }
   .stairs div:nth-child(2) { left: 14%; top: 84px; }
   .stairs div:nth-child(3) { left: 28%; top: 168px; }
   .stairs div:nth-child(4) { left: 42%; top: 252px; }
-  .chips { grid-template-columns: 1fr 1fr; }
+  .chips, .pads { grid-template-columns: 1fr 1fr; }
   .large b { font-size: 15.5vw; }
   .meters { margin: 48px 0; gap: 32px 40px; }
   .aside { flex-basis: 100%; }

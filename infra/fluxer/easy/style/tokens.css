@@ -13,18 +13,22 @@
   /* 点缀色：全站只有钛金，面积不超过 5% */
   --accent-titanium: #C8A96E;
   --accent-glow: rgba(200, 169, 110, 0.16);
+  --accent-line: rgba(200, 169, 110, 0.5);   /* 主按钮的细线 */
+  --accent-fill: rgba(200, 169, 110, 0.14);  /* 主按钮的微填充 */
   --accent-ambient: 0 0 12px rgba(200, 169, 110, 0.2);
 
   /* 警示色：只在闭麦、拒听、挂断时出现 */
   --status-danger: #E05252;
   --status-danger-glow: rgba(224, 82, 82, 0.12);
+  --accent-coral: #DE8A78;      /* 挂断键，鼠标放上去才出现 */
+  --accent-coral-glow: rgba(222, 138, 120, 0.12);
 
   /* 字 */
   --text-speaking: #FFFFFF;     /* 正在说话的人 */
   --text-primary: #F3F4F6;
   --text-chat: #E5E7EB;         /* 聊天正文 */
   --text-secondary: #8B909A;
-  --text-muted: #4B505A;        /* 时间戳、离线成员 */
+  --text-muted: #636A76;        /* 时间戳、离线成员 */
   --icon-idle: #6B7280;
 
   /* Windows 没有 Inter 和苹方，后面接聊天界面自带的字体 */
@@ -37,4 +41,5 @@
 
   --ease: 150ms ease-out;
   --spring: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --press: 320ms cubic-bezier(.3, 1.6, .5, 1);  /* 松手后弹回来，略微过头再停 */
 }

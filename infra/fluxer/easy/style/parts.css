@@ -2,7 +2,7 @@
 /* 公用零件：元素库、聊天样板、音效板、打扮页都用这一份。颜色和字号在 tokens.css。 */
 [hidden] { display: none !important; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { background: var(--bg-canvas); color: var(--text-secondary); font: 400 14.5px/1.6 var(--sans); -webkit-font-smoothing: antialiased; color-scheme: dark; }
+html { scrollbar-color: var(--bg-surface-hover) transparent; scrollbar-width: thin; background: var(--bg-canvas); color: var(--text-secondary); font: 400 14.5px/1.6 var(--sans); -webkit-font-smoothing: antialiased; color-scheme: dark; }
 ul { list-style: none; }
 canvas, svg { display: block; }
 code, output, .clocks b, .t-stamp, .pad small, .slide { font-family: inherit; font-variant-numeric: tabular-nums; }
@@ -24,40 +24,54 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .clocks.panel div { padding: 14px 16px 16px; font-size: 12px; }
 .clocks.panel div + div { border-left: 1px solid var(--border-hairline); }
 .clocks.panel b { margin-top: 8px; font-size: 28px; font-weight: 400; letter-spacing: -.03em; }
-.clocks.panel small { display: none; }
 /* 图标。尺寸只有 16 和 18，描边一直是 1.5px */
 .ico { width: var(--icon-list); height: var(--icon-list); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
 .ico * { vector-effect: non-scaling-stroke; }
 .ico mask path { vector-effect: none; }
 .ico .duo { stroke: none; fill: currentColor; opacity: 0; transition: opacity var(--ease); }
 .dock .ico { width: var(--icon-dock); height: var(--icon-dock); }
-.ib { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--icon-idle); transition: color var(--ease), background-color var(--ease), transform var(--spring); }
+.ib { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; color: var(--icon-idle); transition: color var(--ease), background-color var(--ease), transform var(--press); }
 .ib.dock { width: 36px; height: 36px; border-radius: var(--radius-control); }
 button.ib:hover, .ib.is-hover { color: var(--text-primary); background: var(--bg-surface-hover); }
-button.ib:active { transform: scale(.96); }
+button.ib:active { transform: scale(.94); }
+button:active { transition-duration: 60ms !important; } /* 按下去快，弹回来慢 */
 .ib.is-on, button.ib.is-on:hover { color: var(--accent-titanium); background: rgba(200, 169, 110, .06); }
 .is-on .ico { filter: drop-shadow(var(--accent-ambient)); }
 .ib.is-on .duo { opacity: .15; }
-.ib.is-off, button.ib.is-off:hover, button.ib.end:hover { color: var(--status-danger); background: var(--status-danger-glow); }
+.ib.is-off, button.ib.is-off:hover { color: var(--status-danger); background: var(--status-danger-glow); }
+button.ib.end:hover { color: var(--accent-coral); background: var(--accent-coral-glow); }
 .bar { display: flex; gap: 4px; width: 240px; padding: 6px; }
 .bar .ib { flex: 1; }
 /* 音效键 */
-.pad { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: space-between; align-items: center; justify-items: start; height: 84px; padding: 13px 14px 12px; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-surface-2); font-size: 13.5px; font-weight: 500; line-height: 1.4; text-align: left; color: var(--text-secondary); transition: transform var(--spring), background-color var(--ease), color var(--ease); }
+.pad { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: space-between; align-items: center; justify-items: start; height: 84px; padding: 13px 14px 12px; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-surface-2); font-size: 13.5px; font-weight: 500; line-height: 1.4; text-align: left; color: var(--text-secondary); transition: transform var(--press), border-color var(--ease), background-color var(--ease), color var(--ease); }
 .pad .ico { grid-column: 1 / -1; width: var(--icon-dock); height: var(--icon-dock); color: var(--icon-idle); transition: color var(--ease); }
 .pad:hover .ico { color: var(--text-primary); }
 .pad.playing .ico { color: var(--accent-titanium); }
 .pad.playing .duo { opacity: .15; }
 .pad:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
 .pad:active { transform: scale(.96); }
-.pad.playing { color: var(--text-primary); }
+.pad.playing { border-color: rgba(200, 169, 110, .45); background: radial-gradient(90% 150% at 50% 100%, rgba(200, 169, 110, .2), transparent 75%) var(--bg-surface-2); color: var(--text-primary); }
 .pad small { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
 .pad::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--accent-titanium); transform: scaleX(var(--p, 0)); transform-origin: left; }
+/* 主按钮：钛金细线加 14% 微填充，按下时才有光 */
+.main { height: 36px; padding: 0 16px; border: 1px solid var(--accent-line); border-radius: var(--radius-control); background: linear-gradient(var(--accent-fill) 0 0) var(--bg-surface-2); font-weight: 500; color: var(--accent-titanium); white-space: nowrap; transition: border-color var(--ease), box-shadow var(--ease), transform var(--press); }
+.main:hover { border-color: var(--accent-titanium); }
+.main:active { transform: scale(.98); box-shadow: var(--accent-ambient); }
+.main:disabled { border-color: var(--border-hairline); background: var(--bg-surface-2); box-shadow: none; color: var(--text-secondary); cursor: default; transform: none; }
 /* 文字按钮、切换、滑块 */
 .word, .swap button { padding: 0 12px; height: 36px; border-radius: var(--radius-control); font-weight: 500; white-space: nowrap; transition: color var(--ease), background-color var(--ease); }
 .word:hover, .swap button:hover { color: var(--text-primary); background: var(--bg-surface-hover); }
+/* 次要按钮：图标加字，一条细边 */
+.ghost { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 10px; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); font-weight: 500; white-space: nowrap; transition: color var(--ease), border-color var(--ease), background-color var(--ease); }
+.ghost:hover { border-color: rgba(255, 255, 255, .16); color: var(--text-primary); background: var(--bg-surface-hover); }
 .word[aria-pressed=true] { color: var(--accent-titanium); }
 .swap { white-space: nowrap; }
 .swap [aria-pressed=true] { color: var(--text-primary); }
+.swap button:hover { background: none; }
+/* 几选一：选中的底色垫在所有字的下面，换的时候滑过去，见 parts.js 的 slide() */
+.picks { isolation: isolate; }
+.picks > button { position: relative; }
+.picks > [aria-pressed=true]::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: var(--radius-control); background: var(--bg-surface-2); }
 .rule { width: 1px; height: 20px; margin: 0 4px; background: var(--border-hairline); }
 .slide { display: flex; flex: 1; align-items: center; gap: 14px; white-space: nowrap; }
 output { font-size: 13px; text-align: right; color: var(--text-primary); }
@@ -67,11 +81,12 @@ input[type=range]::-moz-range-track { height: 2px; background: rgba(255, 255, 25
 input[type=range]::-moz-range-progress { height: 2px; background: var(--accent-titanium); }
 input[type=range]::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -6px; border-radius: 50%; background: var(--text-primary); }
 input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text-primary); }
-/* 成员行和隐形铭牌：右边一层不超过 14% 的微光，加一个 12px 徽章 */
+/* 成员行和隐形铭牌：整行一层微光，往右亮到 24%，加一个 12px 徽章 */
 .people { width: 240px; padding: 8px; }
 .people li { position: relative; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px 0 8px; border-radius: var(--radius-control); font-size: 13.5px; font-weight: 500; transition: background-color var(--ease); }
+.people li + li { margin-top: 2px; }
 .people li:hover { background: var(--bg-surface-2); }
-.people li::before { content: ""; position: absolute; inset: 0 -8px 0 45%; opacity: .14; background: radial-gradient(100% 50% at 100% 50%, var(--c, transparent), color-mix(in srgb, var(--c, transparent) 45%, transparent) 45%, transparent); }
+.people li::before { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: .24; background: linear-gradient(90deg, color-mix(in srgb, var(--c, transparent) 30%, transparent), var(--c, transparent)); transition: opacity var(--ease); }
 .people .talking { font-size: 14px; font-weight: 600; color: var(--text-speaking); }
 .people .away { color: var(--text-muted); }
 .people .away:hover { color: var(--text-secondary); }
@@ -80,6 +95,10 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bord
 .badge { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .people .who { position: relative; }
 .people .badge { position: relative; margin-left: auto; color: var(--c); }
+/* 闭麦：徽章和微光收起来，换成红色闭麦图标 */
+.people .mute::before { opacity: 0; }
+.people .mute .badge { display: none; }
+.people li > .ico { position: relative; margin-left: auto; color: var(--status-danger); }
 
 /* 字 */
 .cap { font-size: 13px; }
@@ -98,7 +117,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bord
 .console { display: flex; align-items: center; gap: 12px; padding: 10px 20px 10px 10px; font-size: 13.5px; }
 #percent { width: 3ch; }
 #db { width: 7ch; white-space: nowrap; }
-#wave { width: 98px; height: 24px; }
+#wave { width: 98px; height: 36px; }
 @media (max-width: 1100px) {
   .console { flex-wrap: wrap; }
   .console .slide { order: 1; flex-basis: 60%; padding-left: 10px; }

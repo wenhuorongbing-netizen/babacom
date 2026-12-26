@@ -38,10 +38,10 @@ const pads = Object.entries(starters).map(([name, make]) => {
 /* 4 试声台和头像框 */
 bench($('.console'), $('#say'));
 for (const [who, kind] of [['阿哲', 'pulse'], ['Kevin', 'orbit'], ['小雨', 'prism'], ['小满', 'dots']]) {
-  const [name, note] = frameNames[kind];
+  const [name, latin, note] = frameNames[kind];
   const d = el('div'), s = el('div', 'small');
   s.append(avatar(who, 40, kind), avatar(who, 32, kind), el('span', '', '40px'), el('span', '', '32px'));
-  d.append(avatar(who, 112, kind), el('h3', '', name), el('p', '', note), s); $('.four').append(d);
+  d.append(avatar(who, 112, kind), el('h3', '', `${name} · ${latin}`), el('p', '', note), s); $('.four').append(d);
 }
 
 /* 5 铭牌 */

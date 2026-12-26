@@ -5,12 +5,13 @@
   --paper: var(--bg-canvas); --ink: var(--text-primary); --sub: var(--text-secondary); --mine: var(--bg-surface-hover);
   --gold: var(--accent-titanium); --on-gold: var(--bg-canvas); --stop: var(--status-danger);
   --hair: 1px solid var(--border-hairline);
+  --press: linear-gradient(var(--accent-fill) 0 0) var(--bg-surface-2); /* 主按钮的底 */
   --r: 16px;
   --top: env(safe-area-inset-top); --bottom: env(safe-area-inset-bottom);
 }
 * { box-sizing: border-box; margin: 0 }
 [hidden] { display: none !important }
-html { background: var(--paper); scrollbar-color: var(--icon-idle) transparent; -webkit-text-size-adjust: 100% }
+html { background: var(--paper); scrollbar-color: rgba(255,255,255,.16) transparent; -webkit-text-size-adjust: 100% }
 /* 只用四种字号：20 次要，24 正文和按钮，32 小标题，48 大标题。只用两种粗细：400 和 600。 */
 body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; color: var(--ink); font: 20px/1.45 system-ui, -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; -webkit-tap-highlight-color: transparent }
 button, textarea { font: inherit; color: inherit; border: 0; border-radius: 0; background: none }
