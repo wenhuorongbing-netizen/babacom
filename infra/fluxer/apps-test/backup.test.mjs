@@ -100,25 +100,17 @@ function server(name, containers) {
   return { dir, put, run, old, rm: f => fs.rmSync(path.join(dir, f), { recursive: true }), sent: () => fs.readdirSync(path.join(dir, 'r2')).filter(f => f !== '.keep').sort() };
 }
 
-test('异地备份带上最新的小程序备份，没有也照常，大小不对要报错', { skip }, () => {
+test('异地备份不带小程序的存档，大小不对要报错', { skip }, () => {
   const s = server('offsite', []);
+  s.put('apps-backups/apps-20260102-071000.tar.gz', 'today');
   let r = s.run('backup-offsite.sh');
   assert.equal(r.status, 0, r.out);
   assert.deepEqual(s.sent(), ['day.config.tar.age', 'day.tar.zst.age']);
-  s.put('apps-backups/apps-20260102-071000.tar.gz', 'today');
-  s.put('apps-backups/apps-20260101-071000.tar.gz', 'yesterday');
-  s.old('apps-backups/apps-20260101-071000.tar.gz', 24);
-  s.put('apps-backups/apps-20260103-071000.tar.gz.new', 'half');
-  r = s.run('backup-offsite.sh');
-  assert.equal(r.status, 0, r.out);
-  assert.deepEqual(s.sent(), ['day.apps.tar.gz.age', 'day.config.tar.age', 'day.tar.zst.age']);
-  assert.equal(fs.readFileSync(path.join(s.dir, 'r2/day.apps.tar.gz.age'), 'utf8'), 'locked\ntoday', '传的是加密过的当天那份');
   r = s.run('backup-offsite.sh', { SHORT: '-1' });
   assert.notEqual(r.status, 0);
   assert.match(r.out, /大小不一致/);
-  // 当天那份先做好：每次异地备份都由 systemd 先跑一遍小程序备份，等它做完
-  const unit = fs.readFileSync(file('../fluxer-backup-offsite.service'), 'utf8');
-  for (const key of ['Wants', 'After']) assert.match(unit, new RegExp(`^${key}=.*fluxer-backup-apps\\.service`, 'm'));
+  // 小程序的备份没有自己的定时器，靠它带起来
+  assert.match(fs.readFileSync(file('../fluxer-backup-offsite.service'), 'utf8'), /^Wants=.*fluxer-backup-apps\.service/m);
 });
 
 test('每小时的检查：容器停了、整个没了、小程序备份太旧或没有都要报', { skip }, () => {

@@ -1,8 +1,8 @@
 [Unit]
 Description=Copy the newest Fluxer backup to R2, encrypted
-# 先备份小程序，等它做完再传，传的才是当天那份。它失败了，这边照样传。
+# 小程序的备份每天由这里带起来，只留在本机，不传。
 Wants=network-online.target fluxer-backup-apps.service
-After=network-online.target docker.service fluxer-backup-apps.service
+After=network-online.target docker.service
 
 [Service]
 Type=oneshot
