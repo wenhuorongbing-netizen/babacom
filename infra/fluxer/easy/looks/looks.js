@@ -7,17 +7,16 @@ const L = a => `rgb(255 246 232/${a})`;
 const svg = (w, h, body, more = '') => `url("data:image/svg+xml,${`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${w} ${h}'${more} fill='none'>${body}</svg>`.replace(/[<#]/g, c => '%' + c.charCodeAt().toString(16).toUpperCase())}")`;
 
 // ---------- 套系 ----------
-// 一套四样：头像框、铭牌、资料卡特效、名字样式，共用一组颜色、母题和动法。画在 sets/<名字>.js 里，这里只认名字。
+// 一套四样：头像框、铭牌、资料卡特效、名字样式，共用一组颜色和动法。画在 sets/<名字>.js 里，插画在 art/ 里，这里只认名字。
 // 服务器四套都装（looks-server.js）；网页翻到哪套才取哪套，所以画进来之前 css() 当它没有。
-// 去掉一套：删 packs 里的名字、sets/ 里的文件、looks-server.js 里的一行，穿着它的人就等于没穿。
-export const packs = ['anime', 'cool', 'neon', 'sakura'];
+// 去掉一套：删 packs 里的名字、sets/ 和 art/ 里的文件、looks-server.js 里的一行，穿着它的人就等于没穿。
+export const packs = ['sakura', 'astral', 'neon', 'dossier'];
 export const sets = {};
 export const add = (k, make) => { sets[k] = make(tools); };
-// 画图用的几样：小数留一位、以 (x, y) 为圆心 a 度方向上的点、把 64 格画布的原点挪到正中
-const n = x => +x.toFixed(1);
+const triple = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join(', '); // #RRGGBB 换成浏览器写在页面上的样子
+// 套系和素色都用的两样：art/ 里的插画、带透明度的颜色
 const tools = {
-  svg, n, line: body => svg(100, 8, body, " preserveAspectRatio='none'"), // 名字底下那一笔，跟着名字拉长
-  on: (r, a, x = 0, y = 0) => `${n(x + r * Math.cos(a * Math.PI / 180))} ${n(y + r * Math.sin(a * Math.PI / 180))}`, at: body => `<g transform='translate(32 32)'>${body}</g>`,
+  art: name => `url("/easy/looks/art/${name}.webp")`, a: (hex, o) => `rgba(${triple(hex)}, ${o})`,
 };
 
 // ---------- 头像框 ----------
@@ -38,20 +37,24 @@ export const frames = {
 };
 
 // ---------- 铭牌 ----------
-// 整行一层底色，往右亮起来，上沿一条细光。每款是 [颜色, 叠在上面的一层]，那一层画成 120×40 格，贴在行的右边。
+// 整行一层底色，往右亮起来，上沿一条细光。每款是 [颜色, 叠在上面的一层, 那一层多宽]，那一层和行一样高，贴在行的右边。
+// 宽是行高的几倍，从画的第一笔量到行的右边。长名字到那里就截断，规则在 looks.css，各款共用。改了画要重新量。
 const lines = (c, body) => svg(120, 40, `<linearGradient id='g' gradientUnits='userSpaceOnUse' x1='30' x2='120'><stop stop-color='rgb(${c})' stop-opacity='0'/><stop offset='1' stop-color='rgb(${c})' stop-opacity='.55'/></linearGradient><g stroke='url(#g)'>${body}</g>`);
 const sage = '168,182,150', gold = '200,169,110', silver = '214,220,230';
 export const plates = {
   titanium: [gold], grey: ['166,172,184'], mist: ['104,142,190'], moss: ['116,160,124'],
-  contour: [sage, lines(sage, `<path d='M120 8c-9-2-17 1-17 7s9 10 17 9M120 2c-15-4-28 2-29 12s15 18 29 17M108 0C92 1 80 7 79 16s14 20 30 24M92 0C76 4 67 10 67 19s10 17 22 21M76 0C62 5 54 12 54 21s6 14 14 19'/>`)],
-  bars: [gold, lines(gold, `<path d='${[2, 4, 3, 7, 11, 6, 9, 14, 8, 12, 5, 9, 4].map((r, i) => `M${64 + i * 4} ${20 - r}v${2 * r}`).join('')}' stroke-width='1.6' stroke-linecap='round'/>`)],
-  beam: [silver, `linear-gradient(118deg,transparent 58%,rgba(${silver},.3) 58.3%,transparent 78%)`],
+  contour: [sage, tools.art('plate-contour'), 1.2],
+  bars: [gold, lines(gold, `<path d='${[2, 4, 3, 7, 11, 6, 9, 14, 8, 12, 5, 9, 4].map((r, i) => `M${64 + i * 4} ${20 - r}v${2 * r}`).join('')}' stroke-width='1.6' stroke-linecap='round'/>`), 1.45],
+  beam: [silver, tools.art('plate-beam'), 1.3],
 };
-const right = 'background-size:auto 100%;background-position:100%;background-repeat:no-repeat;'; // 画靠右，和铭牌一样高，不平铺
+const tall = 'calc(100%*var(--bb-z,1))'; // 画和铭牌一样高；比 --bb-max 宽的画由 --bb-z 缩小
+const right = `background-size:auto ${tall};background-position:100%;background-repeat:no-repeat;`; // 画靠右，不平铺
+// --bb-max 是一行里的画最多做到行高的几倍（looks.css），更宽的画按比例缩小
+const reach = wide => (wide ? `--bb-z:min(1,var(--bb-max,9)/${wide});--bb-w:${wide}*var(--bb-z)*var(--bb-h);` : '');
 export const sheen = name => {
-  if (sets[name]) { const { top, dark } = sets[name].plate; return `background:${[top, dark].filter(Boolean).map(art => art + ' 100%/auto 100% no-repeat')};`; }
-  const [c, extra] = plates[name];
-  return `background-image:${extra ? extra + ',' : ''}linear-gradient(rgba(${c},.22) 1px,transparent 1px),linear-gradient(90deg,rgba(${c},.07),rgba(${c},.24));${extra?.startsWith('url') ? right : ''}`;
+  if (sets[name]) return glass(name);
+  const [c, extra, wide] = plates[name];
+  return `${reach(wide)}background-image:${extra ? extra + ',' : ''}linear-gradient(rgba(${c},.22) 1px,transparent 1px),linear-gradient(90deg,rgba(${c},.07),rgba(${c},.24));${extra ? right : ''}`;
 };
 
 // ---------- 徽章 ----------
@@ -79,6 +82,8 @@ const limb = 'radial-gradient(220% 220% at 62% 247.5%,', wedge = (...stops) => `
 // 横幅和卡片底上画同样的东西，卡片底上淡一些
 const both = (move, dim, css) => `&::before,& ${banner}::after{${css};animation-name:bb-${move}}&::before{opacity:${dim}}`;
 const disc = (x, y, r, a) => `radial-gradient(circle at ${x}% ${y}%,${L(a * .55)} ${r * .8}%,${L(a)} ${r - .5}%,transparent ${r}%)`;
+// 光是一张画：四样各一张，透明底，和卡片一样宽。光是白的，浅色界面里横幅也常常是浅的，所以先在横幅上垫一层暗
+const scene = (move, k, more = '') => `${both(move, .5, `background:${tools.art('effect-' + k)} 0 0/100% auto no-repeat${more}`)}html.theme-light & ${banner}::before{background:rgb(0 0 0/.3)}`;
 export const effects = {
   // 晨线：卡片的底色从横幅下沿升起来，成一道地平线，光沿着它走到右边停下
   dawn: `& ${banner}::before{background:${limb}#fff 100%,${T(.7)} calc(100% + 1px),${L(.28)} calc(100% + 2px),${L(.1)} 102.5%,transparent 109%);mask:radial-gradient(33% 24% at 67% 27.5%,#000,rgb(0 0 0/.5) 45%,transparent);transform-origin:62% 247.5%;animation-name:bb-dawn}
@@ -86,13 +91,13 @@ export const effects = {
   // 唱片：以头像为圆心的细纹，只有光照到的那一片看得见
   vinyl: both('turn', .16, `background:repeating-radial-gradient(circle at var(--x) var(--y),transparent 0 calc(var(--g)*.35),${L(.28)} calc(var(--g)*.62),transparent calc(var(--g)*.9) var(--g)),${L(.1)};mask:${wedge('transparent 26deg', 'rgb(0 0 0/.35) 44deg', '#000 57deg', 'rgb(0 0 0/.35) 70deg', 'transparent 92deg', 'rgb(0 0 0/.55) 124deg', 'transparent 152deg')},radial-gradient(circle at var(--x) var(--y),#000 24%,transparent 62%),repeating-radial-gradient(circle at var(--x) var(--y),#000 0 calc(var(--g)*6.6),rgb(0 0 0/.25) calc(var(--g)*6.9) calc(var(--g)*7.2),#000 calc(var(--g)*7.5));mask-composite:intersect`),
   // 窗光：一扇窗的光斜着落下来，越往下越淡
-  window: both('window', .36, `background:linear-gradient(${L(.16)},${L(.11)} 35%,${L(.05)} 80%);mask:linear-gradient(90deg,transparent 58%,#000 62% 75%,transparent 79%,#000 83% 87%,transparent 99%),linear-gradient(#000 13%,transparent 15% 16%,#000 18% 41%,transparent 44% 45%,#000 48%,transparent 82%);mask-composite:intersect;transform:skewX(-24deg);transform-origin:0 0`),
+  window: scene('window', 'window'),
   // 雨丝：长短不一的细斜线，落一截停住
-  rain: both('fall', .4, `background:${svg(100, 100, `<path d='M6 4l-3 13M17 38l-4 17M24 10l-2 8M33 60l-3 14M41 22l-4 18M50 2l-2 9M55 48l-3 13M62 74l-3 12M68 14l-4 19M76 40l-2 9M83 62l-4 17M89 6l-3 13M96 30l-3 14M10 72l-3 13M46 84l-2 10' stroke='#fff6e8' stroke-width='.5' stroke-linecap='round'/>`)} 0 0/60%;mask:linear-gradient(rgb(0 0 0/.7) 20%,transparent 90%)`),
-  // 涟漪：横幅右边散开三圈水纹，越外越淡
-  ripple: both('spread', .45, `background:radial-gradient(circle at 74% 17%,${[[7, .6], [15, .38], [25, .2]].map(([r, a]) => `transparent ${r - .4}%,${L(a)} ${r}%,transparent ${r + .4}%`)});transform-origin:74% 17%`),
+  rain: scene('fall', 'rain'),
+  // 涟漪：横幅右边散开四圈水纹，越外越淡
+  ripple: scene('spread', 'ripple', ';transform-origin:72% 20%'),
   // 星点：疏密不一的点，三颗亮的带十字光
-  stars: both('in', .5, `background:${svg(100, 100, `<path d='M8 6h0M19 14h0M27 4h0M36 19h0M44 9h0M58 5h0M69 21h0M75 9h0M92 15h0M96 4h0M12 45h0M30 55h0M49 40h0M66 50h0M80 42h0M91 58h0M22 72h0M57 70h0' stroke='#fff6e8' stroke-width='.7' stroke-linecap='round'/><path d='M50 21h5M52.500 18.500v5M83 24h7M86.500 20.500v7M64 10h4M66 8v4' stroke='#fff' stroke-width='.35'/>`)};mask:linear-gradient(#000 35%,transparent)`),
+  stars: scene('in', 'stars'),
   // 散景：几团失了焦的大光斑
   bokeh: both('spread', .3, `background:${[[64, 6, 9, .16], [82, 20, 13, .13], [49, 24, 6, .2], [95, 3, 7, .2], [30, 5, 5, .13], [72, 50, 10, .1]].map(d => disc(...d))};transform-origin:74% 17%`),
   // 表盘：以头像为圆心的一大圈刻度，转到位停下
@@ -170,13 +175,14 @@ export const clean = sift(kinds), cleanGuild = sift(guildKinds);
 const each = (ids, f) => `:is(${ids.map(f)})`;
 const who = ids => each(ids, id => `[data-flx-user-id="${id}"]`);
 const row = ids => `button[data-flx^="channel.member-list-item"]:has(${who(ids)})`;
-const voice = ids => `[data-flx="app.voice-participant-item.participant-row.click"]:has(${each(ids, id => `[src*="/${id}/"]`)})`;
-const dm = '[data-flx^="channel.direct-message.dm-list-item"][data-flx$="navigate-to"]', chat = ids => `${dm}:has([data-flx="ui.status-aware-avatar.avatar"]${who(ids)})`;
+const voice = ids => `[data-flx$="participant-row.click"]:has(${each(ids, id => `[src*="/${id}/"]`)})`;
+const dm = '[data-flx*="dm-list-item"][data-flx$="navigate-to"]', chat = ids => `${dm}:has([data-flx="ui.status-aware-avatar.avatar"]${who(ids)})`;
 const profile = ids => `${card}:has(:is(header,[data-flx$="sheet-content.avatar-container"]) ${who(ids)})`;
 const said = ids => `${each(ids, id => `[data-user-id="${id}"]`)}[data-flx^="channel.message-username"]`;
 const heading = ':is([data-flx$="name-button.display-name-click"],[data-flx$="profile-modal.user-info.span"],[data-flx$="sheet-content.username"])', title = ids => `${profile(ids)} ${heading}`;
 // 名字出现的地方：聊天、成员名单、语音列表、通话画面、私聊列表、资料卡。认头像的四处写在一起，每多一个人只多一个用户号
 const member = 'button[data-flx^="channel.member-list-item"]', tile = '[data-flx$="cursor-pointer.tile-click"]', spoken = '[data-flx^="app.voice-participant-item.participant-name"]';
+const pocket = '[data-flx$="mobile-member-list-item.member-list-item"]'; // 手机宽度的成员名单
 const named = ids => `:is(${said(ids)},:is(${member},${tile},${dm},${card}):has(${who(ids)}:is(${member} *,${tile} *,${dm} [data-flx="ui.status-aware-avatar.avatar"],header *,[data-flx$="sheet-content.avatar-container"] *)) :is([data-flx="channel.member-list-item.name"],[data-flx$="participant-name-text"],[data-flx*="dm-item-name-text"],${heading}),${voice(ids)} ${spoken})`;
 
 // 所有人的打扮：people 是 [用户号, 选项] 一对一对，guilds 是 [社区号, 标签和身份组] 一对一对。
@@ -195,7 +201,8 @@ export function css(people, guilds = []) {
     ...wear('effect', stage, { ...effects, ...sets }, (ids, k) => (has(effects, k) ? `${profile(ids)}{${effects[k]}}` : setEffect(ids, k))),
     ...wear('border', ids => `${profile(ids)}::after{content:"";position:absolute;z-index:2;inset:0;border-radius:inherit;pointer-events:none}`, borders, (ids, k) => `${profile(ids)}::after{${borders[k]}}`),
     ...guilds.flatMap(([id, g]) => [...(g.roles || []).map(r => role(id, r)), g.over && people.some(([, look]) => look.name) && over(id, g.roles)]),
-    people.some(([, look]) => look.name) && 'html.theme-light{--bb-l:min(l,.55)}',
+    // 资料卡的名字，行高装不下 y、g 的尾巴，加高一点
+    people.some(([, look]) => look.name) && `html.theme-light{--bb-l:min(l,.55)}${card} ${heading}{max-height:none;line-height:1.5;margin-block:-3px}`,
     ...worn('name', sets, setName, look => look.name?.style),
     ...people.flatMap(([id, look]) => [has(styles, look.name?.style) && name(id, look.name), look.card && colors(id, look.card)]),
     ...guilds.map(([id, g]) => { const ids = people.filter(([, look]) => look.tag === id).map(([who]) => who); return g.tag && ids.length && tag(ids, g.tag); }),
@@ -203,7 +210,7 @@ export function css(people, guilds = []) {
 }
 // 小到 16px 的头像不画框。--bb-frame 给 ../app.js 的通话页读
 const big = '&:not([data-flx-size="16"])::after', loud = '&[class*="Speaking"]::after,[class*="Speaking"] &::after';
-const bars = ids => `:is(:is(${member},${dm}):has(${who(ids)}:is(${member} *,[data-flx="ui.status-aware-avatar.avatar"])),${voice(ids)})`;
+const bars = ids => `:is(:is(${member},${pocket},${dm}):has(${who(ids)}:is(${member} *,[data-flx="ui.status-aware-avatar.avatar"])),${voice(ids)})`;
 const framed = ids => `${who(ids)}{${big}{content:"";position:absolute;inset:-3px;box-sizing:border-box;border-radius:50%;pointer-events:none;opacity:.7;transition:opacity .15s ease-out,box-shadow .15s ease-out}${loud}{opacity:1}}`;
 const frame = (ids, k) => `${who(ids)}{--bb-frame:${k};${big}{${frames[k]}}${k === 'pulse' ? `${loud}{box-shadow:0 0 10px 2px ${T(.35)}}` : ''}}`;
 const layers = `&::before,& ${banner}::before,& ${banner}::after`;
@@ -217,38 +224,52 @@ html.reduced-motion &::before,html.reduced-motion & ${banner}::before,html.reduc
 const name = (id, { style, font, a, b }) => `${named([id])}{--bb-a:${ink(a)};--bb-b:${ink(b)};--bb-under:${b};${fonts[font] && `font-family:${fonts[font]}!important;`}${styles[style]}}`;
 // 颜色只在最上面的一条，卡片别的地方是各主题自己的底，所以换什么颜色字都看得清
 const colors = (id, { a, b }) => `${profile([id])}{--bb-p:${a};--bb-q:${b};& ${banner}{border-top:5px solid;border-image:linear-gradient(90deg,${a},${b}) 1}}`;
-const tag = (ids, { text, mark, color }) => `:is(${[said(ids), `${row(ids)} [data-flx="channel.member-list-item.name-container"]`, `${voice(ids)} [data-flx^="app.voice-participant-item.participant-name"]`, `${chat(ids)} [data-flx^="channel.direct-message.dm-list-item.dm-item-name"]:not([data-flx*="name-text"])`, title(ids)]})::after{content:"${text}";display:inline-block;flex:none;margin-inline-start:6px;padding:0 5px 0 17px;border-radius:4px;background:${svg(12, 12, `<path d='${badges[mark]}' fill='${color}'/>`)} 4px 50%/10px 10px no-repeat,rgb(128 132 142/.22);color:var(--text-tertiary,#a9aeb8);font:600 11px/16px Inter,system-ui,sans-serif;vertical-align:.1em;text-shadow:none;-webkit-text-stroke:0;-webkit-text-fill-color:currentColor}`;
+// --bb-tag 是标签最多占多宽，looks.css 里用
+const tag = (ids, { text, mark, color }) => `:is(${[said(ids), `${row(ids)} [data-flx="channel.member-list-item.name-container"]`, `${voice(ids)} [data-flx^="app.voice-participant-item.participant-name"]`, `${chat(ids)} [data-flx^="channel.direct-message.dm-list-item.dm-item-name"]:not([data-flx*="name-text"])`, title(ids)]}){--bb-tag:${28 + 12 * text.length}px;&::after{content:"${text}";display:inline-block;flex:none;margin-inline-start:6px;padding:0 5px 0 17px;border-radius:4px;background:${svg(12, 12, `<path d='${badges[mark]}' fill='${color}'/>`)} 4px 50%/10px 10px no-repeat,rgb(128 132 142/.22);color:var(--text-tertiary,#a9aeb8);font:600 11px/16px Inter,system-ui,sans-serif;vertical-align:.1em;text-shadow:none;-webkit-text-stroke:0;-webkit-text-fill-color:currentColor}}`;
 // 渐变身份组：按社区和身份组现在的颜色认。没有 !important，所以有名字样式的人，用自己的
-const triple = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join(', '); // #RRGGBB 换成 Fluxer 写在页面上的样子
 const spot = (guild, q) => `:is([data-guild-id="${guild}"][data-flx^="channel.message-username"]${q},${member}:has([data-flx-guild-id="${guild}"]) [data-flx="channel.member-list-item.name"]${q})`;
 const tinted = (guild, a) => spot(guild, `[style*="rgb(${triple(a)})"]`), shade = ({ a, b, c }) => `linear-gradient(90deg,${[a, b, c].filter(Boolean).map(ink)})`;
 const role = (guild, r) => `${tinted(guild, r.a)}{background-image:${shade(r)};background-clip:text;-webkit-text-fill-color:transparent}`;
-// 身份组优先的社区：字的颜色换回身份组的，字体、描边、错开的影子和底下那一笔留着，颜色跟着身份组走。没有身份组颜色的人不变
-const over = (guild, roles = []) => [`${spot(guild, '[style*="color"]')}{--bb-fill:none!important;--bb-text:currentColor!important;--bb-line:currentColor!important;${['a', 'b', 'under'].map(k => `--bb-${k}:color-mix(in srgb,currentColor 45%,transparent)!important`).join(';')}}`,
+// 身份组优先的社区：字的颜色换回身份组的，字体和描边留着，颜色跟着身份组走。没有身份组颜色的人不变
+const over = (guild, roles = []) => [`${spot(guild, '[style*="color"]')}{--bb-fill:none!important;--bb-text:currentColor!important;${['a', 'b', 'under'].map(k => `--bb-${k}:color-mix(in srgb,currentColor 45%,transparent)!important`).join(';')}}`,
   ...roles.map(r => `${tinted(guild, r.a)}{--bb-fill:${shade(r)}!important;--bb-text:transparent!important;--bb-cast:none!important}`)].join('\n');
 
 // ---------- 套系的样式 ----------
-// 头像框分两层：back 在头像后面（under）或者是一层单色的笔触，front 压在头像上。鼠标放上去、轮到说话时动一次。
-// 顶栏里的头像只有 4px 的余地，画不下，所以那里不画
+// 鼠标放上去，或者这个人在说话
+const hot = `:is(:hover,[class*="Speaking"],:is(button,${dm}):hover *,[class*="Speaking"] *)`;
+// 头像框两层：::after 是一张圆孔正好套住头像的插画，画到头像外面去；::before 是叠在上面的光，围着头像一圈，加上插画里会亮的几处。
+// 光平时只有 rest 那么亮。知道音量的页面写 --bb-level（0 到 1），光跟着真声音走；Fluxer 只知道“在说话”，光就一呼一吸。
+// 顶栏里的头像只有 4px 的余地，画不下，所以那里不画。
+// 头像右下角有在线状态的圆点时，插画挖个洞让开它；圆点再提到最上面，说话的光盖不住它，手机在线的长圆点也露得全
+const dot = '[data-flx="ui.base-avatar.status-container"]';
 const setFrame = (ids, k) => {
-  const { frame: { under, back, front, from }, ink, paper, ease, time } = sets[k], hot = `:is(:hover,[class*="Speaking"],:is(button,${dm}):hover *,[class*="Speaking"] *)`;
-  return `@keyframes bb-${k}-back{0%{${from[0]}}}@keyframes bb-${k}-front{0%{${from[1]}}}
-${who(ids)}{--bb-frame:${k};isolation:isolate;&:not([data-flx-size="16"],[data-flx^="channel.channel-header"] *){&::before,&::after{content:"";position:absolute;inset:-30%;pointer-events:none;background:center/100% no-repeat}&::before{${under ? `z-index:-1;background-image:${back}` : `background:${paper};mask:${back} center/100%`}}&::after{background-image:${front}}${under ? '' : `html.theme-light &::before{background:${ink}}`}
-@media(prefers-reduced-motion:no-preference){html:not(.reduced-motion) &${hot}{&::before{animation:bb-${k}-back ${time}s ${ease}}&::after{animation:bb-${k}-front ${time}s ${ease}}}}}}`;
+  const { inset, rest, glow, other = glow, spots } = sets[k].frame, whole = 1 + inset / 50, edge = 100 / whole, stop = (o, d) => `rgb(0 0 0/${o}) ${Math.min(edge + d, 100).toFixed(1)}%`;
+  const lit = spots.map(([x, y, r, c]) => `radial-gradient(${r}% ${r}% at ${x}% ${y}%,${c} 40%,transparent)`), shape = spots.map(([x, y, r]) => `radial-gradient(${r}% ${r}% at ${x}% ${y}%,#000 12%,rgb(0 0 0/.4) 45%,transparent)`);
+  const hole = (at, r) => `mask:radial-gradient(${[r, r].map(n => `${(n / whole).toFixed(1)}%`).join(' ')} at ${[at, at].map(n => `${((inset + n) / whole).toFixed(1)}%`).join(' ')},transparent 96%,#000)`;
+  return `${who(ids)}{--bb-frame:${k};isolation:isolate;&:not([data-flx-size="16"],[data-flx^="channel.channel-header"] *){&::before,&::after{content:"";position:absolute;inset:-${inset}%;pointer-events:none}
+&::after{z-index:1;background:${tools.art('frame-' + k)} center/100% no-repeat}html.theme-light &::after{filter:drop-shadow(0 0 1px rgb(0 0 0/.5))}&:has(${dot})::after{${hole(86, 22)}}${card} &:has(${dot})::after{${hole(84.5, 14)}}& ${dot}{z-index:3}
+&::before{z-index:2;mix-blend-mode:screen;opacity:calc(${rest} + ${+(1 - rest).toFixed(2)}*var(--bb-level,0));background:${lit},linear-gradient(90deg,${glow} 40%,${other} 60%);mask:${shape},radial-gradient(closest-side,${[stop(0, -7), stop(.9, 0), stop(.42, 7), stop(.14, 16), stop(0, 29)]})}
+&${hot}:not([style*="--bb-level"])::before{opacity:1}
+@media(prefers-reduced-motion:no-preference){html:not(.reduced-motion) &{&::before{transition:opacity .16s ease-out}&:is([class*="Speaking"],[class*="Speaking"] *):not([style*="--bb-level"])::before{animation:bb-breath .9s ease-in-out infinite alternate}}}}}
+@keyframes bb-breath{0%{opacity:${+(rest + (1 - rest) * .3).toFixed(2)}}}`;
 };
-// 状态文字长到压在铭牌的画上时，字的下面垫一层名单的底色，字才看得清。底色只有字那么宽，没碰到画就看不出来
-const under = `${member} [data-flx="channel.compact-member-custom-status.text"]{background:color-mix(in srgb,var(--background-secondary-lighter) var(--bb-s,0%),transparent)}`;
-const setPlate = (ids, k) => {
-  const { top, dark, light, badge } = sets[k].plate, put = art => `background-image:${top ? 'var(--bb-t),' : ''}${art}`;
-  return `${bars(ids)}{--bb-s:80%;--bb-c:${triple(badge)};${top ? `--bb-t:${top};` : ''}${put(dark)};${right}${light ? `html.theme-light &{${put(light)}}` : ''}}`;
+// 成员名单的状态和私聊右边的时间，字下面垫一层底色，字才看得清。底色只有字那么宽。时间总在画上；状态到画前面就截断了，垫的只是玻璃的底色
+const under = `:is(${member} [data-flx="channel.compact-member-custom-status.text"],${dm} [data-flx*="dm-item-timestamp"]){border-radius:3px;background:color-mix(in srgb,var(--background-secondary-lighter) var(--bb-s,0%),transparent)}`;
+// 铭牌是几层叠起来的：layers 从上往下写，每层是 [图, 位置, 大小]，大小写 'tall' 的和铭牌一样高
+const glass = k => {
+  const { wide, rim, layers } = sets[k].plate, each = (i, none) => layers.map(l => (l[i] === 'tall' ? `auto ${tall}` : l[i] || none));
+  return `${reach(wide)}background-image:${each(0)};background-position:${each(1, '0 0')};background-size:${each(2, 'auto')};background-repeat:no-repeat;${rim ? `box-shadow:inset 0 0 0 1px ${rim};` : ''}`;
 };
+// 套系的铭牌在浅色界面里也是深色玻璃，所以那一行的字换成浅的。--bb-glass 告诉名字样式：这里用深色界面的那份颜色
+const setPlate = (ids, k) => `${bars(ids)}{--bb-s:80%;--bb-c:${triple(sets[k].plate.badge)};${glass(k)}html.theme-light &{--text-primary:#f3f4f6;--text-secondary:#c3c7ce;--text-tertiary:#a4a9b2;--text-primary-muted:#c3c7ce;--text-tertiary-muted:#a4a9b2;--surface-interactive-selected-color:#f3f4f6;--background-secondary-lighter:#17181c;color:var(--text-secondary);--bb-l:max(l,.62);--bb-glass: ;}}`;
+// 特效三层：far 是横幅上的景，near 是景前面动的东西；base 是同一张景铺在卡片底上，和横幅对齐，往下淡出去，所以横幅下面没有一道硬边。浅色卡片底上不铺，横幅自己淡出去。from 是动之前的样子，then 是半路上的几个样子
 const setEffect = (ids, k) => {
-  const { effect: e, ease, time } = sets[k], coat = part => `{background:${e[part]} 0 0/100% no-repeat;animation:bb-${k}-${part} ${time}s ${ease} backwards}`;
-  return `${['far', 'near', 'base'].map((part, i) => `@keyframes bb-${k}-${part}{0%{${e.from[i]}}}`).join('')}
-${profile(ids)}{&::before{opacity:.5}&::before${coat('base')}& ${banner}::before${coat('far')}& ${banner}::after${coat('near')}}`;
+  const { effect: { far, near }, ease, time } = sets[k], effect = { base: { css: `background:${tools.art('scene-' + k)} 0 0/100% auto no-repeat`, from: 'opacity:0', time: far.time }, far, near }, parts = Object.keys(effect);
+  const coat = part => `{${effect[part].css};animation:bb-${k}-${part} ${effect[part].time || time}s ${effect[part].ease || ease} backwards}`;
+  return `${parts.map(part => `@keyframes bb-${k}-${part}{0%{${effect[part].from}}${effect[part].then || ''}}`).join('')}
+${profile(ids)}{&::before${coat('base')}&::before{mask:linear-gradient(#000 38%,transparent 66%)}& ${banner}{mask:linear-gradient(#000 calc(100% - 3px),transparent calc(100% - 1px))}& ${banner}::before${coat('far')}& ${banner}::after${coat('near')}html.theme-light &{&::before{display:none}& ${banner}{mask:linear-gradient(#000 45%,transparent)}}}`;
 };
 const setName = (ids, k) => {
-  const { font, css, dark, light, shadow, line: [color, art, height] } = sets[k].title;
-  const fill = c => (c[0] === '#' ? `--bb-f:none;--bb-x:${c};` : `--bb-f:${c};--bb-x:transparent;`), cast = shadow ? `text-shadow:var(--bb-cast,${shadow.replace(/#\w{6}/g, c => `var(--bb-a,${c})`)});` : '';
-  return `${named(ids)}{position:relative;isolation:isolate;font-family:${font}!important;${css}${fill(dark)}${cast}${paint('var(--bb-f)', 'var(--bb-x)')}html.theme-light &{${fill(light)}}&::before{content:"";position:absolute;z-index:-1;inset:auto 0 0;height:${height};background:var(--bb-line,${color});mask:${art} 0/100% 100%}}`;
+  const { font, css, dark, light, hot: glow } = sets[k].title;
+  return `${named(ids)}{font-family:${font}!important;${css}--bb-f:${dark};${paint('var(--bb-f)')}html.theme-light &{--bb-d:var(--bb-glass) ${dark};--bb-f:var(--bb-d,${light})}&${hot}{filter:var(--bb-cast,${glow})}}`;
 };

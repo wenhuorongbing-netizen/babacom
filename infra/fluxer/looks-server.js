@@ -3,11 +3,11 @@
 import fs from 'fs';
 import { clean, cleanGuild, css, known, guildKnown, icons, number, add } from 'looks.js';
 // 四套风格，一套一个文件。去掉一套，见 looks.js
-import anime from 'sets/anime.js';
-import cool from 'sets/cool.js';
-import neon from 'sets/neon.js';
 import sakura from 'sets/sakura.js';
-add('anime', anime); add('cool', cool); add('neon', neon); add('sakura', sakura);
+import astral from 'sets/astral.js';
+import neon from 'sets/neon.js';
+import dossier from 'sets/dossier.js';
+add('sakura', sakura); add('astral', astral); add('neon', neon); add('dossier', dossier);
 const dir = '/looks/';
 const read = (name, sift = clean) => { try { return sift(JSON.parse(fs.readFileSync(dir + name, 'utf8'))); } catch { return {}; } };
 const files = shape => fs.readdirSync(dir).filter(name => shape.test(name));
@@ -76,14 +76,16 @@ function all(r) {
 }
 
 // Windows 应用会删掉样式里的 @import。所以在 Fluxer 的公开信息里，把那一行换成样式本身。
-// 出了任何错都原样返回。
+// 应用的页面不在我们的网址上，所以图片的地址要写全。出了任何错都原样返回。
 async function discovery(r) {
   const answer = await r.subrequest('/easy/looks/fluxer', { method: r.method });
   let body = answer.responseText;
   try {
     const info = JSON.parse(body), brand = info.app_public.branding;
+    // Host 是请求方写的，只认像域名的；别的就留着相对网址
+    const host = r.headersIn.Host || '', site = /^[\w.-]+(:\d+)?$/.test(host) ? `https://${host}` : '';
     brand.custom_css = brand.custom_css.replace('@import url("/easy/looks/all.css");', () =>
-      `${fs.readFileSync('/usr/share/nginx/html/easy/looks/looks.css', 'utf8')}\n${everyone()}`);
+      `${fs.readFileSync('/usr/share/nginx/html/easy/looks/looks.css', 'utf8')}\n${everyone().replaceAll('url("/easy/', `url("${site}/easy/`)}`);
     body = JSON.stringify(info);
   } catch {}
   // 内容变了，Fluxer 给的 ETag 和日期就不能再用

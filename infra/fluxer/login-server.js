@@ -5,7 +5,17 @@ import qs from 'querystring';
 
 const env = process.env;
 const issuer = env.FLUXER_SSO_ISSUER, client = env.FLUXER_SSO_CLIENT_ID, secret = env.FLUXER_SSO_CLIENT_SECRET;
-const ready = /^https:\/\/[^/]+\/oidc$/.test(issuer) && client && secret && env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET;
+// login.env 里每一项该长什么样。不对的只往外报名字，不报值：after-upgrade.mjs 靠它说清是哪一项。
+const filled = /^(?!CHANGE_ME$)./;
+const rules = {
+  DISCORD_CLIENT_ID: /^\d{17,20}$/, DISCORD_CLIENT_SECRET: filled,
+  FLUXER_SSO_ENABLED: /^(true|false)$/, FLUXER_SSO_ISSUER: /^https:\/\/[^/]+\/oidc$/,
+  FLUXER_SSO_CLIENT_ID: filled, FLUXER_SSO_CLIENT_SECRET: filled, FLUXER_SSO_ALLOW_PRIVATE_ADDRESSES: /^true$/,
+};
+const names = Object.keys(rules);
+const wrong = names.filter(name => !rules[name].test(env[name] || ''));
+const off = env.FLUXER_SSO_ENABLED === 'false' || names.every(name => !env[name]); // 关掉了，或者没有 login.env
+const ready = !off && !wrong.length;
 const site = ready && issuer.slice(0, -'/oidc'.length);
 const back = `${site}/auth/sso/callback`; // Fluxer 固定的回调地址
 
@@ -99,8 +109,9 @@ function authorize(r) {
 
 async function ask(path, options) {
   const answer = await ngx.fetch(`https://discord.com/api/v10${path}`, options);
-  if (answer.status !== 200) throw new Error(`Discord ${answer.status}`);
-  return answer.json();
+  const body = await answer.json().catch(() => ({}));
+  if (answer.status !== 200) throw { status: answer.status, error: body.error };
+  return body;
 }
 
 // 第二步：Discord 把人送回来，查清楚是谁，再送回 Fluxer。
@@ -126,7 +137,10 @@ async function discord(r) {
     });
     me = await ask('/users/@me', { headers: { Authorization: `Bearer ${token.access_token}` } });
     if (!/^\d{17,20}$/.test(me.id)) throw new Error('no user');
-  } catch {
+  } catch (e) {
+    if (e.error === 'invalid_grant') return page(r, 400, '登录码过期了', '请从登录页重新点一次。');
+    // Discord 不认我们的应用或密钥，等多久都没用，所以不说“等一会儿”。
+    if (e.status === 400 || e.status === 401) return page(r, 500, 'Discord 登录没有设好', '不是你的问题。请先用用户名和密码登录，再告诉管理员。');
     return page(r, 502, '暂时连不上 Discord', '等一会儿再试，或者用用户名和密码登录。');
   }
 
@@ -158,6 +172,6 @@ async function token(r) {
   json(r, 200, { access_token: random(), token_type: 'Bearer', expires_in: 300, id_token: `${text}.${b64(signature)}` });
 }
 
-// 没配好就当这个服务不存在。
-const only = run => r => ready ? run(r) : r.return(404);
+// 没配好或关掉了就不提供登录，只说哪几项不对。
+const only = run => r => ready ? run(r) : json(r, 404, { off, wrong });
 export default { discovery: only(discovery), jwks: only(jwks), authorize: only(authorize), discord: only(discord), token: only(token) };

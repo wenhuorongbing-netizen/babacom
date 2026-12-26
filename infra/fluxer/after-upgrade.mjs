@@ -1,3 +1,4 @@
+// 例外：Discord 登录开着时，trySso() 会发几个 POST，拿假的登录码试密钥，不改东西。其余照下面说的。
 // 升级 Fluxer 后跑一次：node after-upgrade.mjs https://app.beidi.games
 // 只发公开的 GET，不登录。
 import dns from 'node:dns'
@@ -33,13 +34,42 @@ for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.j
 const relay = await get('/easy/play/')
 say(relay.status === 200 && relay.body.includes('"ok":true'), `小程序的中继 ${relay.status} ${relay.body.toString().slice(0, 80)}`)
 
-// Discord 登录：没开就不查。开着时 Fluxer 和登录服务要都在，网址要对得上。
+// Discord 登录：没开就不查，填了一半算没设好。开着时拿假的登录码走一遍，看每一段认不认，只报哪里不对，不打印值。
 const json = async path => { try { return JSON.parse((await get(path)).body.toString()) } catch { return {} } }
 const sso = await json('/api/v1/auth/sso/status')
-say(typeof sso.enabled === 'boolean', `Discord 登录${sso.enabled ? '开着' : '没开'}`)
-if (sso.enabled) {
-  const { issuer } = await json('/oidc/.well-known/openid-configuration')
-  say(issuer === `${site}/oidc`, `登录服务 ${issuer || '没有回答'}`)
+const found = await get('/oidc/.well-known/openid-configuration')
+let oidc = {}
+try { oidc = JSON.parse(found.body.toString()) } catch {}
+const down = await get('/easy/login-down.html')
+say(down.status === 200 && down.body.includes('Discord 登录暂时用不了'), `登录服务停掉时给人看的那一页 ${down.status}`)
+if (typeof sso.enabled !== 'boolean') say(false, 'Discord 登录：Fluxer 没有回答')
+else if (!sso.enabled && (oidc.off || found.status === 404 && !oidc.wrong)) say(true, 'Discord 登录没开') // 后一种是 nginx 里还没有 /oidc/
+else if (oidc.off) say(false, 'Discord 登录：login.env 关了或不见了，Fluxer 还开着。再执行一次 up -d；还这样就是管理后台存过单点登录设置')
+else if (oidc.wrong) say(false, `Discord 登录：login.env 里这几项没填或填错了：${oidc.wrong.join('、')}`)
+else if (!oidc.issuer) say(false, `Discord 登录：登录服务没有回答（${found.status}），看 login 容器和 nginx 的 /oidc/`)
+else if (oidc.issuer !== `${site}/oidc`) say(false, 'Discord 登录：FLUXER_SSO_ISSUER 不是这个网站的网址加 /oidc')
+else if (!sso.enabled) say(false, 'Discord 登录：登录服务好了，Fluxer 没接上。等一分钟再查；还这样就看 compose.override.yaml 的 extra_hosts，和管理后台有没有存过单点登录设置')
+else await trySso()
+
+async function trySso() {
+  say(!sso.enforced, `密码登录${sso.enforced ? '被关了，FLUXER_SSO_ENFORCED 要是 false' : '还能用'}`)
+  const send = (path, init) => fetch(new URL(path, site), { redirect: 'manual', signal: AbortSignal.timeout(30000), ...init })
+  const post = async (path, body) => (await send(`/api/v1/auth/sso/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()
+  try {
+    const start = await post('start', {})
+    if (!start.authorization_url?.startsWith(`${site}/oidc/authorize?`)) return say(false, 'Discord 登录：Fluxer 没把人送到我们的登录服务，看管理后台有没有存过单点登录设置')
+    const sent = await send(start.authorization_url)
+    const to = new URL(sent.headers.get('location') || site)
+    if (sent.status !== 302) return say(false, `Discord 登录：登录服务不收 Fluxer 送来的人（${sent.status}），看管理后台有没有存过单点登录设置`)
+    const back = await send(`/oidc/discord?code=check&state=${to.searchParams.get('state')}`, { headers: { cookie: sent.headers.get('set-cookie').split(';')[0] } })
+    const title = (await back.text()).match(/<h1>(.*?)<\/h1>/)?.[1]
+    say(title === '登录码过期了', title === '登录码过期了' ? 'Discord 认得我们的应用和密钥'
+      : title === 'Discord 登录没有设好' ? 'Discord 登录：Discord 不认 DISCORD_CLIENT_ID 或 DISCORD_CLIENT_SECRET，去 Discord 后台核对，密钥可以重新生成' : `Discord 登录：问不到 Discord（${back.status} ${title || ''}）`)
+    const end = JSON.stringify(await post('complete', { code: 'check', state: start.state, client_binding: start.client_binding }))
+    say(end.includes('INVALID_SSO_AUTHORIZATION_CODE'), end.includes('INVALID_SSO_AUTHORIZATION_CODE') ? 'Fluxer 和登录服务的密钥对得上' : `Discord 登录：Fluxer 换不到身份，多半是管理后台存过别的密钥：${end.slice(0, 160)}`)
+    console.log(`     回调地址查不了，要人在登录页点一次“使用 Discord 继续”。Discord 后台的 Redirects 里应该有：${site}/oidc/discord`)
+    console.log('     自动建号是不是关着也查不了，照 README“自动建号是不是真的关着”在服务器上查一次')
+  } catch (e) { say(false, `Discord 登录：走到一半断了，${e.cause?.code || e.message}`) }
 }
 
 // 2. 字体文件名带哈希，升级后可能换名。看文件头 wOF2，不看状态码，理由同上。
@@ -51,6 +81,10 @@ for (const f of fonts) {
   if (r.status !== 200 || r.body.subarray(0, 4).toString() !== 'wOF2') gone.push(f)
 }
 say(fonts.length > 0 && !gone.length, `字体 ${fonts.length - gone.length}/${fonts.length} ${gone.join(' ')}`)
+// 四套风格的插画，一套四张；素色里六款各一张。同样看文件头。
+const art = [...packs.flatMap(k => ['frame', 'plate', 'scene', 'front'].map(part => `${part}-${k}`)), 'plate-contour', 'plate-beam', 'effect-window', 'effect-rain', 'effect-ripple', 'effect-stars'], lostArt = []
+for (const k of art) if ((await get(`/easy/looks/art/${k}.webp`)).body.subarray(8, 12).toString() !== 'WEBP') lostArt.push(k)
+say(!lostArt.length, `插画 ${art.length - lostArt.length}/${art.length} ${lostArt.join(' ')}`)
 
 // 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）。
 const branding = (await json('/.well-known/fluxer')).app_public?.branding || {}

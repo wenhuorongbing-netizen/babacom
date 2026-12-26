@@ -13,10 +13,11 @@ const paint = () => sheet.replaceSync(css(people, guilds).replaceAll('html:not(.
 
 const hook = (e, flx, data) => { Object.assign(e.dataset, { flx, ...data }); return e; };
 const box = (tag, cls, ...inside) => { const e = el(tag, cls); e.append(...inside); return e; };
-const pic = (who, id, size) => { const e = box('span', 'pic', face(who.split(' ')[0])); e.dataset.flxUserId = id; e.style.setProperty('--s', size + 'px'); return e; };
+const portraits = {}; // 四套的样例头像
+const pic = (who, id, size) => { const e = box('span', 'pic', portraits[who] ? Object.assign(el('img'), { src: `${portraits[who]}.webp`, alt: '' }) : face(who.split(' ')[0])); e.dataset.flxUserId = id; e.style.setProperty('--s', size + 'px'); return e; };
 const called = (id, words, data) => { const e = hook(box('b', 'name', words), 'channel.message-username.sample', { userId: id, ...data }); return e; };
 const said = (who, id, words) => { const p = box('p', '', called(id, who), el('br'), words); return box('div', 'said', pic(who, id, 40), p); };
-const member = (who, id) => hook(box('button', 'row', pic(who, id, 32), hook(box('span', 'names', hook(box('b', '', who), 'channel.member-list-item.name')), 'channel.member-list-item.name-container')), 'channel.member-list-item.button.context-menu');
+const member = (who, id, by = who) => hook(box('button', 'row', pic(by, id, 32), hook(box('span', 'names', hook(box('b', '', who), 'channel.member-list-item.name')), 'channel.member-list-item.name-container')), 'channel.member-list-item.button.context-menu');
 function card(who, id) {
   const top = hook(box('span', 'banner', face(who.split(' ')[0])), 'sample.banner-wrapper.');
   return hook(box('span', 'card', box('header', '', top, pic(who, id, 80)), box('i', '', hook(box('span', '', who), 'sample.name-button.display-name-click'))), 'sample.profile-card-layout.profile-card');
@@ -27,34 +28,28 @@ const cast = Object.keys(looks), who = i => cast[i % cast.length];
 
 /* 社区：标签、渐变身份组、谁的颜色优先 */
 guilds.push(['1', { tag: { text: '开黑', mark: 'peak', color: '#c8a96e' } }], ['2', { tag: { text: 'CHESS', mark: 'cross', color: '#8fb0d8' } }], ['3', { roles: [{ a: '#d9705f', b: '#f0c98a' }, { a: '#5f93d9', b: '#7fe0b8', c: '#b48cf0' }] }], ['4', { over: 'role' }]);
-/* 1 到 4：四套风格。先是元素表，再是用它拼出来的四样，深色和浅色各一份 */
-const curve = e => { // 曲线照浏览器自己算的画，不另外算一遍
-  const run = new Animation(new KeyframeEffect(null, null, { duration: 1000, easing: e, fill: 'both' })), at = t => { run.currentTime = t; return run.effect.getComputedTiming().progress; };
-  return `<svg viewBox="-4 -14 128 68" aria-hidden="true"><path d="M0 40H120M0 0H120"/><path d="M${Array.from({ length: 121 }, (_, i) => `${i} ${(40 - at(i / .12) * 40).toFixed(2)}`).join('L')}"/></svg>`;
+/* 四套动漫风，一套一列，一屏看全；上面是深色界面，下面是浅色界面 */
+bench($('.console'), $('#say'));
+const loud = []; // 跟着测试声亮的头像
+const part = (label, ...inside) => box('figure', '', ...inside, el('figcaption', '', label));
+const online = (who, id, by) => { const row = member(who, id, by); row.firstChild.append(el('i', 'online')); return row; };
+const voices = (who, id) => { const [follow, breath] = [0, 1].map(() => pic(who, id, 40)); loud.push(follow); breath.classList.add('isSpeaking'); return box('div', 'voices', follow, breath, called(id, who)); };
+const column = (k, who, latin, long, words) => {
+  const s = sets[k], id = wear({ frame: k, plate: k, effect: k, name: { style: k } }), hero = pic(who, id, 128); loud.push(hero);
+  const hues = box('p', 'hues', ...Object.entries(s.colors).map(([hex, name]) => { const e = Object.assign(el('i'), { title: `${name} ${hex}` }); e.style.background = hex; return e; }));
+  return box('div', 'look', box('div', 'title', el('h3', '', s.name), el('small', '', latin), hues),
+    part('128px，跟着测试声亮', hero), part('语音 40px，右边是 Fluxer 里说话时', voices(who, id)),
+    part('聊天 32px', ...words.map(w => { const e = said(who, id, w); e.firstChild.style.setProperty('--s', '32px'); return e; })),
+    part('成员名单，下面是长名字', box('div', 'rows', online(who, id), online(long, id, who))), part(`资料卡，点一下再看一遍。${s.move}`, card(who, id)));
 };
-const wall = (k, who, id, shade) => box('div', `wall ${shade}`,
-  box('figure', '', box('div', 'pair', pic(who, id, 120), pic(who, id, 40), pic(who, id, 32)), el('figcaption', '', '头像框 · 120、40、32px')),
-  box('figure', '', card(who, id), el('figcaption', '', '资料卡特效')),
-  box('figure', '', member(who, id), el('figcaption', '', '铭牌，叠着徽章')),
-  box('figure', '', called(id, who), el('figcaption', '', '名字')));
-for (const [i, [k, title, who, badge]] of [['anime', '动漫', '小雨 Rain', 'star'], ['cool', '帅气', 'Kevin 凯', 'slash'], ['neon', '霓虹', '阿哲 Zhe', 'wave'], ['sakura', '樱花日式', '小满 Mandy', 'moon']].entries()) {
-  add(k, (await import(`../../easy/looks/sets/${k}.js`)).default);
-  const s = sets[k], id = wear({ frame: k, plate: k, effect: k, name: { style: k }, badge }), section = box('section', 'set');
-  section.id = k;
-  const colors = box('ul', 'colors', ...Object.entries(s.colors).map(([hex, name]) => { const li = box('li', '', el('i'), el('span', '', name), el('code', '', hex)); li.firstChild.style.background = hex; return li; }));
-  const motifs = box('ul', 'motifs', ...Object.entries(s.motifs).map(([name, art]) => { const li = box('li', '', el('i'), el('span', '', name)); li.firstChild.style.background = `${art} center/78% no-repeat ${s.ink}`; return li; }));
-  const word = called(wear({ name: { style: k } }), who), dot = el('i', 'dot'), move = box('button', 'move', el('span', 'curve', curve(s.ease)), dot, el('small', '', `${s.time} 秒。${s.move}`));
-  Object.assign(move, { type: 'button', title: '再看一遍', onclick: () => dot.animate({ left: ['0%', '100%'] }, { duration: s.time * 1000, easing: s.ease }) });
-  section.append(
-    box('div', 'title', el('b', '', i + 1), el('h2', '', title), el('p', '', s.note)),
-    box('div', 'sheet dark', box('div', '', el('h3', '', `${Object.keys(s.colors).length} 个颜色`), colors), box('div', '', el('h3', '', `${Object.keys(s.motifs).length} 个母题`), motifs),
-      box('div', '', el('h3', '', '字'), word, el('small', '', s.title.say)), box('div', '', el('h3', '', '动法'), move)),
-    box('div', 'walls', wall(k, who, id, 'dark'), wall(k, who, id, 'light')));
-  $('#sets').append(section);
-}
+const cards = [['sakura', '小满 Mandy', 'SAKURA', '春风十里不如你呀小满同学', ['樱花开了，周末去看吗', '我带相机']], ['astral', 'Kevin 凯', 'ASTRAL', '星河滚烫你是人间理想型', ['今晚有流星雨', '十点上线一起看']],
+  ['neon', '阿哲 Zhe', 'NEON', '霓虹街深夜便利店的店长', ['新耳机到货了', '老地方见']], ['dossier', '小雨 Rain', 'DOSSIER', '后勤部夜班值班的调度员', ['作战记录整理好了', '03:20 集合']]];
+for (const [k, who] of cards) portraits[who] = k, add(k, (await import(`../../easy/looks/sets/${k}.js`)).default);
+for (const shade of ['dark', 'light']) $('#sets').append(box('div', `looks long ${shade}`, ...cards.map(c => column(...c))));
+$('#sets').addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; c.classList.add('again'); void c.offsetWidth; c.classList.remove('again'); });
+live.push(() => { for (const e of loud) speak(e, voice.level); });
 
 /* 素色的头像框 */
-bench($('.console'), $('#say'));
 const still = [];
 fill('#frames .dozen', Object.fromEntries(Object.entries(frameNames).map(([k, [name, , note]]) => [k, [name, note]])), (k, i) => {
   const small = pic(who(i), wear({ frame: k }), 40); still.push(small);
