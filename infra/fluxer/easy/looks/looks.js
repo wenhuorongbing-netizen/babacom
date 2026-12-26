@@ -261,7 +261,7 @@ const glass = k => {
   return `${reach(wide)}background-image:${each(0)};background-position:${each(1, '0 0')};background-size:${each(2, 'auto')};background-repeat:no-repeat;${rim ? `box-shadow:inset 0 0 0 1px ${rim};` : ''}`;
 };
 // 套系的铭牌在浅色界面里也是深色玻璃，所以那一行的字换成浅的。--bb-glass 告诉名字样式：这里用深色界面的那份颜色
-const setPlate = (ids, k) => `${bars(ids)}{--bb-s:80%;--bb-c:${triple(sets[k].plate.badge)};${glass(k)}html.theme-light &{--text-primary:#f3f4f6;--text-secondary:#c3c7ce;--text-tertiary:#a4a9b2;--text-primary-muted:#c3c7ce;--text-tertiary-muted:#a4a9b2;--background-secondary-lighter:#17181c;color:var(--text-secondary);--bb-l:max(l,.62);--bb-glass: ;}}`;
+const setPlate = (ids, k) => `${bars(ids)}{--bb-s:80%;--bb-c:${triple(sets[k].plate.badge)};${glass(k)}html.theme-light &{--text-primary:#f3f4f6;--text-secondary:#c3c7ce;--text-tertiary:#a4a9b2;--text-primary-muted:#c3c7ce;--text-tertiary-muted:#a4a9b2;--surface-interactive-selected-color:#f3f4f6;--background-secondary-lighter:#17181c;color:var(--text-secondary);--bb-l:max(l,.62);--bb-glass: ;}}`;
 // 特效三层：far 是横幅上的景，near 是景前面动的东西；base 是同一张景铺在卡片底上，和横幅对齐，往下淡出去，所以横幅下面没有一道硬边。浅色卡片底上不铺，横幅自己淡出去。from 是动之前的样子，then 是半路上的几个样子
 const setEffect = (ids, k) => {
   const { effect: { far, near }, ease, time } = sets[k], effect = { base: { css: `background:${tools.art('scene-' + k)} 0 0/100% auto no-repeat`, from: 'opacity:0', time: far.time }, far, near }, parts = Object.keys(effect);
