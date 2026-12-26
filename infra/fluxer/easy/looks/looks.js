@@ -82,8 +82,8 @@ const limb = 'radial-gradient(220% 220% at 62% 247.5%,', wedge = (...stops) => `
 // 横幅和卡片底上画同样的东西，卡片底上淡一些
 const both = (move, dim, css) => `&::before,& ${banner}::after{${css};animation-name:bb-${move}}&::before{opacity:${dim}}`;
 const disc = (x, y, r, a) => `radial-gradient(circle at ${x}% ${y}%,${L(a * .55)} ${r * .8}%,${L(a)} ${r - .5}%,transparent ${r}%)`;
-// 光是一张画：四样各一张，透明底，和卡片一样宽
-const scene = k => `background:${tools.art('effect-' + k)} 0 0/100% auto no-repeat`;
+// 光是一张画：四样各一张，透明底，和卡片一样宽。光是白的，浅色界面里横幅也常常是浅的，所以先在横幅上垫一层暗
+const scene = (move, k, more = '') => `${both(move, .5, `background:${tools.art('effect-' + k)} 0 0/100% auto no-repeat${more}`)}html.theme-light & ${banner}::before{background:rgb(0 0 0/.3)}`;
 export const effects = {
   // 晨线：卡片的底色从横幅下沿升起来，成一道地平线，光沿着它走到右边停下
   dawn: `& ${banner}::before{background:${limb}#fff 100%,${T(.7)} calc(100% + 1px),${L(.28)} calc(100% + 2px),${L(.1)} 102.5%,transparent 109%);mask:radial-gradient(33% 24% at 67% 27.5%,#000,rgb(0 0 0/.5) 45%,transparent);transform-origin:62% 247.5%;animation-name:bb-dawn}
@@ -91,13 +91,13 @@ export const effects = {
   // 唱片：以头像为圆心的细纹，只有光照到的那一片看得见
   vinyl: both('turn', .16, `background:repeating-radial-gradient(circle at var(--x) var(--y),transparent 0 calc(var(--g)*.35),${L(.28)} calc(var(--g)*.62),transparent calc(var(--g)*.9) var(--g)),${L(.1)};mask:${wedge('transparent 26deg', 'rgb(0 0 0/.35) 44deg', '#000 57deg', 'rgb(0 0 0/.35) 70deg', 'transparent 92deg', 'rgb(0 0 0/.55) 124deg', 'transparent 152deg')},radial-gradient(circle at var(--x) var(--y),#000 24%,transparent 62%),repeating-radial-gradient(circle at var(--x) var(--y),#000 0 calc(var(--g)*6.6),rgb(0 0 0/.25) calc(var(--g)*6.9) calc(var(--g)*7.2),#000 calc(var(--g)*7.5));mask-composite:intersect`),
   // 窗光：一扇窗的光斜着落下来，越往下越淡
-  window: both('window', .5, scene('window')),
+  window: scene('window', 'window'),
   // 雨丝：长短不一的细斜线，落一截停住
-  rain: both('fall', .5, scene('rain')),
+  rain: scene('fall', 'rain'),
   // 涟漪：横幅右边散开四圈水纹，越外越淡
-  ripple: both('spread', .5, `${scene('ripple')};transform-origin:72% 20%`),
+  ripple: scene('spread', 'ripple', ';transform-origin:72% 20%'),
   // 星点：疏密不一的点，三颗亮的带十字光
-  stars: both('in', .5, scene('stars')),
+  stars: scene('in', 'stars'),
   // 散景：几团失了焦的大光斑
   bokeh: both('spread', .3, `background:${[[64, 6, 9, .16], [82, 20, 13, .13], [49, 24, 6, .2], [95, 3, 7, .2], [30, 5, 5, .13], [72, 50, 10, .1]].map(d => disc(...d))};transform-origin:74% 17%`),
   // 表盘：以头像为圆心的一大圈刻度，转到位停下
@@ -239,13 +239,15 @@ const over = (guild, roles = []) => [`${spot(guild, '[style*="color"]')}{--bb-fi
 const hot = `:is(:hover,[class*="Speaking"],:is(button,${dm}):hover *,[class*="Speaking"] *)`;
 // 头像框两层：::after 是一张圆孔正好套住头像的插画，画到头像外面去；::before 是叠在上面的光，围着头像一圈，加上插画里会亮的几处。
 // 光平时只有 rest 那么亮。知道音量的页面写 --bb-level（0 到 1），光跟着真声音走；Fluxer 只知道“在说话”，光就一呼一吸。
-// 顶栏里的头像只有 4px 的余地，画不下，所以那里不画。名单和资料卡里的头像右下角有在线状态的圆点，插画让开它
+// 顶栏里的头像只有 4px 的余地，画不下，所以那里不画。
+// 头像右下角有在线状态的圆点时，插画挖个洞让开它；圆点再提到最上面，说话的光盖不住它，手机在线的长圆点也露得全
+const dot = '[data-flx="ui.base-avatar.status-container"]';
 const setFrame = (ids, k) => {
   const { inset, rest, glow, other = glow, spots } = sets[k].frame, whole = 1 + inset / 50, edge = 100 / whole, stop = (o, d) => `rgb(0 0 0/${o}) ${Math.min(edge + d, 100).toFixed(1)}%`;
   const lit = spots.map(([x, y, r, c]) => `radial-gradient(${r}% ${r}% at ${x}% ${y}%,${c} 40%,transparent)`), shape = spots.map(([x, y, r]) => `radial-gradient(${r}% ${r}% at ${x}% ${y}%,#000 12%,rgb(0 0 0/.4) 45%,transparent)`);
   const hole = (at, r) => `mask:radial-gradient(${[r, r].map(n => `${(n / whole).toFixed(1)}%`).join(' ')} at ${[at, at].map(n => `${((inset + n) / whole).toFixed(1)}%`).join(' ')},transparent 96%,#000)`;
   return `${who(ids)}{--bb-frame:${k};isolation:isolate;&:not([data-flx-size="16"],[data-flx^="channel.channel-header"] *){&::before,&::after{content:"";position:absolute;inset:-${inset}%;pointer-events:none}
-&::after{z-index:1;background:${tools.art('frame-' + k)} center/100% no-repeat}html.theme-light &::after{filter:drop-shadow(0 0 1px rgb(0 0 0/.5))}:is(${member},${dm}) &::after{${hole(86, 22)}}${card} header &::after{${hole(84.5, 14)}}
+&::after{z-index:1;background:${tools.art('frame-' + k)} center/100% no-repeat}html.theme-light &::after{filter:drop-shadow(0 0 1px rgb(0 0 0/.5))}&:has(${dot})::after{${hole(86, 22)}}${card} &:has(${dot})::after{${hole(84.5, 14)}}& ${dot}{z-index:3}
 &::before{z-index:2;mix-blend-mode:screen;opacity:calc(${rest} + ${+(1 - rest).toFixed(2)}*var(--bb-level,0));background:${lit},linear-gradient(90deg,${glow} 40%,${other} 60%);mask:${shape},radial-gradient(closest-side,${[stop(0, -7), stop(.9, 0), stop(.42, 7), stop(.14, 16), stop(0, 29)]})}
 &${hot}:not([style*="--bb-level"])::before{opacity:1}
 @media(prefers-reduced-motion:no-preference){html:not(.reduced-motion) &{&::before{transition:opacity .16s ease-out}&:is([class*="Speaking"],[class*="Speaking"] *):not([style*="--bb-level"])::before{animation:bb-breath .9s ease-in-out infinite alternate}}}}}
@@ -259,13 +261,13 @@ const glass = k => {
   return `${reach(wide)}background-image:${each(0)};background-position:${each(1, '0 0')};background-size:${each(2, 'auto')};background-repeat:no-repeat;${rim ? `box-shadow:inset 0 0 0 1px ${rim};` : ''}`;
 };
 // 套系的铭牌在浅色界面里也是深色玻璃，所以那一行的字换成浅的。--bb-glass 告诉名字样式：这里用深色界面的那份颜色
-const setPlate = (ids, k) => `${bars(ids)}{--bb-s:80%;--bb-c:${triple(sets[k].plate.badge)};${glass(k)}html.theme-light &{--text-primary:#f3f4f6;--text-secondary:#c3c7ce;--text-tertiary:#a4a9b2;--text-primary-muted:#c3c7ce;--text-tertiary-muted:#a4a9b2;--background-secondary-lighter:#17181c;color:var(--text-secondary);--bb-l:max(l,.62);--bb-glass: ;}}`;
-// 特效三层：far 是横幅上的景，near 是景前面动的东西；base 是同一张景铺在卡片底上，和横幅对齐，往下淡出去，所以横幅下面没有一道硬边。from 是动之前的样子，then 是半路上的几个样子
+const setPlate = (ids, k) => `${bars(ids)}{--bb-s:80%;--bb-c:${triple(sets[k].plate.badge)};${glass(k)}html.theme-light &{--text-primary:#f3f4f6;--text-secondary:#c3c7ce;--text-tertiary:#a4a9b2;--text-primary-muted:#c3c7ce;--text-tertiary-muted:#a4a9b2;--surface-interactive-selected-color:#f3f4f6;--background-secondary-lighter:#17181c;color:var(--text-secondary);--bb-l:max(l,.62);--bb-glass: ;}}`;
+// 特效三层：far 是横幅上的景，near 是景前面动的东西；base 是同一张景铺在卡片底上，和横幅对齐，往下淡出去，所以横幅下面没有一道硬边。浅色卡片底上不铺，横幅自己淡出去。from 是动之前的样子，then 是半路上的几个样子
 const setEffect = (ids, k) => {
   const { effect: { far, near }, ease, time } = sets[k], effect = { base: { css: `background:${tools.art('scene-' + k)} 0 0/100% auto no-repeat`, from: 'opacity:0', time: far.time }, far, near }, parts = Object.keys(effect);
   const coat = part => `{${effect[part].css};animation:bb-${k}-${part} ${effect[part].time || time}s ${effect[part].ease || ease} backwards}`;
   return `${parts.map(part => `@keyframes bb-${k}-${part}{0%{${effect[part].from}}${effect[part].then || ''}}`).join('')}
-${profile(ids)}{&::before${coat('base')}&::before{mask:linear-gradient(#000 38%,transparent 66%)}& ${banner}{mask:linear-gradient(#000 calc(100% - 3px),transparent calc(100% - 1px))}& ${banner}::before${coat('far')}& ${banner}::after${coat('near')}html.theme-light &::before{display:none}}`;
+${profile(ids)}{&::before${coat('base')}&::before{mask:linear-gradient(#000 38%,transparent 66%)}& ${banner}{mask:linear-gradient(#000 calc(100% - 3px),transparent calc(100% - 1px))}& ${banner}::before${coat('far')}& ${banner}::after${coat('near')}html.theme-light &{&::before{display:none}& ${banner}{mask:linear-gradient(#000 45%,transparent)}}}`;
 };
 const setName = (ids, k) => {
   const { font, css, dark, light, hot: glow } = sets[k].title;
