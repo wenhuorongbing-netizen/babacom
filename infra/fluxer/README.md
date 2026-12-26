@@ -119,7 +119,7 @@ docker exec web-web-1 nginx -t && docker exec web-web-1 nginx -s reload
 
 ## 检查
 
-`check.sh` 每小时检查一次五个容器、网址、硬盘、内存、Fluxer 和小程序的备份、异地备份、注册数量和中继的证书，结果写到公开的 <https://app.beidi.games/easy/status.txt>，只有 ok 或 bad 和时间。`login` 只在开着 Discord 登录时看；`easy`、`apps`、`login` 没建过的不算问题，所以容器被整个删掉它也不报。备份超过 26 小时算太旧。硬盘剩余低于 4 GB 就先清理，再继续用。
+`check.sh` 每小时检查一次五个容器、网址、硬盘、内存、Fluxer 和小程序的备份、异地备份、注册数量和中继的证书，结果写到公开的 <https://app.beidi.games/easy/status.txt>，只有 ok 或 bad、时间，和管理页要显示的三个数：硬盘剩余、上次备份、小程序存档。`login` 只在开着 Discord 登录时看；`easy`、`apps`、`login` 没建过的不算问题，所以容器被整个删掉它也不报。备份超过 26 小时算太旧。硬盘剩余低于 4 GB 就先清理，再继续用。
 
 立即检查：`/opt/fluxer-trial/check.sh`，有 WARN 时退出码是 1。看上次结果：`journalctl -u fluxer-check -n 20`。
 

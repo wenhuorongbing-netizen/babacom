@@ -25,6 +25,7 @@ jobs:
 
           get "$SITE/_health" >/dev/null || fail "网站打不开"
           status=$(get "$SITE/easy/status.txt") || fail "网站能打开，但读不到服务器的检查结果"
+          status=${status%%$'\n'*} # 下面几行是给管理页看的数
           [[ $status =~ ^(ok|bad)\ ([0-9]{10})$ ]] || fail "服务器的检查结果格式不对"
           age=$(($(date +%s) - BASH_REMATCH[2]))
           [ "${age#-}" -le "$MAX_AGE" ] || fail "服务器的检查停了，上次结果是 $((age / 60)) 分钟前的"
