@@ -250,6 +250,15 @@ test('每一款都有名字和一句说明，没有两款说得一样', () => {
   for (const k of L.packs) assert.ok(L.sets[k].name && L.sets[k].note, k)
 })
 
+test('素色里六款用的画都在，没人穿就不写进样式', () => {
+  const art = look => [...L.css([[JIA, look]]).matchAll(/url\("\/easy\/looks\/art\/([\w-]+\.webp)"\)/g)].map(m => m[1])
+  for (const [kind, ones] of [['plate', ['contour', 'beam']], ['effect', ['window', 'rain', 'ripple', 'stars']]])
+    for (const k of Object.keys(L[kind + 's'])) {
+      assert.deepEqual([...new Set(art({ [kind]: k }))], ones.includes(k) ? [`${kind}-${k}.webp`] : [], k)
+      if (ones.includes(k)) assert.ok(readFileSync(new URL(`easy/looks/art/${kind}-${k}.webp`, import.meta.url)).length < 40000, k)
+    }
+})
+
 test('套系用到的插画都在，Windows 应用里写的是完整网址', async () => {
   for (const k of L.packs) {
     const sheet = L.css([[JIA, { frame: k, plate: k, effect: k }]]), art = [...sheet.matchAll(/url\("\/easy\/looks\/art\/([\w-]+\.webp)"\)/g)].map(m => m[1])

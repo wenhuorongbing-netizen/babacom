@@ -14,7 +14,7 @@ export const packs = ['sakura', 'astral', 'neon', 'dossier'];
 export const sets = {};
 export const add = (k, make) => { sets[k] = make(tools); };
 const triple = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join(', '); // #RRGGBB 换成浏览器写在页面上的样子
-// 写一套用的两样：art/ 里的插画、带透明度的颜色
+// 套系和素色都用的两样：art/ 里的插画、带透明度的颜色
 const tools = {
   art: name => `url("/easy/looks/art/${name}.webp")`, a: (hex, o) => `rgba(${triple(hex)}, ${o})`,
 };
@@ -37,24 +37,24 @@ export const frames = {
 };
 
 // ---------- 铭牌 ----------
-// 整行一层底色，往右亮起来，上沿一条细光。每款是 [颜色, 叠在上面的一层, 那一层多宽]，那一层画成 120×40 格，贴在行的右边。
+// 整行一层底色，往右亮起来，上沿一条细光。每款是 [颜色, 叠在上面的一层, 那一层多宽]，那一层和行一样高，贴在行的右边。
 // 宽是行高的几倍，从画的第一笔量到行的右边。长名字到那里就截断，规则在 looks.css，各款共用。改了画要重新量。
 const lines = (c, body) => svg(120, 40, `<linearGradient id='g' gradientUnits='userSpaceOnUse' x1='30' x2='120'><stop stop-color='rgb(${c})' stop-opacity='0'/><stop offset='1' stop-color='rgb(${c})' stop-opacity='.55'/></linearGradient><g stroke='url(#g)'>${body}</g>`);
 const sage = '168,182,150', gold = '200,169,110', silver = '214,220,230';
 export const plates = {
   titanium: [gold], grey: ['166,172,184'], mist: ['104,142,190'], moss: ['116,160,124'],
-  contour: [sage, lines(sage, `<path d='M120 8c-9-2-17 1-17 7s9 10 17 9M120 2c-15-4-28 2-29 12s15 18 29 17M108 0C92 1 80 7 79 16s14 20 30 24M92 0C76 4 67 10 67 19s10 17 22 21M76 0C62 5 54 12 54 21s6 14 14 19'/>`), 1.7],
+  contour: [sage, tools.art('plate-contour'), 1.2],
   bars: [gold, lines(gold, `<path d='${[2, 4, 3, 7, 11, 6, 9, 14, 8, 12, 5, 9, 4].map((r, i) => `M${64 + i * 4} ${20 - r}v${2 * r}`).join('')}' stroke-width='1.6' stroke-linecap='round'/>`), 1.45],
-  beam: [silver, `linear-gradient(118deg,transparent calc(100% - 66px),rgba(${silver},.3) calc(100% - 65px),transparent calc(100% - 18px))`, '76px'], // 这道光从右边量，多宽和行高无关
+  beam: [silver, tools.art('plate-beam'), 1.3],
 };
 const tall = 'calc(100%*var(--bb-z,1))'; // 画和铭牌一样高；比 --bb-max 宽的画由 --bb-z 缩小
 const right = `background-size:auto ${tall};background-position:100%;background-repeat:no-repeat;`; // 画靠右，不平铺
 // --bb-max 是一行里的画最多做到行高的几倍（looks.css），更宽的画按比例缩小
-const reach = wide => (typeof wide === 'number' ? `--bb-z:min(1,var(--bb-max,9)/${wide});--bb-w:${wide}*var(--bb-z)*var(--bb-h);` : wide ? `--bb-w:${wide};` : '');
+const reach = wide => (wide ? `--bb-z:min(1,var(--bb-max,9)/${wide});--bb-w:${wide}*var(--bb-z)*var(--bb-h);` : '');
 export const sheen = name => {
   if (sets[name]) return glass(name);
   const [c, extra, wide] = plates[name];
-  return `${reach(wide)}background-image:${extra ? extra + ',' : ''}linear-gradient(rgba(${c},.22) 1px,transparent 1px),linear-gradient(90deg,rgba(${c},.07),rgba(${c},.24));${extra?.startsWith('url') ? right : ''}`;
+  return `${reach(wide)}background-image:${extra ? extra + ',' : ''}linear-gradient(rgba(${c},.22) 1px,transparent 1px),linear-gradient(90deg,rgba(${c},.07),rgba(${c},.24));${extra ? right : ''}`;
 };
 
 // ---------- 徽章 ----------
@@ -82,6 +82,8 @@ const limb = 'radial-gradient(220% 220% at 62% 247.5%,', wedge = (...stops) => `
 // 横幅和卡片底上画同样的东西，卡片底上淡一些
 const both = (move, dim, css) => `&::before,& ${banner}::after{${css};animation-name:bb-${move}}&::before{opacity:${dim}}`;
 const disc = (x, y, r, a) => `radial-gradient(circle at ${x}% ${y}%,${L(a * .55)} ${r * .8}%,${L(a)} ${r - .5}%,transparent ${r}%)`;
+// 光是一张画：四样各一张，透明底，和卡片一样宽
+const scene = k => `background:${tools.art('effect-' + k)} 0 0/100% auto no-repeat`;
 export const effects = {
   // 晨线：卡片的底色从横幅下沿升起来，成一道地平线，光沿着它走到右边停下
   dawn: `& ${banner}::before{background:${limb}#fff 100%,${T(.7)} calc(100% + 1px),${L(.28)} calc(100% + 2px),${L(.1)} 102.5%,transparent 109%);mask:radial-gradient(33% 24% at 67% 27.5%,#000,rgb(0 0 0/.5) 45%,transparent);transform-origin:62% 247.5%;animation-name:bb-dawn}
@@ -89,13 +91,13 @@ export const effects = {
   // 唱片：以头像为圆心的细纹，只有光照到的那一片看得见
   vinyl: both('turn', .16, `background:repeating-radial-gradient(circle at var(--x) var(--y),transparent 0 calc(var(--g)*.35),${L(.28)} calc(var(--g)*.62),transparent calc(var(--g)*.9) var(--g)),${L(.1)};mask:${wedge('transparent 26deg', 'rgb(0 0 0/.35) 44deg', '#000 57deg', 'rgb(0 0 0/.35) 70deg', 'transparent 92deg', 'rgb(0 0 0/.55) 124deg', 'transparent 152deg')},radial-gradient(circle at var(--x) var(--y),#000 24%,transparent 62%),repeating-radial-gradient(circle at var(--x) var(--y),#000 0 calc(var(--g)*6.6),rgb(0 0 0/.25) calc(var(--g)*6.9) calc(var(--g)*7.2),#000 calc(var(--g)*7.5));mask-composite:intersect`),
   // 窗光：一扇窗的光斜着落下来，越往下越淡
-  window: both('window', .36, `background:linear-gradient(${L(.16)},${L(.11)} 35%,${L(.05)} 80%);mask:linear-gradient(90deg,transparent 58%,#000 62% 75%,transparent 79%,#000 83% 87%,transparent 99%),linear-gradient(#000 13%,transparent 15% 16%,#000 18% 41%,transparent 44% 45%,#000 48%,transparent 82%);mask-composite:intersect;transform:skewX(-24deg);transform-origin:0 0`),
+  window: both('window', .5, scene('window')),
   // 雨丝：长短不一的细斜线，落一截停住
-  rain: both('fall', .4, `background:${svg(100, 100, `<path d='M6 4l-3 13M17 38l-4 17M24 10l-2 8M33 60l-3 14M41 22l-4 18M50 2l-2 9M55 48l-3 13M62 74l-3 12M68 14l-4 19M76 40l-2 9M83 62l-4 17M89 6l-3 13M96 30l-3 14M10 72l-3 13M46 84l-2 10' stroke='#fff6e8' stroke-width='.5' stroke-linecap='round'/>`)} 0 0/60%;mask:linear-gradient(rgb(0 0 0/.7) 20%,transparent 90%)`),
-  // 涟漪：横幅右边散开三圈水纹，越外越淡
-  ripple: both('spread', .45, `background:radial-gradient(circle at 74% 17%,${[[7, .6], [15, .38], [25, .2]].map(([r, a]) => `transparent ${r - .4}%,${L(a)} ${r}%,transparent ${r + .4}%`)});transform-origin:74% 17%`),
+  rain: both('fall', .5, scene('rain')),
+  // 涟漪：横幅右边散开四圈水纹，越外越淡
+  ripple: both('spread', .5, `${scene('ripple')};transform-origin:72% 20%`),
   // 星点：疏密不一的点，三颗亮的带十字光
-  stars: both('in', .5, `background:${svg(100, 100, `<path d='M8 6h0M19 14h0M27 4h0M36 19h0M44 9h0M58 5h0M69 21h0M75 9h0M92 15h0M96 4h0M12 45h0M30 55h0M49 40h0M66 50h0M80 42h0M91 58h0M22 72h0M57 70h0' stroke='#fff6e8' stroke-width='.7' stroke-linecap='round'/><path d='M50 21h5M52.500 18.500v5M83 24h7M86.500 20.500v7M64 10h4M66 8v4' stroke='#fff' stroke-width='.35'/>`)};mask:linear-gradient(#000 35%,transparent)`),
+  stars: both('in', .5, scene('stars')),
   // 散景：几团失了焦的大光斑
   bokeh: both('spread', .3, `background:${[[64, 6, 9, .16], [82, 20, 13, .13], [49, 24, 6, .2], [95, 3, 7, .2], [30, 5, 5, .13], [72, 50, 10, .1]].map(d => disc(...d))};transform-origin:74% 17%`),
   // 表盘：以头像为圆心的一大圈刻度，转到位停下
