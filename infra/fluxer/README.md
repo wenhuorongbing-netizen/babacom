@@ -5,6 +5,7 @@
 | 文件 | 作用 |
 |---|---|
 | `compose.yaml`（不入仓） | [官方发布页](https://github.com/fluxerapp/fluxer/releases)下载的原文件，版本号就在里面 |
+| `backup-offsite.sh`、`fluxer-backup-offsite.*` | 每天把备份加密后传到 R2 |
 | `compose.override.yaml` | 我们和官方不同的设置，另加 coturn（通话连不通时用的中继） |
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
@@ -68,7 +69,7 @@ flowchart LR
 | `babacom-files` | 发出去的图片、文件和头像 |
 | `babacom-uploads` | 还没发出去的临时文件，1 天后自动删除 |
 | `babacom-reports`、`babacom-exports` | 举报证据、个人数据导出 |
-| `babacom-backups` | 留给异地备份，还没启用 |
+| `babacom-backups` | 加密的异地备份 |
 
 密钥 `babacom-fluxer-files` 只能读写前四个桶，不能碰备份桶。朋友上传和下载都经过我们的服务器，不直接连 R2。
 
@@ -104,9 +105,58 @@ docker exec fluxer-trial-fluxer-1 fluxerd ps                         # 各组件
 docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件>                 # 检查备份能否恢复
 ```
 
-每天北京时间 07:00 自动备份，留 3 份，放在数据卷的 `backups/`。备份里有全部密钥，不要外传。**备份不含图片和文件**，它们只在 R2 里有一份。备份和数据在同一块硬盘上，**还没有异地副本**，硬盘坏了会一起丢。手动备份不会自动清理，用完要自己删。
+每天北京时间 07:00 自动备份，留 3 份，放在数据卷的 `backups/`。备份里有 Fluxer 自己生成的密钥和所有消息，不要外传。**备份不含图片和文件**，它们只在 R2 里有一份，丢了以后消息还在，图片打不开。手动备份不会自动清理，用完要自己删。
 
-恢复会覆盖现有数据，步骤见[官方说明](https://docs.fluxer.com/operator/backups/#restore)。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
+恢复会覆盖现有数据，备份之后的消息会丢。先做一次备份，再执行：
+
+```sh
+docker compose -f compose.yaml -f compose.override.yaml stop fluxer
+docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < <备份文件>
+docker compose -f compose.yaml -f compose.override.yaml up -d
+```
+
+[官方说明](https://docs.fluxer.com/operator/backups/#restore)里的容器名是 `fluxer`，我们的是 `fluxer-trial-fluxer-1`，不要照抄。2026-12-22 在同一台服务器的隔离容器里演练过一次：17 秒恢复完，账号和设置的条数与线上一致。
+
+### 异地备份
+
+`backup-offsite.sh` 每天北京时间 07:10 取最新一份备份和当时的配置文件，分别用 `age` 加密，传到 `babacom-backups`，再核对大小。`….tar.zst.age` 是数据，`….config.tar.age` 是配置，里面有 `fluxer.env`、`turnserver.conf`、两份 compose 文件、`easy/`、大家选的打扮 `looks/`、共用的 `nginx.conf` 和备份密钥。加密用的是 Jack 电脑上登录这台服务器的 SSH 公钥，**只有那台电脑上的私钥能解开**。服务器和那台电脑同时坏掉，备份就打不开了。
+
+2026-12-22 已启用。桶里的备份满 30 天自动删除（Cloudflare 桶设置里的 `delete-after-30-days` 规则）。密钥 `babacom-backup-upload` 只能读写这个桶。
+
+换服务器或换密钥时，把密钥按 `<Access Key ID>:<Secret Access Key>` 写成一行，存到 `/opt/fluxer-trial/backup-r2.key`（权限 600），然后：
+
+```sh
+cp fluxer-backup-offsite.* /etc/systemd/system/ && systemctl daemon-reload
+systemctl enable --now fluxer-backup-offsite.timer
+./backup-offsite.sh   # 先手动跑一次
+```
+
+换机器恢复：
+
+1. 新机器装好 Docker、`age` 和 nginx，放行 TCP 80、443 和[文件表](#fluxer-部署)下面列的端口。
+2. 从 R2 下载日期相同的两个 `.age` 文件，在有私钥的电脑上解密，传到新机器的 `/opt/fluxer-trial`，再执行 `tar -xf config.tar`：
+
+   ```sh
+   age -d -i <SSH 私钥> <文件>.tar.zst.age > fluxer.tar.zst
+   age -d -i <SSH 私钥> <文件>.config.tar.age > config.tar
+   ```
+
+3. 改 IP：`fluxer.env` 的 `FLUXER_LIVEKIT_NODE_IP`，`turnserver.conf` 的 `listening-ip`、`relay-ip`、`external-ip`、`allowed-peer-ip`。新机器的 Docker 网关不是 `172.18.0.1` 时，`compose.override.yaml` 和 nginx 里也要改。
+4. 把 `app.beidi.games` 和 `rtc.beidi.games` 的 DNS 指到新机器，申请两张证书，照 `nginx.conf.example` 配好 nginx。解出来的 `nginx.conf` 是整台旧服务器的，只抄 `app`、`rtc` 两段和开头的 `map $http_upgrade $babacom_alpha_connection`；少了这个 map，nginx 起不来。把 `restart-coturn-on-renew.sh` 装到 `/etc/letsencrypt/renewal-hooks/deploy/`。
+5. 恢复并启动：
+
+   ```sh
+   docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < fluxer.tar.zst
+   docker compose -f compose.yaml -f compose.override.yaml up -d
+   ```
+
+6. 备份不含搜索索引：在管理后台打开 Search Index，点 Reindex everything，否则搜不到旧消息。
+7. 用自己的账号登录，看一条旧消息和一张旧图片，再发一条新消息。都行才算恢复成功。
+8. 删掉解密出来的两个文件，再按上面的步骤启用异地备份和每小时检查。
+
+第 1、3、4 步是照配置写的，还没有在新机器上走过。
+
+2026-12-22 演练过：加密的备份经 R2 取回，在 Jack 的电脑上恢复成一个新站，18 秒后正常启动，账号还在。2026-12-23 又用测试数据在本机恢复一次，能用密码登录、看旧消息、发新消息。这次没有测解密，也没有换服务器。2026-12-24 从 R2 取回最新的两份，都能解密，配置那份文件齐全。
 
 升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。[升级说明](https://docs.fluxer.com/operator/upgrades/)
 
