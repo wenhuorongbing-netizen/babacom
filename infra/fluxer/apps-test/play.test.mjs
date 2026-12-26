@@ -444,6 +444,39 @@ test('限制', async () => {
   const many = await Promise.all(Array.from({ length: 80 }, () => post('{')));
   assert.ok(many.some(r => r.status === 429));
 });
+test('聊天里的卡片：看一眼就走，写着谁和谁、轮到谁', async () => {
+  const id = '100000000000000001-card', at = 'room/chess/chess/' + id, look = async n => (await (await fetch(`http://127.0.0.1:${port}/easy/play/${at}?peek&after=${n}`, { headers: { Authorization: 'token-of-carol' } })).text()).split('\n').filter(Boolean).map(l => JSON.parse(l));
+  const a = client('alice', 'chess', 'chess', rules, { rest: '/' + id }), b = client('bob', 'chess', 'chess', rules, { rest: '/' + id });
+  await until(() => a.state && b.state, '都进来');
+  await new Promise(r => setTimeout(r, 2000)); // 同上
+  const { port1, port2 } = new MessageChannel();
+  globalThis.boot = { port: port2, kind: 'room' };
+  await import('../easy/apps/chess/card.js');
+  const cards = ['alice', 'bob', 'carol'].map(name => {
+    const { port1: port, port2: far } = new MessageChannel(), c = { last: 0, port };
+    port.onmessage = ({ data }) => { if (data.join) c.in = true; if (data.say) c.say = data.say; };
+    port1.postMessage({ setup: 'chess', me: { id: '9000' + name } }, [far]);
+    return c;
+  });
+  const says = async want => {
+    for (const c of cards) { await until(() => c.in, '卡片备好'); const lines = await look(c.last); c.last = lines[0].now; c.port.postMessage(lines); }
+    await until(() => cards.every((c, i) => c.say === want[i]), want.join(' / '));
+  };
+  try {
+    await says(['等人来下', '等人来下', '等人来下']);
+    a.act.sit(0); await until(() => b.state.seats[0], 'alice 坐下');
+    b.act.sit(1); await until(() => a.state.seats[1], 'bob 坐下');
+    await says(['ALICE 和 BOB\n轮到你', 'ALICE 和 BOB\n轮到ALICE', 'ALICE 和 BOB\n轮到ALICE']);
+    a.act({ move: 'e2e4', ply: 0 }); await until(() => b.state.line.length, '走一步');
+    assert.equal((await look(2)).length, 2, '只给没看过的');
+    await says(['ALICE 和 BOB\n轮到BOB', 'ALICE 和 BOB\n轮到你', 'ALICE 和 BOB\n轮到BOB']);
+    b.act({ resign: true }); await until(() => a.state.over, '认输');
+    await says(['ALICE 和 BOB\n你赢了', 'ALICE 和 BOB\nALICE赢了', 'ALICE 和 BOB\nALICE赢了']);
+    assert.deepEqual(a.view.here.map(p => p.name).sort(), ['ALICE', 'BOB'], '看一眼的人不算在场');
+    assert.equal((await call(at + '?peek', 'token-of-dave')).status, 403);
+  } finally { delete globalThis.boot; for (const p of [port1, ...cards.map(c => c.port)]) p.close(); }
+});
+
 test('存档：每人一份，后存的不会盖掉先存的', async () => {
   const [a, b, c] = ['alice', 'alice', 'bob'].map(n => client(n, 'list', 'main'));
   assert.equal((await a.sdk.load()).data, null);

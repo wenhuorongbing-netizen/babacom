@@ -57,3 +57,17 @@ main:has(.felt) { --shape: .842; }
     grid: "top" auto "table" auto "low" auto "note" auto "acts" auto "line" minmax(2.7rem, 1fr) / 100%; }
   #table { justify-self: center; width: var(--size); }
 }
+
+/* 老人版：棋盘占满手机的宽，格子才点得准；放不下就往下滚，不缩棋盘 */
+.big .mark { display: none; }
+.big #note { font-size: 1.2rem; font-weight: 600; }
+.big #note.mine { color: var(--accent-titanium); }
+.big .ghost { border-color: transparent; background: none; color: var(--text-primary); text-decoration: underline 2px var(--accent-titanium); text-underline-offset: 6px; }
+.big .ghost:disabled { opacity: .35; }
+@media (max-aspect-ratio: 11/10) {
+  .big body { overflow: hidden auto; }
+  .big main { --size: 100vw; height: auto; padding: .25rem 0; grid: "top" auto "table" auto "note" auto "acts" auto "low" auto / 100%; }
+  .big #line { display: none; }
+  .big :is(.side, #note, #acts) { padding: 0 1rem; }
+  .big #acts { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+}

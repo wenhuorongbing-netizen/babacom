@@ -4,6 +4,7 @@
   "kind": "room",
   "entry": "main.js",
   "style": "style.css",
+  "card": "card.js",
   "choices": {
     "xiangqi": "象棋",
     "chess": "国际象棋"
@@ -12,12 +13,13 @@
   "seats": 2,
   "away": 600,
   "files": {
+    "card.js": "4af7c786bd1e02579c2dcb09f71e9e01a1a0f615616201de9b65df3d64b2321d 912",
     "chess.js": "36b83b4ed90537a91bfc3eea7f90c1acdd8b1f69ee4749d9b534c02f3ebe518b 712",
     "vendor/chess.js": "0fd3d85b712fd650987416ebdc9e85a97406dbc69cb759a2179e96cc7770f16d 107018",
     "look.js": "69151645f0204a42e1e6cab68e78eaf4b0df544f789067558931b83f832db0e1 4818",
-    "main.js": "542d72e3fdfe6929bff0cf3fdfa4fb20ae1efffc1c184f8a8c01560ab20ed627 8476",
+    "main.js": "9dc87b52be2b7e6d116a4d1531dcc5b1ae8af8a92a3c3771046ac8a198427572 10034",
     "rules.js": "a737445fc75f1e09c421bdf86a48ba3e437d65edafb56e4e63178d94e52b57de 3950",
-    "style.css": "f87aa154f78a39fa4d04c1c734432c501decc50af6ef855df1424e9ce87259b7 3897",
+    "style.css": "3d85b47c34f3e5a6f1c8ae10737d01b4f79d2395cab23e0fc9f43d906e073b5d 4722",
     "xiangqi.js": "0ceb5661dd4aafcd16d8db87fe22bcd1cafdab40c2793c0c24ab52665b2b2878 4559"
   }
 }
