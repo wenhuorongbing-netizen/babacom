@@ -19,5 +19,5 @@ BabaCom 是给分布在中国大陆和欧洲的一群朋友用的 Discord 式聊
 
 ## 来源与许可
 
-[`Source/`](Source/README.md) 是 DigoYu 的 Matrix 协议学习笔记，保留作者的原提交 [c7a29ea7](https://github.com/DigoYu/babacom/commit/c7a29ea7fcc629f94aa75190e000c971ea1e5c61) 和署名。笔记是参考，不是部署合同。
+DigoYu 写的 Matrix 协议学习笔记已归档，用 git 标签 `archive/matrix-notes` 查看，作者的原提交是 [c7a29ea7](https://github.com/DigoYu/babacom/commit/c7a29ea7fcc629f94aa75190e000c971ea1e5c61)。
 本仓库没有选择项目 LICENSE。仓库公开不代表可以随意再分发。
