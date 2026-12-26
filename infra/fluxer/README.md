@@ -151,7 +151,7 @@ docker exec -i fluxer-trial-fluxer-1 fluxerd restore --check - < <备份文件> 
 |---|---|---|---|
 | Fluxer：账号、消息、后台设置 | 每天 07:00 | 数据卷的 `backups/` | 3 份 |
 | 小程序的房间和存档 | 每天 07:10 | `/opt/fluxer-trial/apps-backups/` | 3 份 |
-| 上面两样最新的一份，加配置文件 | 小程序的备份一做完 | R2 的 `babacom-backups`，加密 | 30 天，桶的 `delete-after-30-days` 规则删 |
+| 最新的一份 Fluxer 备份，加配置文件 | 每天 07:10 | R2 的 `babacom-backups`，加密 | 30 天，桶的 `delete-after-30-days` 规则删 |
 
 - Fluxer 的备份里有它自己生成的密钥和所有消息，不要外传。手动备份不会自动清理，用完要自己删。
 - **备份不含图片和文件**，它们只在 R2 里有一份，丢了以后消息还在，图片打不开。
@@ -171,7 +171,7 @@ docker compose -f compose.yaml -f compose.override.yaml up -d
 
 ### 异地备份
 
-`backup-offsite.sh` 传三个文件，传完核对大小。`….tar.zst.age` 是 Fluxer 的数据。`….apps.tar.gz.age` 是小程序的房间和存档，还没有小程序备份时不传。`….config.tar.age` 是配置：两份 compose 文件、所有 `.env`、`.conf`、`.js` 和 `.sh`、`easy/`、大家选的打扮 `looks/`、共用的 `nginx.conf` 和备份密钥。不在里面的：`geoip/` 和定时任务。
+`backup-offsite.sh` 传两个文件，传完核对大小。`….tar.zst.age` 是 Fluxer 的数据。`….config.tar.age` 是配置：两份 compose 文件、所有 `.env`、`.conf`、`.js` 和 `.sh`、`easy/`、大家选的打扮 `looks/`、共用的 `nginx.conf` 和备份密钥。不在里面的：小程序的房间和存档、`geoip/` 和定时任务。
 
 用 `age` 加密，钥匙是 Jack 电脑上登录这台服务器的 SSH 公钥，**只有那台电脑上的私钥能解开**。服务器和那台电脑同时坏掉，备份就打不开了。
 
@@ -183,25 +183,24 @@ docker compose -f compose.yaml -f compose.override.yaml up -d
 
 ```sh
 systemctl daemon-reload && systemctl enable --now fluxer-check.timer fluxer-backup-offsite.timer
-systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps -u fluxer-backup-offsite -n 20   # 马上备份一次小程序，再传异地，看结果
+systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps -u fluxer-backup-offsite -n 20   # 马上备份小程序、传异地，看结果
 ```
 
 ### 换机器恢复
 
-第 1、3、4 步和第 5 步里小程序那一半，还没有在新机器上走过。
+第 1、3、4 步还没有在新机器上走过。小程序的房间和存档不在异地，旧机器读不出来就没了；读得出来，就把 `apps-data/` 一起搬过去。
 
 1. 新机器装好 Docker、`age` 和 nginx，放行 TCP 80、443 和[文件表](#fluxer-部署)下面列的端口。
-2. 从 R2 下载名字开头相同的三个 `.age` 文件（没用过小程序的只有两个），在有私钥的电脑上解密，传到新机器的 `/opt/fluxer-trial`，再执行 `tar -xf config.tar`：
+2. 从 R2 下载名字开头相同的两个 `.age` 文件，在有私钥的电脑上解密，传到新机器的 `/opt/fluxer-trial`，再执行 `tar -xf config.tar`：
 
    ```sh
    age -d -i <SSH 私钥> <文件>.tar.zst.age > fluxer.tar.zst
    age -d -i <SSH 私钥> <文件>.config.tar.age > config.tar
-   age -d -i <SSH 私钥> <文件>.apps.tar.gz.age > apps.tar.gz
    ```
 
 3. 改 IP：`fluxer.env` 的 `FLUXER_LIVEKIT_NODE_IP`，`turnserver.conf` 的 `listening-ip`、`relay-ip`、`external-ip`、`allowed-peer-ip`。新机器的 Docker 网关不是 `172.18.0.1` 时，`compose.override.yaml` 和 nginx 里也要改。
 4. 把 `app.beidi.games` 和 `rtc.beidi.games` 的 DNS 指到新机器，申请两张证书，照 `nginx.conf.example` 配好 nginx。解出来的 `nginx.conf` 是整台旧服务器的，只抄 `app`、`rtc` 两段和它们用到的三个 `map`：`$babacom_alpha_connection`、`$fluxer_encoding`、`$fluxer_etag`。少一个，nginx 起不来。把 `restart-coturn-on-renew.sh` 装到 `/etc/letsencrypt/renewal-hooks/deploy/`。
-5. 恢复：`docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < fluxer.tar.zst`，再恢复小程序的存档：`tar --numeric-owner -xpzf apps.tar.gz`，解出 `apps-data/`；没有这个文件就照[上线](#上线)第 2 步建空的。最后 `up -d`。
+5. 恢复：`docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < fluxer.tar.zst`。没有搬来 `apps-data/` 就照[上线](#上线)第 2 步建空的。最后 `up -d`。
 6. 备份不含搜索索引：在管理后台打开 Search Index，点 Reindex everything，否则搜不到旧消息。
 7. 用自己的账号登录，看一条旧消息和一张旧图片，再发一条新消息。都行才算恢复成功。
 8. 删掉解密出来的文件，再[装定时任务](#装定时任务)和[位置数据](docs/voice.md#位置数据)。
