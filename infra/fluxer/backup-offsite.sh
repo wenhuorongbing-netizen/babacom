@@ -19,7 +19,7 @@ trap 'rm -rf "$tmp"' EXIT
 name=$(basename "$src" .tar.zst)
 docker exec "$FLUXER" cat "$src" | age -R backup.pub -o "$tmp/$name.tar.zst.age"
 # 网页和脚本也在里面，换机器时不用去找是哪个分支。status.txt 每小时重写，打包时变了会让 tar 报错，所以不带。
-tar -cf - --exclude='easy/status.txt*' compose.yaml compose.override.yaml fluxer.env turnserver.conf easy.conf looks-server.js looks easy backup-offsite.sh check.sh backup.pub "$KEY_FILE" \
+tar -cf - --exclude='easy/status.txt*' compose.yaml compose.override.yaml *.env *.conf *.js *.sh looks easy backup.pub "$KEY_FILE" \
   -C "$NGINX_DIR" nginx.conf | age -R backup.pub -o "$tmp/$name.config.tar.age"
 
 # 密钥走标准输入，不出现在进程列表里
