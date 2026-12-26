@@ -8,11 +8,11 @@ sha=a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b
 out=$1; pkg=${2:-$here/../../fluxer/.local/webview2/microsoft.web.webview2.$webview2.nupkg}
 csc=/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe
 
-# 包只当压缩文件用：哈希对了才拿出三个 DLL 和许可，别的都不碰。
+# 包只当压缩文件用：哈希对了才拿出三个 DLL、许可和声明，别的都不碰。
 sha256sum -c - <<< "$sha *$pkg"
 mkdir -p "$out"
-unzip -joq "$pkg" lib/net462/Microsoft.Web.WebView2.{Core,WinForms}.dll runtimes/win-x64/native/WebView2Loader.dll LICENSE.txt -d "$out"
-mv "$out/LICENSE.txt" "$out/WebView2-LICENSE.txt"
+unzip -joq "$pkg" lib/net462/Microsoft.Web.WebView2.{Core,WinForms}.dll runtimes/win-x64/native/WebView2Loader.dll {LICENSE,NOTICE}.txt -d "$out"
+for f in LICENSE NOTICE; do mv "$out/$f.txt" "$out/WebView2-$f.txt"; done
 OUT=$(cygpath -w "$out") powershell.exe -NoProfile -Command '
   foreach ($f in "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll") {
     $p = Join-Path $env:OUT $f; $s = Get-AuthenticodeSignature -LiteralPath $p; $who = $s.SignerCertificate.Subject
@@ -36,7 +36,7 @@ MSYS_NO_PATHCONV=1 "$csc" /nologo /target:winexe /platform:x64 /optimize+ /codep
   "$(cygpath -w "$here/Program.cs")"
 rm "$out/BabaCom.ico"
 cd "$out"
-/c/Windows/System32/tar.exe -a -cf BabaCom.zip BabaCom.exe Microsoft.Web.WebView2.{Core,WinForms}.dll WebView2Loader.dll WebView2-LICENSE.txt
+/c/Windows/System32/tar.exe -a -cf BabaCom.zip BabaCom.exe Microsoft.Web.WebView2.{Core,WinForms}.dll WebView2Loader.dll WebView2-{LICENSE,NOTICE}.txt
 
 # 版本、下载页、zip 的哈希和字节数。壳读前两行，下载页全读。
 {
