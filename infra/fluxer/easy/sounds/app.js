@@ -42,17 +42,23 @@ async function play(s, button) {
   const at = room();
   const send = async () => {
     try { await api('POST', `/voice/channels/${at.id}/entrance-sound`, { sound_id: s.id }); } catch (e) {
-      if (e.status !== 429) throw e;
-      sent = Array(TIMES).fill(Date.now());
+      if (e.status === 429) { sent = Array(TIMES).fill(Date.now()); e.words = '放得太勤，别人没听到'; }
+      throw e;
     }
   };
+  let sound, missed;
   if (at?.others.length) {
     sent.push(Date.now());
+    $('#toast').hidden = true;
     draw();
-    send().catch(() => failed(send));
+    // 别人没听到，自己这边也停下，免得以为放出去了
+    send().catch(e => { missed = true; sound?.stop(); draw(); failed(send, e.words); });
   }
-  let sound;
-  try { sound = hear(await fetched(s)); } catch { return failed(async () => hear(await fetched(s))); }
+  try {
+    const buffer = await fetched(s);
+    if (missed) return;
+    sound = hear(buffer);
+  } catch { return failed(async () => hear(await fetched(s))); }
   // 键底下 2px 的进度条，声音多长走多久
   button.classList.add('playing');
   button.now = sound;

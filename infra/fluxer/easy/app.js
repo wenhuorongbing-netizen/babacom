@@ -96,6 +96,12 @@ Object.assign(page, {
   CALL_DELETE: ringing,
   refused,
   VOICE_SERVER_UPDATE: d => call && joinRoom(d),
+  // 音效板和入场音效。服务器按账号发，同一账号的别的页面也收得到，所以只有正在那个频道里的这一页放。挂断时 hangUp 会拿掉它
+  ENTRANCE_SOUND_PLAY(d) {
+    if (!call?.from || d.channel_id !== call.channel || voices.get(call.id)?.deaf) return;
+    const gone = () => sound.remove(), sound = h('audio', { src: new URL(d.url).pathname, autoplay: true, onended: gone, onerror: gone });
+    $('#call').append(sound);
+  },
 });
 
 // ---------- 要显示的聊天 ----------
