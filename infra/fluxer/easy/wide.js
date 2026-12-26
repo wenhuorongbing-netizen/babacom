@@ -36,7 +36,7 @@ async function act(job) {
   busy = true;
   $('#toast').hidden = true;
   draw();
-  try { await job(); } catch (e) { failed(job, e.words); }
+  try { await job(); } catch (e) { e.status || console.error(e); failed(job, e.words); }
   busy = false;
   draw();
 }

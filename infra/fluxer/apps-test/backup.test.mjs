@@ -121,7 +121,7 @@ test('异地备份带上最新的小程序备份，没有也照常，大小不�
   for (const key of ['Wants', 'After']) assert.match(unit, new RegExp(`^${key}=.*fluxer-backup-apps\\.service`, 'm'));
 });
 
-test('每小时的检查：容器停了、小程序备份太旧或没有都要报，旧版不误报', { skip }, () => {
+test('每小时的检查：容器停了、整个没了、小程序备份太旧或没有都要报', { skip }, () => {
   const pack = 'apps-backups/apps-20260101-071000.tar.gz', s = server('check', ['easy', 'apps', 'login']);
   const check = (...warns) => {
     const { status, out } = s.run('check.sh');
@@ -147,9 +147,10 @@ test('每小时的检查：容器停了、小程序备份太旧或没有都要�
   check('最新的小程序备份是空文件');
   s.rm('apps-backups');
   check('找不到小程序备份');
-  // 旧版：没有这三个容器，也没有小程序的数据
-  for (const f of ['apps-data', ...['easy', 'apps', 'login'].map(c => `state/fluxer-trial-${c}-1`)]) s.rm(f);
+  s.rm('apps-data'); // 还没人用过小程序
   check();
-  s.rm('state/fluxer-trial-coturn-1');
-  check('coturn 容器没有运行：查不到');
+  const all = ['coturn', 'easy', 'apps', 'login'];
+  for (const c of all) s.rm(`state/fluxer-trial-${c}-1`);
+  s.put('login.env', 'FLUXER_SSO_ENABLED=true\n');
+  check(...all.map(c => `${c} 容器没有运行：查不到`));
 });
