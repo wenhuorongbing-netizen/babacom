@@ -5,7 +5,7 @@
 /* 名字长到铭牌的画前面就截断，省略号是 Fluxer 自己的。
    --bb-w 是画从行的右边伸进来多宽，由 looks.js 给，没有画的人没有它，下面的 max-width 就不起作用。--bb-h 是行高，--bb-rest 是行里除了名字和画还占掉多宽。
    8 个字以内的名字照旧整个显示：成员名单里画前面只放得下 6 到 7 个字。浏览器认不得 calc-size 时，不分长短都在画前面截断。 */
-button[data-flx^="channel.member-list-item"] { container-type: inline-size; --bb-h: 40px; --bb-rest: 52px; --bb-max: 1.75 } /* 这一栏最窄，画最多 1.75 倍行高，名字才放得下 6 个汉字 */
+button[data-flx^="channel.member-list-item"] { container-type: inline-size; --bb-h: 40px; --bb-rest: 52px; --bb-max: 1.75; --bb-more: 1.2 } /* 这一栏最窄，画最多 1.75 倍行高，名字才放得下 6 个汉字 */
 button[data-flx^="channel.member-list-item"]:has([data-flx$="custom-status.text"]) { --bb-h: 44px }
 [data-flx$="mobile-member-list-item.member-list-item"] { container-type: inline-size; --bb-h: 64px; --bb-rest: 38px } /* 手机宽度的成员名单 */
 [data-flx$="mobile-member-list-item.member-list-item"]:has([data-flx$="custom-status.text"]) { --bb-h: 72px }
@@ -18,5 +18,5 @@ button[data-flx^="channel.member-list-item"]:has([data-flx$="custom-status.text"
   @supports (max-width: calc-size(max-content, size)) { max-width: calc-size(max-content, max(var(--bb-room), (var(--bb-keep, 8.6em) - size) * 9999)) }
 }
 /* 名字下面那一行，私聊的消息预览或者状态，成员名单的状态，不管多长都到画前面为止。没有画的人算出来比整行还宽，等于没限。
-   --bb-w 是在名字那么高的地方量的，画的下半截有的再往左伸一点（星轨最多），所以多让一成 */
-:is([data-flx*="dm-item-subtext"], [data-flx*="dm-item-custom-status"], [data-flx$="member-custom-status.content"]) { max-width: min(100%, 100cqw - var(--bb-rest, 0px) - 1.1*(var(--bb-w, -100cqw))) }
+   --bb-w 是在名字那么高的地方量的，画的下半截有的再往左伸一点（星轨最多），所以多让一成；桌面成员名单的状态更靠下，多让两成 */
+:is([data-flx*="dm-item-subtext"], [data-flx*="dm-item-custom-status"], [data-flx$="member-custom-status.content"]) { max-width: min(100%, 100cqw - var(--bb-rest, 0px) - var(--bb-more, 1.1)*(var(--bb-w, -100cqw))) }
