@@ -181,6 +181,7 @@ const said = ids => `${each(ids, id => `[data-user-id="${id}"]`)}[data-flx^="cha
 const heading = ':is([data-flx$="name-button.display-name-click"],[data-flx$="profile-modal.user-info.span"],[data-flx$="sheet-content.username"])', title = ids => `${profile(ids)} ${heading}`;
 // 名字出现的地方：聊天、成员名单、语音列表、通话画面、私聊列表、资料卡。认头像的四处写在一起，每多一个人只多一个用户号
 const member = 'button[data-flx^="channel.member-list-item"]', tile = '[data-flx$="cursor-pointer.tile-click"]', spoken = '[data-flx^="app.voice-participant-item.participant-name"]';
+const pocket = '[data-flx$="mobile-member-list-item.member-list-item"]'; // 手机宽度的成员名单
 const named = ids => `:is(${said(ids)},:is(${member},${tile},${dm},${card}):has(${who(ids)}:is(${member} *,${tile} *,${dm} [data-flx="ui.status-aware-avatar.avatar"],header *,[data-flx$="sheet-content.avatar-container"] *)) :is([data-flx="channel.member-list-item.name"],[data-flx$="participant-name-text"],[data-flx*="dm-item-name-text"],${heading}),${voice(ids)} ${spoken})`;
 
 // 所有人的打扮：people 是 [用户号, 选项] 一对一对，guilds 是 [社区号, 标签和身份组] 一对一对。
@@ -208,7 +209,7 @@ export function css(people, guilds = []) {
 }
 // 小到 16px 的头像不画框。--bb-frame 给 ../app.js 的通话页读
 const big = '&:not([data-flx-size="16"])::after', loud = '&[class*="Speaking"]::after,[class*="Speaking"] &::after';
-const bars = ids => `:is(:is(${member},${dm}):has(${who(ids)}:is(${member} *,[data-flx="ui.status-aware-avatar.avatar"])),${voice(ids)})`;
+const bars = ids => `:is(:is(${member},${pocket},${dm}):has(${who(ids)}:is(${member} *,[data-flx="ui.status-aware-avatar.avatar"])),${voice(ids)})`;
 const framed = ids => `${who(ids)}{${big}{content:"";position:absolute;inset:-3px;box-sizing:border-box;border-radius:50%;pointer-events:none;opacity:.7;transition:opacity .15s ease-out,box-shadow .15s ease-out}${loud}{opacity:1}}`;
 const frame = (ids, k) => `${who(ids)}{--bb-frame:${k};${big}{${frames[k]}}${k === 'pulse' ? `${loud}{box-shadow:0 0 10px 2px ${T(.35)}}` : ''}}`;
 const layers = `&::before,& ${banner}::before,& ${banner}::after`;
@@ -249,7 +250,7 @@ const setFrame = (ids, k) => {
 @media(prefers-reduced-motion:no-preference){html:not(.reduced-motion) &{&::before{transition:opacity .16s ease-out}&:is([class*="Speaking"],[class*="Speaking"] *):not([style*="--bb-level"])::before{animation:bb-breath .9s ease-in-out infinite alternate}}}}}
 @keyframes bb-breath{0%{opacity:${+(rest + (1 - rest) * .3).toFixed(2)}}}`;
 };
-// 状态文字长到压在铭牌的画上时，字的下面垫一层底色，字才看得清。底色只有字那么宽，没碰到画就看不出来。私聊那行右边的时间总在画上，也垫
+// 成员名单的状态和私聊右边的时间，字下面垫一层底色，字才看得清。底色只有字那么宽。时间总在画上；状态到画前面就截断了，垫的只是玻璃的底色
 const under = `:is(${member} [data-flx="channel.compact-member-custom-status.text"],${dm} [data-flx*="dm-item-timestamp"]){border-radius:3px;background:color-mix(in srgb,var(--background-secondary-lighter) var(--bb-s,0%),transparent)}`;
 // 铭牌是几层叠起来的：layers 从上往下写，每层是 [图, 位置, 大小]，大小写 'tall' 的和铭牌一样高
 const glass = k => {

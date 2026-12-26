@@ -211,22 +211,28 @@ test('样式的括号是成对的，删掉一款就等于没穿', () => {
   assert.deepEqual(L.clean({ frame: '删掉的那一款', plate: 'mist' }), { plate: 'mist' })
 })
 
-test('有画的铭牌都写了画有多宽，长名字靠它截断', () => {
+test('有画的铭牌都写了画有多宽，长名字和名字下面那行靠它截断', () => {
   const plain = Object.keys(L.plates).filter(k => !L.plates[k][1]), shared = readFileSync(new URL('easy/looks/looks.css', import.meta.url), 'utf8')
   for (const plate of [...Object.keys(L.plates), ...L.packs]) assert.equal(/--bb-w:[^;]*\d/.test(L.css([[JIA, { plate }]])), !plain.includes(plate), plate)
   assert.match(shared, /max-width:[^;]*var\(--bb-room\)/)
   assert.match(shared, /--bb-room:[^;]*var\(--bb-w\)/)
-  assert.match(shared, /dm-item-subtext[^{]*\{[^}]*max-width:[^;}]*var\(--bb-w/)
+  for (const line of ['dm-item-subtext', 'dm-item-custom-status', 'member-custom-status.content']) assert.match(shared, new RegExp(`${line}"[^{]*\\{[^}]*max-width:[^;}]*var\\(--bb-w`), line)
 })
 
 // 成员名单一行 248 宽，名字以外占 52。名字样式最宽的一款每个字 17，连省略号 7 个字是 119，所以画不能超过 77
 test('成员名单里每款铭牌的画前面都放得下 6 个汉字', () => {
   const sheet = readFileSync(new URL('easy/looks/looks.css', import.meta.url), 'utf8'), max = +sheet.match(/--bb-max: ([\d.]+)/)[1]
   const room = 248 - sheet.match(/--bb-rest: (\d+)px/)[1] - 7 * 17 // 这一栏宽 248，6 个汉字加省略号每个 17，剩下的才是画的
+  // 375 宽的手机上一行除去内边距是 311，字 16px
+  const [, low, rest] = sheet.match(/mobile-member-list-item\.member-list-item"\] \{[^}]*--bb-h: (\d+)px; --bb-rest: (\d+)px/), [, high] = sheet.match(/mobile-member-list-item\.member-list-item"\]:has[^{]*\{ --bb-h: (\d+)px/)
+  const phoneRoom = 311 - rest - 7 * 16
+  assert.match(sheet, /mobile-member-list-item\.member-name"\][^{]*\{\s*--bb-room/)
   for (const [plate, wide] of [...Object.entries(L.plates).map(([k, v]) => [k, v[2]]), ...L.packs.map(k => [k, L.sets[k].plate.wide])]) {
     if (!wide) continue
     if (typeof wide === 'number') assert.match(L.css([[JIA, { plate }]]), new RegExp(`--bb-z:min\\(1,var\\(--bb-max,9\\)/${wide}\\)`), plate)
     for (const row of [40, 44]) assert.ok((typeof wide === 'number' ? Math.min(wide, max) * row : parseFloat(wide)) <= room, plate)
+    for (const row of [low, high]) assert.ok((typeof wide === 'number' ? wide * row : parseFloat(wide)) <= phoneRoom, plate + ' 手机宽度')
+    assert.match(L.css([[JIA, { plate }]]), /mobile-member-list-item\.member-list-item/, plate)
   }
 })
 
