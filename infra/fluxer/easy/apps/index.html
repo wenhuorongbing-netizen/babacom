@@ -27,6 +27,11 @@
   <label class="room">发到 <select id="where"></select></label>
   <p class="room">频道里会多一条消息，大家点它就能一起玩或者旁观。</p>
   <button id="begin" class="main">开一盘</button>
+  <section id="rooms" aria-label="我开的房间" hidden>
+    <h2 tabindex="-1">我开的房间</h2>
+    <p id="used" role="status"></p>
+    <ul></ul>
+  </section>
 </main>
 <main id="note" hidden><h1></h1><button class="main"></button></main>
 <div id="toast" class="specular" role="alert" hidden><span>没成功</span><button>再试</button></div>

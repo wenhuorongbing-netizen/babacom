@@ -34,6 +34,9 @@ test('备份能恢复，一边写一边打包也行，只留 3 份', { skip: spa
   assert.notEqual((await backup(box)).status, 0, '没有数据要报错');
   const call = await up(path.join(live, 'apps-data'));
   assert.equal((await call('save/list', 'PUT', { version: 0, data: { gold: 7 } })).status, 200);
+  const dead = 'room/list/main/100000000000000001-dead';
+  assert.equal((await call(dead, 'POST', { id: 'one-step', do: 1 })).status, 200);
+  assert.equal((await call(dead, 'DELETE')).status, 204);
   let n = 0, stop = false;
   const work = (async () => { while (!stop) { if ((await call(room, 'POST', { id: 'one-step-' + n, do: 'x'.repeat(3000) })).status === 200) n++; else await new Promise(r => setTimeout(r, 50)); } })();
   while (n < 5) await new Promise(r => setTimeout(r, 10));
@@ -56,6 +59,7 @@ test('备份能恢复，一边写一边打包也行，只留 3 份', { skip: spa
   assert.deepEqual((await (await there('save/list')).json()).data, { gold: 7 });
   const id = 'after-restore', { n: next } = await (await there(room, 'POST', { id, do: 1 })).json();
   assert.ok(next > had && next <= n + 1, `打包时有 ${had} 步，恢复出 ${next - 1} 步，最后有 ${n} 步`);
+  assert.equal((await there(dead, 'POST', { id, do: 1 })).status, 410, '备份以前删掉的，恢复以后还是删掉的');
   const lines = f => fs.readFileSync(path.join(f, 'apps-data', 'rooms', 'list~main~100000000000000001-abc'), 'utf8').split('\n');
   assert.deepEqual(lines(back).slice(0, next), lines(live).slice(0, next), '恢复出来的每一步都和原来一样');
 });
