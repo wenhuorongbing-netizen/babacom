@@ -3,6 +3,7 @@ turnserver.conf
 compose.yaml
 /backup-r2.key
 /looks/
+/geoip/
 /easy/status.txt
 login.env
 .local/

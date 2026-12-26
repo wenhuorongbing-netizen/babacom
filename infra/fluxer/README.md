@@ -256,6 +256,31 @@ Fluxer 只能接一个 OpenID Connect 登录服务，不能直接接 Discord。`
 
 以后加 QQ 或微信要改四处：`authorize` 先给一个让人选的页面，再按选的送去对应的上游；照 `discord` 再写一个回调，用自己的前缀；`login.conf` 加这个回调的地址；`login.env` 加它的密钥。Fluxer 一个账号只能关联一个外部身份，所以同一个人不能既关联 Discord 又关联 QQ，除非到时让登录服务自己记住谁是谁。
 
+## 语音服务器
+
+| 在哪 | 地址 | 说明 |
+|---|---|---|
+| 首尔 | `app.beidi.games` | 主站自带的，查不到位置时用它 |
+| 斯德哥尔摩 | `voice-eu.beidi.games` | 只跑 LiveKit，服务名 `babacom-voice`，设置在那台机器的 `/etc/babacom-voice/livekit.yaml`，里面有密钥 |
+
+频道没有指定区域时，**第一个进来的人离哪台近，整个频道就用哪台**，人走空了再重新选。德国的人和国内的人一起聊，也只用一台。想让某个频道固定用一台，在频道设置里选区域。
+
+位置按 IP 查，数据是 [DB-IP](https://db-ip.com) 的 City Lite（CC BY 4.0），放在 `/opt/fluxer-trial/geoip/city.mmdb`，不入仓，也不在备份里。安装和更新，用 root 执行：
+
+```sh
+cd /opt/fluxer-trial && install -d -m 755 geoip
+curl -fsS https://download.db-ip.com/free/dbip-city-lite-$(date +%Y-%m).mmdb.gz | gunzip > geoip/city.new
+sha1sum geoip/city.new   # 和 https://db-ip.com/db/download/ip-to-city-lite 上 MMDB 的 SHA1 比，一样才往下
+chmod 644 geoip/city.new && mv geoip/city.new geoip/city.mmdb
+docker compose -f compose.yaml -f compose.override.yaml up -d --force-recreate fluxer   # 主站断约 20 秒，通话会断
+```
+
+- 不会自动更新。IP 换地方不常见，一年更新一次就够。
+- 位置在客户端连上网站时查。改完以后要刷新网页，再重新进语音。
+- 装了以后，“登录设备”列表和管理后台会显示大概的城市。
+- 查自己被当成在哪：打开 <https://app.beidi.games/api/v1/ip>。
+- 停用斯德哥尔摩那台：管理后台把 `europe-server-1` 的 Draining 打开。
+
 ## 检查
 
 `https://app.beidi.games/_health` 和 `/api/v1/_health` 都应返回 200。硬盘剩余低于 4 GB 就先清理，再继续用。
