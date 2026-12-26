@@ -89,7 +89,7 @@ export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
     reopen() { port.postMessage({ reopen: true }); },
     // 房间：rules 是 { start, step }，draw 在局面变了以后调用。返回的函数用来走一步，它的 sit(几号) 和 stand() 是坐下和起身。
     room({ start, step }, draw) {
-      const view = { n: 0, here: [], online: false, waiting: [] }, sent = new Map();
+      const view = { n: 0, here: [], voice: [], online: false, waiting: [] }, sent = new Map();
       let state, now = Infinity, splits = 0, kept, since = 0, checks = 0;
       let past, rules; // 以前各版的规则，第 1 版在 0 号；房间现在用第几版
       const law = () => past[rules - 1] ?? { start, step };
@@ -122,6 +122,7 @@ export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
           }
         } else if (m.snap) port.postMessage({ snap: kept }); // 中继要把旧的步压掉，交上刚对过账的局面
         else if (m.here) view.here = m.here;
+        else if (m.voice) view.voice = m.voice;
         else if (m.lost) sent.delete(m.lost);
         else if ('online' in m) view.online = m.online;
         else if (m.split) port.postMessage(splits++ ? { split: m.split } : { again: true }); // 先从头重算一次，还不对就报出来

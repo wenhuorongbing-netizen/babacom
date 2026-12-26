@@ -1,0 +1,17 @@
+{
+  "name": "内战分队",
+  "version": "1.0.0",
+  "kind": "room",
+  "entry": "main.js",
+  "style": "style.css",
+  "choices": {
+    "main": "内战分队"
+  },
+  "rules": 1,
+  "voice": true,
+  "files": {
+    "main.js": "237a6b1ac6062736c834cce9411e48f28436b314ab61355fa0ba1898d037ccf9 4513",
+    "rules.js": "20b89f35ec56201993bd0adf962da75f4917c6ae1428a09a277a4dd2955cf96e 2453",
+    "style.css": "0dbe3c3dd4e03ba10861f72451f3e0f5ed839811118575a21ab0dcdc461e4aa5 1225"
+  }
+}
