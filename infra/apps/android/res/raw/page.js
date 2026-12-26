@@ -93,7 +93,7 @@
   const answer = yes => {
     const e = engine(), button = document.querySelectorAll(card + ' button')[yes ? 1 : 0]
     if (button) button.click()
-    else if (yes && !e.channelId && Object.keys(e.getAllVoiceStatesInChannel('@me', room)).length) e.connectToVoiceChannel(null, room)
+    else if (yes && e && !e.channelId && Object.keys(e.getAllVoiceStatesInChannel('@me', room)).length) e.connectToVoiceChannel(null, room)
   }
   // 打来时 Fluxer 还会发一条“某某发起了通话”的消息提醒。已经在响铃了，这条不弹
   const double = n => ringing && n.title === ringing && n.body.includes(ringing)
