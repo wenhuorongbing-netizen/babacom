@@ -115,7 +115,7 @@ flowchart LR
 - `style/fonts.css` 用的是 Fluxer 自带的字体文件，升级 Fluxer 后文件名会变，要重抄一次；不抄就退回系统字体。
 - “音效板”用的是 Fluxer 的“入场音效”，声音存在每个人自己的账号里。每人最多 8 个，每个最长 5 秒，每人每个频道 30 秒放 3 次，这些是 Fluxer 的限制。
 - 音效板最下面的“按键声”默认关，只记在这台设备上，只有自己听得到。声音是 `wide.js` 现算的，没有音频文件。
-- 改完把 `easy/` 传到服务器的 `/opt/fluxer-trial/easy`，不用重启。改了 `looks/looks.js`、`looks-server.js` 或 `easy.conf` 要重启 `easy` 容器。
+- 改完把 `easy/` 传到服务器的 `/opt/fluxer-trial/easy`，不用重启。改了 `looks/looks.js`、`looks/sets/` 里的 `.js`、`looks-server.js` 或 `easy.conf` 要重启 `easy` 容器。不要删掉 `easy/` 再传，盖上去就行：别的脚本会往里面写 `status.txt`，浏览器里存着的旧网页也还要用旧文件。
 
 ## 私聊通话默认走直连
 
@@ -286,7 +286,7 @@ node apps-pack.mjs && git diff --exit-code easy/apps/adarkroom/manifest.json
 
 **删房间：** `/easy/apps/#rooms`，也就是小程序页的下半页，列出自己开的房间、各占多大、上次有人动是什么时候，一间一间删。只有开房间的人能删，中继来判断；看不到那个频道了也能删。删掉就把占的地方还给他，开着的人马上看到“这个房间已经被删掉了”（410），不再重连。`apps-data/gone/` 里给每个删掉的房间留一个空文件，中继靠它认得旧链接，不会在同一个编号上重开，所以不要清。90 天没人动被清掉的不留，旧链接点开是一间新的。
 
-**装：** 先在 `/opt/fluxer-trial` 里执行 `install -d -m 700 -o 101 -g 101 apps-data`，再传 `easy/`、`easy.conf`、`apps-server.js`、`compose.override.yaml`，`up -d` 后重启 `easy` 容器。以后更新，改了 `apps-server.js` 要重启 `apps` 容器，先换它再换网页：新网页配旧中继开不了房间。nginx 里 `sub_filter` 那行加上 `loader.js`，删掉它聊天里的入口就没了。房间和存档在 `apps-data/`，备份另外装，见[常用命令](#常用命令)。
+**装：** 先在 `/opt/fluxer-trial` 里执行 `install -d -m 700 -o 101 -g 101 apps-data`，再传 `apps-server.js`、`login.conf`、`login-server.js`、`compose.override.yaml` 和 `easy/apps/`，然后 `up -d`，最后传 `easy/` 的其余部分、`easy.conf`、`looks-server.js`，重启 `easy` 容器。**前面几样没传齐不要 `up -d`**：少一个文件，Docker 会在那个位置建一个空目录，容器起不来，要先删掉那个目录再传。`login` 是 [Discord 登录](#discord-登录)的，写在同一份 compose 里，不用它也要传；没有 `login.env` 它什么都不做。以后更新，改了 `apps-server.js` 要重启 `apps` 容器，先换它再换网页：新网页配旧中继开不了房间。nginx 里 `sub_filter` 那行加上 `loader.js`，删掉它聊天里的入口就没了。房间和存档在 `apps-data/`，备份另外装，见下面的“备份”。
 
 **测：** `node --test apps-test/*.test.mjs`。`apps-test/naughty/` 是故意捣乱的小程序，`apps-test/idle/` 是试 `webgame.js` 的小网页游戏，都只在测试站用，不要放进 `easy/apps/`。
 
@@ -485,6 +485,45 @@ systemctl enable --now fluxer-backup-offsite.timer
 2026-12-22 演练过：加密的备份经 R2 取回，在 Jack 的电脑上恢复成一个新站，18 秒后正常启动，账号还在。2026-12-23 又用测试数据在本机恢复一次，能用密码登录、看旧消息、发新消息。这次没有测解密，也没有换服务器。2026-12-24 从 R2 取回最新的两份，都能解密，配置那份文件齐全。
 
 升级：先备份，再换成新版官方 `compose.yaml`，然后 `up -d`。升完执行 `node after-upgrade.mjs https://app.beidi.games`，它不登录，只看字体、`/easy/` 页面、小程序的中继、Discord 登录服务和 `data-flx` 记号还在不在；收发消息和通话仍要自己试。先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。[升级说明](https://docs.fluxer.com/operator/upgrades/)
+
+## 退掉一次更新
+
+只退我们自己的文件，Fluxer 的版本不动。上线前先[手动备份](#常用命令)一次。备份时 Fluxer 会停，2026-12-25 在测试站量到约 7 秒，正在打的电话会断，所以挑没人的时候。再在 `/opt/fluxer-trial` 里留一份旧文件：
+
+```sh
+umask 077; B=before-$(date +%Y%m%d); mkdir $B
+tar -cf $B/files.tar --exclude='easy/status.txt*' compose.override.yaml *.conf *.js easy
+cp -a looks /opt/nch/Web/deploy/nginx.conf $B/
+```
+
+要退的时候，`B` 写成那个目录，按顺序做：
+
+1. nginx 换回去，用 `cat` 写回，不要用 `mv`，否则容器看不到改动。先 `diff $B/nginx.conf /opt/nch/Web/deploy/nginx.conf`：只有我们那几行不同才整份写回；别的网站也改过，就只改回 `app.beidi.games` 那一段。
+
+   ```sh
+   cat $B/nginx.conf > /opt/nch/Web/deploy/nginx.conf
+   docker exec web-web-1 nginx -t && docker exec web-web-1 nginx -s reload
+   ```
+
+2. 旧网页盖回去。老人版和打扮断一两秒，聊天不断：
+
+   ```sh
+   cp -a looks looks-$(date +%Y%m%d%H%M)   # 新版里换的打扮，留一份
+   tar -xf $B/files.tar easy easy.conf looks-server.js
+   docker compose -f compose.yaml -f compose.override.yaml restart easy
+   ```
+
+3. 旧版还没有小程序或 Discord 登录的，停掉它们：`docker compose -f compose.yaml -f compose.override.yaml stop apps login`。旧版也有的不要停，把 `apps-server.js`、`login.conf`、`login-server.js` 也解出来，再重启这两个容器。
+4. 在旧版那个提交上执行 `node after-upgrade.mjs https://app.beidi.games`，再登录发一条消息。到这里就退完了。
+5. 问题出在 `compose.override.yaml` 才做这一步：`tar -xf $B/files.tar compose.override.yaml`，再 `up -d`。Fluxer 会重启，网站断十几秒。
+
+不用删新文件，也不要删 `apps-data/`：浏览器里存着的新网页还会打开一次，要用到它们；以后再升上来，房间和存档接着用。退回以后：
+
+- 消息、账号都在，它们不在这些文件里。
+- 旧版不认识的打扮选项不显示，文件里还在。**但谁在旧版里存一次打扮，他的新选项就没了**，再升上来时从 `looks-<时间>/` 里拿回他那一个文件。
+- 聊天里的小程序变回普通链接，点开说没成功。
+
+2026-12-25 在测试站照这个顺序退过一次，又升了回来：消息、打扮、棋局和 A Dark Room 的存档都在。测试站不能重建容器，所以第 5 步用停掉再启动 Fluxer 代替；线上还没有退过。
 
 ## 退回旧 BabaCom
 
