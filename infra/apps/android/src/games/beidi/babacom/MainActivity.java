@@ -173,8 +173,11 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // 退到桌面，不关网页，通话不断
-        if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
+        // 小程序盖在聊天上面，先关它
+        web.evaluateJavascript("(a => { a?.shadowRoot.querySelector('[title=关掉]').click(); return !!a })(document.querySelector('babacom-app'))", closed -> {
+            if ("true".equals(closed)) return;
+            if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); // 退到桌面，不关网页，通话不断
+        });
     }
 
     /** 点了通知，或者点了来电上的“接听”。桌面图标和别的应用走的是 MainActivity 这个入口，它们带来的参数不理。 */
