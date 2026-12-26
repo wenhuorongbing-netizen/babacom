@@ -130,5 +130,8 @@
   - 小程序的房间算开启它的人的（[PRD](PRD.md#小程序)）。问“房间算谁开的，现在算走第一步的人”，答“谁点击开启这个活动谁的”。Claude 理解为：谁在聊天里点开这个小程序、发出卡片，房间就算谁的，占他的空间，由他删。代码还没改。
 - **2026-12-25**　GPT Astra 重画的打扮可以上线：四套（夜樱、星轨、霓虹、代号，[#225](https://github.com/wenhuorongbing-netizen/babacom/pull/225)）、8 个应用图标和 6 款素色单品（[#229](https://github.com/wenhuorongbing-netizen/babacom/pull/229)）。来源：2026-12-25 Jack“可以了”，是看过样例页之后，回答“哪些可以上线，哪些要重画”。
   - 他没有点名要重画哪个，Claude 理解为全部可以。四个名字写在样例页上，他没有反对，Claude 按同意理解。
+- **2026-12-26**　做一个只给管理员用的管理页（[PRD](PRD.md#2-给谁用)，[#233](https://github.com/wenhuorongbing-netizen/babacom/pull/233)）。来源：Jack“弄一个简单的中控app在我的电脑本地,包括管理员需要的所有操作,或者你在fluxer里面做,用ezgamer管理员专属的board来弄”。
+  - 两条路里选了在 Fluxer 里做，是 Claude 选的：用聊天里的登录，手机也能用，电脑上不用存密钥。
+  - “所有操作”Claude 理解为平时要做的：注册链接、成员、举报、语音服务器、操作记录。很少用的留在官方后台，页面里有入口。
 
 旧裁决、签认和证据出处（含 G0–G6 门禁、迁移规格、旧原型规格）已归档，用 git 标签 `archive/2026-12-docs` 查：`git show archive/2026-12-docs:docs/archive/04-open-decisions.md`。
