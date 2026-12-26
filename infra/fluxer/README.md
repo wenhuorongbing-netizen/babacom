@@ -8,7 +8,7 @@
 | `backup-offsite.sh`、`fluxer-backup-offsite.*` | 每天把备份加密后传到 R2 |
 | `compose.override.yaml` | 我们和官方不同的设置，另加 coturn（通话连不通时用的中继） |
 | `fluxer.env.example`、`turnserver.conf.example` | 配置模板；真文件只在服务器上，权限 600 |
-| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。需求见 [PRD](../../docs/PRD.md) |
+| `easy/` | 老人版网页，地址 <https://app.beidi.games/easy/>。里面的 `tonight/` 是“今晚这桌”，地址 <https://app.beidi.games/easy/tonight/>。需求见 [PRD](../../docs/PRD.md) |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 | [`copy.md`](copy.md) | 建社区时要贴的文字和发给朋友的说明 |
 | [`theme/`](theme/README.md) | 图标、文字标志、主题色，以及登录页和主界面的样式 |
@@ -82,6 +82,8 @@ flowchart LR
 
 - 用手机的浏览器（不是微信）打开网址，加到主屏幕，再从图标进去登录一次。
 - “设置”里可以选显示哪些聊天，选择只存在这台手机上。
+- `fluxer.js` 和 `base.css` 是两个网页共用的：登录、接口、实时连接、颜色和字号。
+- “今晚这桌”靠频道名找地方：文字频道“约游戏”和语音频道“开黑”。改频道名时，把 `tonight/app.js` 开头的两个名字一起改。报名是“约游戏”里的一条普通消息，不另外存数据。
 - 改完把 `easy/` 传到服务器的 `/opt/fluxer-trial/easy`，不用重启。
 
 ## 检查
