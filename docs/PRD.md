@@ -69,7 +69,7 @@ BabaCom 是我们朋友圈自己的 Discord：打开网页或 Windows 应用，�
 | F5 | 现成的放置游戏 | 第一款 A Dark Room 已合并。再放 1 到 2 款，下载前要 Jack 同意 |
 | F6 | 自己的农场游戏 | 等美术，由 Jack 设计 |
 | F7 | 面板，成员可以自己做 | 不做，Jack 2026-12-25 说“先不着急” |
-| F8 | [安卓和 Windows 应用](#安卓和-windows-应用) | Windows 已合并，没发给任何人。安卓在草稿 [#218](https://github.com/wenhuorongbing-netizen/babacom/pull/218) |
+| F8 | [安卓和 Windows 应用](#安卓和-windows-应用) | 都已合并，没发给任何人。安卓没有签名的安装包，也没用真手机试过 |
 | F9 | [老人版](#老人版界面) | prototype 在线上，新的一版已合并 |
 | F10 | [音效板](#音效板) | prototype 在线上，新的一版已合并 |
 | F11 | [打扮](#打扮) | prototype 在线上，四套新风格已合并 |
@@ -79,17 +79,19 @@ BabaCom 是我们朋友圈自己的 Discord：打开网页或 Windows 应用，�
 
 Jack 2026-12-26 让 Claude 自己找需求、排下一轮。下面是 Claude 选的，Jack 可以随时划掉。先把已经有的打磨好，新功能只加一个。
 
-| 做什么 | 怎样算做好 |
-|---|---|
-| 上线演练 | 用合并后的 `main` 在测试站从头上线一遍，再退回来一遍，清单照着做不出错 |
-| 老人版下棋和看棋 | 从聊天开一盘棋最多点两下。手机上棋子好点，看得到语音还开着。下完点卡片能一步一步重放 |
-| 老人版开自己的摄像头 | 点一下对方就看到你，再点关掉。挂断后摄像头真的关了。能换前后镜头 |
-| 安卓应用 | 锁屏 15 分钟后，来电和消息 5 秒内有通知。从锁屏接听 10 次都接上 |
-| Windows 下一版 | 有新版本时提示一次。壳里打通一次直连电话 |
-| 管理页第二轮 | 停用的人真的登不进去。能看到硬盘剩多少、上次备份是什么时候。手机上每个按钮都点得到 |
-| 内战分队 | 填 2 到 12 个人和强弱，分成总分差最小的两队，大家看到同一个结果。不押注，不记分 |
-| 打扮的代码瘦身 | 代码变少，画面一个像素都不变 |
-| 部署说明拆开 | 修服务器要用的命令一眼找得到，一条都不丢 |
+2026-12-26 都已合并，还没上线。每一项量到的数和没做到的写在它的 PR 里。
+
+| 做什么 | 怎样算做好 | PR |
+|---|---|---|
+| 上线演练 | 用合并后的 `main` 在测试站从头上线一遍，再退回来一遍，清单照着做不出错 | [#242](https://github.com/wenhuorongbing-netizen/babacom/pull/242)、[#252](https://github.com/wenhuorongbing-netizen/babacom/pull/252) |
+| 老人版下棋和看棋 | 从聊天开一盘棋最多点两下。手机上棋子好点，看得到语音还开着。下完点卡片能一步一步重放 | [#247](https://github.com/wenhuorongbing-netizen/babacom/pull/247) |
+| 老人版开自己的摄像头 | 点一下对方就看到你，再点关掉。挂断后摄像头真的关了。能换前后镜头 | [#246](https://github.com/wenhuorongbing-netizen/babacom/pull/246) |
+| 安卓应用 | 锁屏 15 分钟后，来电和消息 5 秒内有通知。从锁屏接听 10 次都接上 | [#218](https://github.com/wenhuorongbing-netizen/babacom/pull/218) |
+| Windows 下一版 | 有新版本时提示一次。壳里打通一次直连电话 | [#250](https://github.com/wenhuorongbing-netizen/babacom/pull/250) |
+| 管理页第二轮 | 停用的人真的登不进去。能看到硬盘剩多少、上次备份是什么时候。手机上每个按钮都点得到 | [#249](https://github.com/wenhuorongbing-netizen/babacom/pull/249) |
+| 内战分队 | 填 2 到 12 个人和强弱，分成总分差最小的两队，大家看到同一个结果。不押注，不记分 | [#251](https://github.com/wenhuorongbing-netizen/babacom/pull/251) |
+| 打扮的代码瘦身 | 代码变少，画面一个像素都不变 | [#244](https://github.com/wenhuorongbing-netizen/babacom/pull/244) |
+| 部署说明拆开 | 修服务器要用的命令一眼找得到，一条都不丢 | [#241](https://github.com/wenhuorongbing-netizen/babacom/pull/241) |
 
 ### 登录
 
@@ -198,7 +200,7 @@ Discord 要付费会员才有的打扮，在这里人人免费。
 |---|---|---|
 | 象棋、国际象棋 | 两个人下，别人看，能悔棋和复盘 | 规则用 xiangqi.js 和 chess.js，都是 BSD-2 许可 |
 | 现成的放置游戏 | 进度存在服务器上 | 只放许可允许的。有 A Dark Room。汉化是译者的作品，要用得先问译者 |
-| 内战分队 | 填人和强弱，分成实力接近的两队 | 这一轮做 |
+| 内战分队 | 填人和强弱，分成实力接近的两队 | 强弱谁都看得到。私聊和群聊里的语音名单没试过 |
 | 农场 | 自己做的放置农场，能去朋友的农场浇水、送东西 | 等美术 |
 | 面板 | 活动、报名、战绩直接显示在频道里 | 不在这一轮。成员可以填表做，也可以自己写 |
 
@@ -216,19 +218,20 @@ Discord 要付费会员才有的打扮，在这里人人免费。
 
 Jack 2026-12-25 同意做薄壳：壳只有一个窗口，打开我们的网页。老人版、打扮和小程序都跟着网页走，服务器一更新，应用里就是新的。壳不改 Fluxer。壳做不到的事，朋友可以装官方应用当后备。
 
-**Windows** 用系统自带的 WebView2，压缩包 0.25 MB，下载页和压缩包放在 `app.beidi.games` 上。代码、限制和测过的数字在 [#215](https://github.com/wenhuorongbing-netizen/babacom/pull/215)、[#224](https://github.com/wenhuorongbing-netizen/babacom/pull/224)、[#239](https://github.com/wenhuorongbing-netizen/babacom/pull/239)。
+**Windows** 用系统自带的 WebView2，压缩包 0.29 MB，下载页和压缩包放在 `app.beidi.games` 上。代码、限制和测过的数字在 [#215](https://github.com/wenhuorongbing-netizen/babacom/pull/215)、[#224](https://github.com/wenhuorongbing-netizen/babacom/pull/224)、[#239](https://github.com/wenhuorongbing-netizen/babacom/pull/239)、[#250](https://github.com/wenhuorongbing-netizen/babacom/pull/250)。
 
 - 发给朋友之前要真人试三样：在全屏游戏里按住说话，共享屏幕时对方听得到系统声音，电脑睡眠后唤醒。
 - 没买代码签名，Windows 会弹“Windows 已保护你的电脑”，要点“仍要运行”。
 - 少数 Windows 10 电脑没有 WebView2，要先装微软的运行时。
 - 靠 Fluxer 现在的做法收按键和通知，每次升级 Fluxer 后要各试一次。
 
-**安卓** 用系统自带的 WebView，直接发 APK，不上应用商店，约 29 KB。
+**安卓** 用系统自带的 WebView，直接发 APK，不上应用商店，约 33 KB。代码、限制和测过的数字在 [#218](https://github.com/wenhuorongbing-netizen/babacom/pull/218)。
 
 - 通知栏里一直有一条“在等新消息”，靠它收消息和来电，不用 Google 的推送（Jack 2026-12-25 同意）。
 - 从最近任务里划掉应用，通话和通知都会停。不能共享屏幕。新的鸿蒙系统装不了 APK。
 - 正式签名的密钥由 Jack 保管，放在他自己的电脑上，不入仓。发布后不能换。
-- 合并前要修好：锁屏约 5 分半后收不到通知。发给朋友前要在一台没有 Google 服务的小米或华为上试，Jack 说“暂时没有,晚点有”。
+- 应用开着时突然断电，之后可能要重新登录。
+- 发给朋友前要在一台没有 Google 服务的小米或华为上试，Jack 说“暂时没有,晚点有”。
 
 ### 不做
 
