@@ -262,12 +262,12 @@ const glass = k => {
 };
 // 套系的铭牌在浅色界面里也是深色玻璃，所以那一行的字换成浅的。--bb-glass 告诉名字样式：这里用深色界面的那份颜色
 const setPlate = (ids, k) => `${bars(ids)}{--bb-s:80%;--bb-c:${triple(sets[k].plate.badge)};${glass(k)}html.theme-light &{--text-primary:#f3f4f6;--text-secondary:#c3c7ce;--text-tertiary:#a4a9b2;--text-primary-muted:#c3c7ce;--text-tertiary-muted:#a4a9b2;--background-secondary-lighter:#17181c;color:var(--text-secondary);--bb-l:max(l,.62);--bb-glass: ;}}`;
-// 特效三层：far 是横幅上的景，near 是景前面动的东西；base 是同一张景铺在卡片底上，和横幅对齐，往下淡出去，所以横幅下面没有一道硬边。from 是动之前的样子，then 是半路上的几个样子
+// 特效三层：far 是横幅上的景，near 是景前面动的东西；base 是同一张景铺在卡片底上，和横幅对齐，往下淡出去，所以横幅下面没有一道硬边。浅色卡片底上不铺，横幅自己淡出去。from 是动之前的样子，then 是半路上的几个样子
 const setEffect = (ids, k) => {
   const { effect: { far, near }, ease, time } = sets[k], effect = { base: { css: `background:${tools.art('scene-' + k)} 0 0/100% auto no-repeat`, from: 'opacity:0', time: far.time }, far, near }, parts = Object.keys(effect);
   const coat = part => `{${effect[part].css};animation:bb-${k}-${part} ${effect[part].time || time}s ${effect[part].ease || ease} backwards}`;
   return `${parts.map(part => `@keyframes bb-${k}-${part}{0%{${effect[part].from}}${effect[part].then || ''}}`).join('')}
-${profile(ids)}{&::before${coat('base')}&::before{mask:linear-gradient(#000 38%,transparent 66%)}& ${banner}{mask:linear-gradient(#000 calc(100% - 3px),transparent calc(100% - 1px))}& ${banner}::before${coat('far')}& ${banner}::after${coat('near')}html.theme-light &::before{display:none}}`;
+${profile(ids)}{&::before${coat('base')}&::before{mask:linear-gradient(#000 38%,transparent 66%)}& ${banner}{mask:linear-gradient(#000 calc(100% - 3px),transparent calc(100% - 1px))}& ${banner}::before${coat('far')}& ${banner}::after${coat('near')}html.theme-light &{&::before{display:none}& ${banner}{mask:linear-gradient(#000 45%,transparent)}}}`;
 };
 const setName = (ids, k) => {
   const { font, css, dark, light, hot: glow } = sets[k].title;
