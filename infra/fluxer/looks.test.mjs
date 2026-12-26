@@ -62,6 +62,14 @@ const EVIL = [
 ]
 // 不带标记、但一样不该收的
 const ODD = ['', ' ', '#fff', '#fffffff', '#ffffff ', '#ffffff\n', '#gggggg', '__proto__', 'constructor', 'toString', 'hasOwnProperty', 0, 1, true, [], ['pulse'], ['#ffffff'], {}, { toString: 'pulse' }, 1e21, '”', '。', '：', '😀', '\u3000', '"', '\\', '\n', '}', ';', '开黑开黑开', 'ab c']
+const file = path => readFileSync(new URL('easy/' + path, import.meta.url), 'utf8')
+const shared = file('looks/looks.css')
+const alone = look => L.css([[JIA, look]])
+// 这份打扮用到的插画，去掉重复。每张都要在，也不能太大
+const art = look => [...new Set([...alone(look).matchAll(/url\("\/easy\/looks\/art\/([\w-]+\.webp)"\)/g)].map(m => m[1]))].sort().map(name => {
+  assert.ok(readFileSync(new URL('easy/looks/art/' + name, import.meta.url)).length < 40000, name)
+  return name
+})
 const swap = (x, path, v) => { const y = structuredClone(x); let o = y; for (const k of path.slice(0, -1)) o = o[k]; o[path.at(-1)] = v; return y }
 const leaves = (x, path = []) => (x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => leaves(v, [...path, k])) : [path])
 
@@ -161,7 +169,7 @@ test('身份组优先只写给那一个社区，默认什么都不写', () => {
 
 test('没人选的套系不进样式，同一套只写一遍', () => {
   assert.equal(L.css([]), '')
-  const plain = L.css([[JIA, full(0)]])
+  const plain = alone(full(0))
   for (const k of L.packs) assert.ok(!plain.includes('bb-' + k), k)
   const wear = (n, k) => L.css(Array.from({ length: n }, (_, i) => [String(300000000000000000n + BigInt(i)), { frame: k, plate: k, effect: k, name: { style: k } }]))
   for (const k of L.packs) {
@@ -192,17 +200,17 @@ test('没有循环动画，减少动态效果时不动', () => {
   for (const [k, effect] of Object.entries(L.effects)) for (const m of effect.matchAll(/([^{}]*)\{[^{}]*animation/g))
     assert.match(m[1], /::(before|after)$/, `${k} 动的不是那几层，减少动态效果时停不住`)
   for (const k of L.packs) { // 头像框只有光在动，说话时才呼吸，而且要系统没关动效；特效动的是上面那几层
-    const css = L.css([[JIA, { frame: k, effect: k }]]), [frame] = css.match(/@media\(prefers-reduced-motion:no-preference\)\{html:not\(\.reduced-motion\) &\{&::before\{transition:[^}]*\}&:is\(\[class\*="Speaking"\][^{]*\{animation:bb-breath[^}]*\}/g)
+    const css = alone({ frame: k, effect: k }), [frame] = css.match(/@media\(prefers-reduced-motion:no-preference\)\{html:not\(\.reduced-motion\) &\{&::before\{transition:[^}]*\}&:is\(\[class\*="Speaking"\][^{]*\{animation:bb-breath[^}]*\}/g)
     const rest = css.replace(frame, '')
     assert.ok(!/bb-breath \.|transition/.test(rest), k)
     for (const m of rest.matchAll(/([^{}]*)\{[^{}]*animation:/g)) assert.match(m[1], /::(before|after)$/, k)
-    assert.ok(!/animation|transition/.test(L.css([[JIA, { plate: k, name: { style: k } }]])), k)
+    assert.ok(!/animation|transition/.test(alone({ plate: k, name: { style: k } })), k)
   }
   assert.match(all, /@media\(prefers-reduced-motion:reduce\)\{&::before,[^{]*\{animation:none!important\}/)
   for (const [k, style] of Object.entries(L.styles)) if (/transition|animation/.test(style)) assert.match(style, /@media\(prefers-reduced-motion:reduce\)\{&\{transition:none\}\}/, k)
   for (const list of [L.frames, L.borders]) for (const v of Object.values(list)) assert.ok(!/animation|transition/.test(v))
   for (const k in L.plates) assert.ok(!/animation|transition/.test(L.sheen(k)))
-  for (const file of ['style.css', 'looks.css']) assert.ok(!/infinite/.test(readFileSync(new URL(`easy/looks/${file}`, import.meta.url), 'utf8')), file)
+  for (const text of [shared, file('looks/style.css')]) assert.ok(!/infinite/.test(text))
 })
 
 test('样式的括号是成对的，删掉一款就等于没穿', () => {
@@ -212,8 +220,8 @@ test('样式的括号是成对的，删掉一款就等于没穿', () => {
 })
 
 test('有画的铭牌都写了画有多宽，长名字和名字下面那行靠它截断', () => {
-  const plain = Object.keys(L.plates).filter(k => !L.plates[k][1]), shared = readFileSync(new URL('easy/looks/looks.css', import.meta.url), 'utf8')
-  for (const plate of [...Object.keys(L.plates), ...L.packs]) assert.equal(/--bb-w:[^;]*\d/.test(L.css([[JIA, { plate }]])), !plain.includes(plate), plate)
+  const plain = Object.keys(L.plates).filter(k => !L.plates[k][1])
+  for (const plate of [...Object.keys(L.plates), ...L.packs]) assert.equal(/--bb-w:[^;]*\d/.test(alone({ plate })), !plain.includes(plate), plate)
   assert.match(shared, /max-width:[^;]*var\(--bb-room\)/)
   assert.match(shared, /--bb-room:[^;]*var\(--bb-w\)/)
   for (const line of ['dm-item-subtext', 'dm-item-custom-status', 'member-custom-status.content']) assert.match(shared, new RegExp(`${line}"[^{]*\\{[^}]*max-width:[^;}]*var\\(--bb-w`), line)
@@ -221,18 +229,18 @@ test('有画的铭牌都写了画有多宽，长名字和名字下面那行靠�
 
 // 成员名单一行 248 宽，名字以外占 52。名字样式最宽的一款每个字 17，连省略号 7 个字是 119，所以画不能超过 77
 test('成员名单里每款铭牌的画前面都放得下 6 个汉字', () => {
-  const sheet = readFileSync(new URL('easy/looks/looks.css', import.meta.url), 'utf8'), max = +sheet.match(/--bb-max: ([\d.]+)/)[1]
-  const room = 248 - sheet.match(/--bb-rest: (\d+)px/)[1] - 7 * 17 // 这一栏宽 248，6 个汉字加省略号每个 17，剩下的才是画的
+  const max = +shared.match(/--bb-max: ([\d.]+)/)[1]
+  const room = 248 - shared.match(/--bb-rest: (\d+)px/)[1] - 7 * 17 // 这一栏宽 248，6 个汉字加省略号每个 17，剩下的才是画的
   // 375 宽的手机上一行除去内边距是 311，字 16px
-  const [, low, rest] = sheet.match(/mobile-member-list-item\.member-list-item"\] \{[^}]*--bb-h: (\d+)px; --bb-rest: (\d+)px/), [, high] = sheet.match(/mobile-member-list-item\.member-list-item"\]:has[^{]*\{ --bb-h: (\d+)px/)
+  const [, low, rest] = shared.match(/mobile-member-list-item\.member-list-item"\] \{[^}]*--bb-h: (\d+)px; --bb-rest: (\d+)px/), [, high] = shared.match(/mobile-member-list-item\.member-list-item"\]:has[^{]*\{ --bb-h: (\d+)px/)
   const phoneRoom = 311 - rest - 7 * 16
-  assert.match(sheet, /mobile-member-list-item\.member-name"\][^{]*\{\s*--bb-room/)
+  assert.match(shared, /mobile-member-list-item\.member-name"\][^{]*\{\s*--bb-room/)
   for (const [plate, wide] of [...Object.entries(L.plates).map(([k, v]) => [k, v[2]]), ...L.packs.map(k => [k, L.sets[k].plate.wide])]) {
     if (!wide) continue
-    if (typeof wide === 'number') assert.match(L.css([[JIA, { plate }]]), new RegExp(`--bb-z:min\\(1,var\\(--bb-max,9\\)/${wide}\\)`), plate)
-    for (const row of [40, 44]) assert.ok((typeof wide === 'number' ? Math.min(wide, max) * row : parseFloat(wide)) <= room, plate)
-    for (const row of [low, high]) assert.ok((typeof wide === 'number' ? wide * row : parseFloat(wide)) <= phoneRoom, plate + ' 手机宽度')
-    assert.match(L.css([[JIA, { plate }]]), /mobile-member-list-item\.member-list-item/, plate)
+    assert.match(alone({ plate }), new RegExp(`--bb-z:min\\(1,var\\(--bb-max,9\\)/${wide}\\)`), plate)
+    for (const row of [40, 44]) assert.ok(Math.min(wide, max) * row <= room, plate)
+    for (const row of [low, high]) assert.ok(wide * row <= phoneRoom, plate + ' 手机宽度')
+    assert.match(alone({ plate }), /mobile-member-list-item\.member-list-item/, plate)
   }
 })
 
@@ -243,34 +251,28 @@ test('每一款都有名字和一句说明，没有两款说得一样', () => {
   }
   assert.deepEqual(Object.keys(names.icons), L.icons)
   // 这几张表在普通脚本里，import 不了，只把那一段对象取出来
-  const keys = (file, name) => Object.keys(Function(`return {${readFileSync(new URL('easy/' + file, import.meta.url), 'utf8').match(new RegExp(`const ${name} = \\{([^]*?)\\n\\};`))[1]}}`)())
-  for (const [file, name] of [['style/parts.js', 'frameNames'], ['style/voice.js', 'frames']]) assert.deepEqual(keys(file, name), Object.keys(L.frames), file)
+  const keys = (path, name) => Object.keys(Function(`return {${file(path).match(new RegExp(`const ${name} = \\{([^]*?)\\n\\};`))[1]}}`)())
+  for (const [path, name] of [['style/parts.js', 'frameNames'], ['style/voice.js', 'frames']]) assert.deepEqual(keys(path, name), Object.keys(L.frames), path)
   assert.deepEqual(keys('looks/rings.js', 'tunes'), Object.keys(names.tunes))
   for (const k of ['frames', 'plates', 'effects']) assert.ok(Object.keys(L[k]).length + L.packs.length > 10, k)
-  for (const k of L.packs) assert.ok(L.sets[k].name && L.sets[k].note, k)
+  assert.deepEqual(Object.keys(names.packs), [...L.packs, 'plain'])
+  for (const k of L.packs) assert.ok(names.packs[k] && L.sets[k].note, k)
 })
 
 test('素色里六款用的画都在，没人穿就不写进样式', () => {
-  const art = look => [...L.css([[JIA, look]]).matchAll(/url\("\/easy\/looks\/art\/([\w-]+\.webp)"\)/g)].map(m => m[1])
   for (const [kind, ones] of [['plate', ['contour', 'beam']], ['effect', ['window', 'rain', 'ripple', 'stars']]])
-    for (const k of Object.keys(L[kind + 's'])) {
-      assert.deepEqual([...new Set(art({ [kind]: k }))], ones.includes(k) ? [`${kind}-${k}.webp`] : [], k)
-      if (ones.includes(k)) assert.ok(readFileSync(new URL(`easy/looks/art/${kind}-${k}.webp`, import.meta.url)).length < 40000, k)
-    }
+    for (const k of Object.keys(L[kind + 's'])) assert.deepEqual(art({ [kind]: k }), ones.includes(k) ? [`${kind}-${k}.webp`] : [], k)
 })
 
 test('套系用到的插画都在，Windows 应用里写的是完整网址', async () => {
-  for (const k of L.packs) {
-    const sheet = L.css([[JIA, { frame: k, plate: k, effect: k }]]), art = [...sheet.matchAll(/url\("\/easy\/looks\/art\/([\w-]+\.webp)"\)/g)].map(m => m[1])
-    assert.deepEqual([...new Set(art)].sort(), ['frame', 'front', 'plate', 'scene'].map(part => `${part}-${k}.webp`), k)
-    for (const file of art) assert.ok(readFileSync(new URL('easy/looks/art/' + file, import.meta.url)).length < 40000, file)
-  }
+  for (const k of L.packs) assert.deepEqual(art({ frame: k, plate: k, effect: k }), ['frame', 'front', 'plate', 'scene'].map(part => `${part}-${k}.webp`), k)
   disk.clear(); await put(JIA, pack(0))
-  const app = JSON.parse((await send(null, 'discovery')).text).app_public.branding.custom_css
+  const windows = async more => JSON.parse((await send(null, 'discovery', more)).text).app_public.branding.custom_css
+  const app = await windows()
   assert.ok(app.includes('url("https://app.example/easy/looks/art/') && !app.includes('url("/easy/'))
   // Host 不像域名（或者没有）就不拼进去
   for (const host of ['x");}*{EVIL', null]) {
-    const odd = JSON.parse((await send(null, 'discovery', { host })).text).app_public.branding.custom_css
+    const odd = await windows({ host })
     assert.ok(!odd.includes('EVIL') && !odd.includes('url("https://') && odd.includes('url("/easy/looks/art/'), String(host))
   }
 })

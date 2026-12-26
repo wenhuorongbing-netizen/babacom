@@ -1,11 +1,9 @@
 // 打扮。上面试声音，下面挑。登录在 ../fluxer.js，提示和重试在 ../wide.js，头像框和试声台在 ../style/。
 // 选项和 Fluxer 里的样式规则在 looks.js，服务器用同一份给所有人生成样式。名字和说明在 names.js，铃声在 rings.js。
-// 成套的四种风格在 sets/，翻到哪套才取哪套。
-import { plates, badges, effects, borders, styles, fonts, icons, packs, sets, add, sheen, clean, cleanGuild, css } from './looks.js';
+import { badges, effects, borders, styles, fonts, icons, packs, sets, add, sheen, tint, has, chosen, clean, cleanGuild, css } from './looks.js';
 import * as names from './names.js';
 
 const NAME = { style: 'solid', font: 'sans', a: '#e2b36a', b: '#7fc4b4' }, CARD = { a: '#c8a96e', b: '#4f6fae' }, TAG = { text: '', mark: 'star', color: '#c8a96e' };
-const PACKS = { sakura: '夜樱', astral: '星轨', neon: '霓虹', dossier: '代号', plain: '素色' }, FOUR = { frame: '头像框', effect: '资料卡特效', plate: '铭牌', name: '名字' };
 let look, saved, clubs = [], tab; // clubs 是我在的社区，带着它们的标签和渐变身份组。tab 是现在翻到的那套
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [sheet];
@@ -16,70 +14,80 @@ async function ours(path, method = 'GET', body) {
   return method === 'GET' ? r.json() : null;
 }
 
-// ---------- 上面：跟着声音动的 ----------
+// ---------- 预览 ----------
+// 和 Fluxer 里同样的记号，所以同一份规则直接生效。每款用一个假的用户号，几张才能各穿各的
+const hook = (e, flx, data) => { Object.assign(e.dataset, { flx, ...data }); return e; };
+const bold = words => h('b', {}, words), mine = () => nameOf(me.id);
+function round(className, size, id) {
+  const e = h('span', { className }, userFace(me.id));
+  if (id) e.dataset.flxUserId = id;
+  if (size) e.style.setProperty('--s', size + 'px');
+  return e;
+}
+const picture = (size, id = me.id) => round('pic', size, id);
+// 跟着声音动的头像。套系的框是图，画在样式里，认用户号
 function ava(kind, size) {
-  const face = userFace(me.id), e = h('span', { className: 'ava' }, face);
-  face.classList.add('face');
-  e.style.setProperty('--s', size + 'px');
-  if (sets[kind]) e.dataset.flxUserId = me.id; // 套系的框是图，画在样式里，认用户号
+  const e = round('ava', size, sets[kind] && me.id);
+  e.firstChild.classList.add('face');
   return kind && !sets[kind] ? frame(e, kind, size) : e;
 }
-const badge = k => `<svg class="badge" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" stroke="none" d="${badges[k]}"/></svg>`;
-const mark = () => { const s = h('span', { className: 'mark' }); if (look.badge) s.innerHTML = badge(look.badge); if (look.plate) s.style.color = sets[look.plate]?.plate.badge || `rgb(${plates[look.plate][0]})`; return s; };
-function show() {
-  $('#big').replaceChildren(ava(look.frame, 96));
-  const row = h('li', { className: 'talking' }, ava(look.frame, 40), hook(h('span', { className: 'names' }, called(me.id)), 'channel.member-list-item.name'), mark());
-  if (look.plate) row.style.cssText = sheen(look.plate);
-  $('#list ul').replaceChildren(row);
-}
-// ---------- 和 Fluxer 里同样的记号，所以同一份规则直接生效 ----------
-function hook(e, name) { e.dataset.flx = name; return e; }
-const picture = (size, id = me.id) => { const e = h('span', { className: 'pic' }, userFace(me.id)); e.dataset.flxUserId = id; if (size) e.style.setProperty('--s', size + 'px'); return e; };
-const called = (id, words = nameOf(me.id)) => { const e = hook(h('b', { className: 'name' }, words), 'channel.message-username.preview'); e.dataset.userId = id; return e; };
-function chat() {
-  $('#look').classList.toggle('long', [...nameOf(me.id)].length > 8);
-  $('#chat').replaceChildren(h('div', { className: 'said' }, picture(40), h('p', {}, called(me.id), h('br'), '这张拍得真好')), card(me.id));
-  $('#rest').replaceChildren(member(me.id));
-}
-const member = (id, tag = 'button') => hook(h(tag, { className: 'row', tabIndex: -1 }, picture(32, id), hook(h('span', { className: 'names' }, hook(h('b', {}, nameOf(me.id)), 'channel.member-list-item.name')), 'channel.member-list-item.name-container')), 'channel.member-list-item.button.context-menu');
-live.push(() => { for (const e of document.querySelectorAll('#chat .said .pic, #big .ava, #list .talking .ava')) speak(e, voice.level); });
-
-// 小资料卡。每款用一个假的用户号，几张才能各穿各的
+const badge = (k, e = h('span')) => { if (k) e.innerHTML = `<svg class="badge" viewBox="0 0 12 12" aria-hidden="true"><path fill="currentColor" stroke="none" d="${badges[k]}"/></svg>`; return e; };
+const called = (id, words = mine()) => hook(h('b', { className: 'name' }, words), 'channel.message-username.preview', { userId: id });
+const member = id => hook(h('button', { className: 'row', tabIndex: -1 }, picture(32, id), hook(h('span', { className: 'names' }, hook(bold(mine()), 'channel.member-list-item.name')), 'channel.member-list-item.name-container')), 'channel.member-list-item.button.context-menu');
 function card(id) {
   const top = hook(h('span', { className: 'banner' }), 'preview.banner-wrapper.');
   if (me.banner) { const img = h('img', { alt: '', src: `/media/banners/${me.id}/${me.banner}.webp?size=300` }); img.onerror = () => img.remove(); top.append(img); }
-  return hook(h('span', { className: 'card' }, h('header', {}, top, picture(0, id)), h('i', {}, hook(h('span', {}, nameOf(me.id)), 'preview.name-button.display-name-click'))), 'preview.profile-card-layout.profile-card');
+  return hook(h('span', { className: 'card' }, h('header', {}, top, picture(0, id)), h('i', {}, hook(h('span', {}, mine()), 'preview.name-button.display-name-click'))), 'preview.profile-card-layout.profile-card');
 }
+function show() {
+  $('#big').replaceChildren(ava(look.frame, 96));
+  const mark = badge(look.badge, h('span', { className: 'mark' }));
+  const row = h('li', { className: 'talking' }, ava(look.frame, 40), hook(h('span', { className: 'names' }, called(me.id)), 'channel.member-list-item.name'), mark);
+  if (look.plate) { row.style.cssText = sheen(look.plate); mark.style.color = `rgb(${tint(look.plate)})`; }
+  $('#list ul').replaceChildren(row);
+}
+function chat() {
+  $('#look').classList.toggle('long', [...mine()].length > 8);
+  $('#chat').replaceChildren(h('div', { className: 'said' }, picture(40), h('p', {}, called(me.id), h('br'), '这张拍得真好')), card(me.id));
+  $('#rest').replaceChildren(member(me.id));
+}
+live.push(() => { for (const e of document.querySelectorAll('#chat .said .pic, #big .ava, #list .talking .ava')) speak(e, voice.level); });
 
-// ---------- 下面：挑 ----------
+// ---------- 单件 ----------
 const pick = (is, set, ...inside) => Object.assign(h('button', { type: 'button', className: 'pick', onclick() { set(); draw(); } }, ...inside), { is });
+const titled = (title, e) => Object.assign(e, { title });
 const one = (k, v, ...inside) => pick(() => look[k] === v, () => { look[k] = v; }, ...inside);
-const none = (k, ...inside) => one(k, undefined, ...inside, h('b', {}, '不要'));
-const row = (k, first, list, inside) => $('#' + k).replaceChildren(first, ...Object.entries(list).map(([v, [name, note]]) => Object.assign(one(k, v, ...inside(v, name)), { title: note })));
+const none = (k, ...inside) => one(k, undefined, ...inside, bold('不要'));
+// 一类的每一款排成一排，第一格是“不要”。inside 画那一款的样子
+const row = (k, list, inside = () => null) => $('#' + k).replaceChildren(none(k, inside()), ...Object.entries(list).map(([v, [name, note]]) => titled(note, one(k, v, inside(v), bold(name)))));
 const swatch = (label, value, set) => h('label', { className: 'swatch' }, h('input', { type: 'color', value, oninput(e) { set(e.target.value); draw(); } }), label);
+const swatches = (labels, now, set) => ['a', 'b'].map((k, i) => swatch(labels[i], now[k], v => set({ [k]: v })));
 // 套系的名字样式只有一个名字，没有字体和颜色可以接着改
-const plainName = () => (has(styles, look.name?.style) ? look.name : NAME), has = (list, k) => Object.hasOwn(list, k);
+const plainName = () => (has(styles, chosen(look, 'name')) ? look.name : NAME);
 const named = part => { look.name = { ...plainName(), ...part }; }, painted = part => { look.card = { ...CARD, ...look.card, ...part }; };
 // 画法和字体都存在 name 里，预览用的假号是 s- 和 f- 开头
-const lettering = (k, list) => Object.entries(list).map(([v, [name, note]]) => Object.assign(pick(() => has(styles, look.name?.style) && look.name[k] === v, () => named({ [k]: v }), called(`${k[0]}-${v}`), h('small', {}, name)), { title: note }));
+const lettering = (k, list) => Object.entries(list).map(([v, [name, note]]) => titled(note, pick(() => has(styles, chosen(look, 'name')) && look.name[k] === v, () => named({ [k]: v }), called(`${k[0]}-${v}`), h('small', {}, name))));
 function choices() {
-  row('frame', none('frame', ava(null, 40)), frameNames, (k, name) => [ava(k, 40), h('b', {}, name)]);
-  row('plate', none('plate'), names.plates, (k, name) => [h('b', {}, name)]);
-  for (const [i, k] of Object.keys(names.plates).entries()) $('#plate').children[i + 1].style.cssText = sheen(k);
-  row('badge', none('badge'), names.badges, (k, name) => { const s = h('span'); s.innerHTML = badge(k); return [s, h('b', {}, name)]; });
-  row('effect', none('effect', card('none')), names.effects, (k, name) => [card('e-' + k), h('b', {}, name)]);
-  row('border', none('border', card('none')), names.borders, (k, name) => [card('b-' + k), h('b', {}, name)]);
+  row('frame', frameNames, k => ava(k, 40));
+  row('plate', names.plates);
+  Object.keys(names.plates).forEach((k, i) => { $('#plate').children[i + 1].style.cssText = sheen(k); });
+  row('badge', names.badges, k => k && badge(k));
+  row('effect', names.effects, (k = 'none') => card('e-' + k));
+  row('border', names.borders, (k = 'none') => card('b-' + k));
   $('#style').replaceChildren(none('name'), ...lettering('style', names.styles));
   $('#font').replaceChildren(...lettering('font', names.fonts));
-  $('#ink').replaceChildren(swatch('第一个颜色', look.name?.a || NAME.a, a => named({ a })), swatch('第二个颜色', look.name?.b || NAME.b, b => named({ b })));
-  $('#card').replaceChildren(none('card'), swatch('左边', look.card?.a || CARD.a, a => painted({ a })), swatch('右边', look.card?.b || CARD.b, b => painted({ b })));
+  $('#ink').replaceChildren(...swatches(['第一个颜色', '第二个颜色'], { ...NAME, ...look.name }, named));
+  $('#card').replaceChildren(none('card'), ...swatches(['左边', '右边'], { ...CARD, ...look.card }, painted));
   const tagged = clubs.filter(g => g.tag);
   $('#tag').parentNode.hidden = !tagged.length;
   $('#tag').replaceChildren(none('tag'), ...tagged.map(g => one('tag', g.id, called('t-' + g.id, g.name))));
 }
+
 // ---------- 成套的 ----------
-const wearing = (k, kind) => (kind === 'name' ? look.name?.style : look[kind]) === k;
-const put = (k, kind, on) => { look[kind] = on ? (kind === 'name' ? { style: k } : k) : undefined; };
+const FOUR = { frame: ['头像框', id => picture(80, id)], effect: ['资料卡特效', card], plate: ['铭牌', member], name: ['名字', called] }, kinds = Object.keys(FOUR);
+const part = (k, kind) => (kind === 'name' ? { style: k } : k); // 存成什么样
+const wearing = (k, kind) => chosen(look, kind) === k;
+const put = (k, kind, on) => { look[kind] = on ? part(k, kind) : undefined; };
 const fetched = list => Promise.all([...new Set(list)].filter(k => packs.includes(k) && !sets[k]).map(async k => add(k, (await import(`./sets/${k}.js`)).default)));
 async function turn(k) {
   tab = k;
@@ -89,28 +97,27 @@ async function turn(k) {
   $('#plain').hidden = k !== 'plain';
   $('#pack').hidden = k === 'plain';
   if (sets[k]) {
-    const thing = { frame: () => picture(80, 'x-frame'), effect: () => card('x-effect'), plate: () => member('x-plate'), name: () => called('x-name') };
     $('#about').textContent = `${sets[k].note}。${sets[k].move}。`;
-    $('#four').replaceChildren(...Object.entries(FOUR).map(([kind, label]) => pick(() => wearing(k, kind), () => put(k, kind, !wearing(k, kind)), h('span', { className: 'stand' }, thing[kind]()), h('b', {}, label))));
+    $('#four').replaceChildren(...kinds.map(kind => { const [label, draw] = FOUR[kind]; return pick(() => wearing(k, kind), () => put(k, kind, !wearing(k, kind)), h('span', { className: 'stand' }, draw('x-' + kind)), bold(label)); }));
   }
   draw();
 }
-const PICKS = ['tabs', 'four', 'frame', 'plate', 'badge', 'effect', 'border', 'style', 'font', 'card', 'tag', 'icon', 'ring', 'club', 'mark', 'over'];
 const same = () => JSON.stringify(clean(look)) === JSON.stringify(saved);
 const worn = () => Object.keys(saved).length > 0;
 function draw() {
   if (!look) return;
-  const now = clean(look), name = plainName(), try_ = (kind, list, more) => Object.keys(list).map(k => [kind + '-' + k, more(k)]);
+  const now = clean(look), name = plainName(), each = (kind, list, more) => Object.keys(list).map(k => [kind + '-' + k, more(k)]);
   sheet.replaceSync(css([
-    [me.id, now], ...(sets[tab] ? Object.keys(FOUR).map(kind => ['x-' + kind, { [kind]: kind === 'name' ? { style: tab } : tab, ...(kind === 'plate' && { badge: now.badge }) }]) : []), ['o', { name: now.name || { ...NAME, style: 'blend' } }], ...try_('e', effects, effect => ({ effect })), ...try_('b', borders, border => ({ border, card: now.card })),
-    ...try_('s', styles, style => ({ name: { ...name, style } })), ...try_('f', fonts, font => ({ name: { ...name, font } })), ...clubs.map(g => ['t-' + g.id, { tag: g.id }]),
+    [me.id, now], ...(sets[tab] ? kinds.map(kind => ['x-' + kind, { [kind]: part(tab, kind), badge: kind === 'plate' ? now.badge : undefined }]) : []), ['o', { name: now.name || { ...NAME, style: 'blend' } }],
+    ...each('e', effects, effect => ({ effect })), ...each('b', borders, border => ({ border, card: now.card })),
+    ...each('s', styles, style => ({ name: { ...name, style } })), ...each('f', fonts, font => ({ name: { ...name, font } })), ...clubs.map(g => ['t-' + g.id, { tag: g.id }]),
   ], [...clubs.map(g => [g.id, cleanGuild(g === club ? { ...g, ...draft() } : g)]), ['o-role', { over: 'role' }]]));
   show();
-  for (const k of PICKS) slide($('#' + k), b => !!b.is?.());
+  for (const box of document.querySelectorAll('#look .picks[id]')) slide(box, b => !!b.is?.());
   if (sets[tab]) {
-    const all = Object.keys(FOUR).every(kind => wearing(tab, kind));
+    const all = kinds.every(kind => wearing(tab, kind));
     $('#whole').textContent = all ? '整套脱下' : '整套穿上';
-    $('#whole').onclick = () => { for (const kind in FOUR) put(tab, kind, !all); draw(); };
+    $('#whole').onclick = () => { for (const kind of kinds) put(tab, kind, !all); draw(); };
   }
   $('#acts').replaceChildren(
     h('button', { className: 'main', disabled: !!busy || same(), onclick: save }, same() && worn() ? '穿着呢' : '换上'),
@@ -125,10 +132,10 @@ const cookie = () => document.cookie.match(/(?:^|; )bb_icon=(\w+)/)?.[1];
 function device() {
   const set = k => () => { document.cookie = `bb_icon=${k || ''}; path=/; max-age=${k ? 31536000 : 0}; secure; samesite=lax`; };
   const img = src => h('img', { src, alt: '', width: 48, height: 48 });
-  $('#icon').replaceChildren(pick(() => !cookie(), set(), img('../icon.png'), h('b', {}, '原来的')),
-    ...icons.map(k => Object.assign(pick(() => cookie() === k, set(k), img(`icons/${k}.png`), h('b', {}, names.icons[k][0])), { title: names.icons[k][1] })));
-  $('#ring').replaceChildren(pick(() => !ring(), () => rung(), h('b', {}, '原来的')),
-    ...Object.entries(names.tunes).map(([k, note]) => Object.assign(pick(() => ring() === k, () => rung(k), h('b', {}, k)), { title: note })));
+  $('#icon').replaceChildren(pick(() => !cookie(), set(), img('../icon.png'), bold('原来的')),
+    ...icons.map(k => titled(names.icons[k][1], pick(() => cookie() === k, set(k), img(`icons/${k}.png`), bold(names.icons[k][0])))));
+  $('#ring').replaceChildren(pick(() => !ring(), () => rung(), bold('原来的')),
+    ...Object.entries(names.tunes).map(([k, note]) => titled(note, pick(() => ring() === k, () => rung(k), bold(k)))));
 }
 const ring = () => localStorage.getItem('ring');
 // Fluxer 把自己换的提示音存在这个数据库里，来电那一项叫 incoming-ring。照它的版本和表名来，它才打得开
@@ -190,15 +197,14 @@ async function open(g) {
   const by = new Map();
   for (const r of list) if (r.color) { const a = hexOf(r.color); by.set(a, [...(by.get(a) || []), r.name]); }
   roles = [...by].map(([a, called]) => ({ a, called: called.join('、'), ...(g.roles || []).find(r => r.a === a) }));
-  $('#tagText').value = tagging.text;
-  const set = part => Object.assign(tagging, part);
-  $('#tagText').oninput = e => { if (!e.isComposing) { set({ text: e.target.value }); draw(); } };
-  $('#tagText').oncompositionend = $('#tagText').oninput;
-  $('#mark').replaceChildren(...Object.entries(names.badges).map(([k, [name]]) => { const b = pick(() => tagging.mark === k, () => set({ mark: k })); b.innerHTML = badge(k); b.ariaLabel = name; return b; }));
+  const set = part => Object.assign(tagging, part), text = $('#tagText');
+  text.value = tagging.text;
+  text.oninput = text.oncompositionend = e => { if (!e.isComposing) { set({ text: e.target.value }); draw(); } };
+  $('#mark').replaceChildren(...Object.entries(names.badges).map(([k, [name]]) => { const b = badge(k, pick(() => tagging.mark === k, () => set({ mark: k }))); b.ariaLabel = name; return b; }));
   $('#tagInk').replaceChildren(swatch('图形颜色', tagging.color, color => set({ color })));
   $('#roles').replaceChildren(...roles.map(roleRow));
   $('#roles').parentNode.hidden = !roles.length;
-  $('#tagText').closest('section').hidden = !g.manage;
+  text.closest('section').hidden = !g.manage;
   $('#over').parentNode.hidden = !g.run;
   $('#over').replaceChildren(...[[undefined, '名字样式优先'], ['role', '身份组优先']].map(([v, label]) => {
     const name = called('o'); // 身份组是蓝色的人，在两种社区里的样子
@@ -223,9 +229,7 @@ function roleRow(r) {
   return e;
 }
 function drawClub() {
-  const own = clubs.filter(g => g.manage || g.run);
-  $('#clubs').hidden = !own.length;
-  if (!club || !own.length) return;
+  if (!club) return;
   const g = club, now = { ...g, ...draft() }, next = cleanGuild(now), wrong = now.tag?.text && !next.tag, changed = JSON.stringify(next) !== JSON.stringify(cleanGuild(g));
   $('#tagHint').textContent = wrong ? '只能用汉字、字母和数字，最多 4 个' : '最多 4 个字';
   $('#tagHint').classList.toggle('wrong', !!wrong);
@@ -249,10 +253,11 @@ async function load() {
   choices();
   device();
   const own = clubs.filter(g => g.manage || g.run);
-  $('#club').replaceChildren(...own.map(g => pick(() => club === g, () => open(g), h('b', {}, g.name))));
+  $('#club').replaceChildren(...own.map(g => pick(() => club === g, () => open(g), bold(g.name))));
+  $('#clubs').hidden = !own.length;
   $('#club').hidden = own.length < 2;
-  $('#tabs').replaceChildren(...Object.entries(PACKS).map(([k, name]) => Object.assign(h('button', { type: 'button', className: 'pick', onclick: () => turn(k) }, name), { is: () => tab === k })));
-  await turn(packs.find(k => Object.keys(FOUR).some(kind => wearing(k, kind))) || packs[0]);
+  $('#tabs').replaceChildren(...Object.entries(names.packs).map(([k, name]) => Object.assign(h('button', { type: 'button', className: 'pick', onclick: () => turn(k) }, name), { is: () => tab === k })));
+  await turn(packs.find(k => kinds.some(kind => wearing(k, kind))) || packs[0]);
   if (own[0]) open(own[0]);
 }
 Object.assign(page, { signedOut(rejected) { look = club = undefined; start(rejected); }, READY: load }); // 换了账号就重新读
