@@ -1,0 +1,9 @@
+[Unit]
+Description=Copy the newest Fluxer backup to R2, encrypted
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/fluxer-trial/backup-offsite.sh
+TimeoutStartSec=20min

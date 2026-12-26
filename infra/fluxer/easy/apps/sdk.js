@@ -61,26 +61,29 @@ export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
       return urls[name] ??= await (coming[name] ??= ask({ file: name }).then(URL.createObjectURL, ({ status }) => { throw Object.assign(Error('没下到 ' + name), { status }); }).finally(() => { delete coming[name]; }));
     },
     // 存档：每人一份，存在服务器上。at 是上次存的时间，now 是现在，都是服务器的钟。
+    // kept 是上次关掉时没送到、留在这台设备上的那份 { data, at }，没有就不写
     async load() {
-      const { data, at, now, ...v } = await ask({});
+      const { data, at, now, kept, ...v } = await ask({});
       version = v.version;
-      return { data, at, now };
+      return { data, at, now, kept };
     },
     save(data) {
       const one = saving.then(async () => { version = (await ask({ version, data })).version; });
       saving = one.catch(() => {});
       return one;
     },
-    // 下面三句只有单人的能用，外壳会再查一遍
+    // 下面四句只有单人的能用，外壳会再查一遍
     // 没存上：status 是原因，不写就是存上了，提示收起来
     unsaved(status) {
       need(status === undefined || whole(status), 'unsaved(status)：status 是存档失败的状态码');
       port.postMessage({ unsaved: status ?? null });
     },
-    // 两台设备都存了，让人选一份：mine、other 是 { size, note }，字节数和一句说明，说明可以不写；at 是另一份存的时间。选了这台的才回来，选另一台的会重新打开
+    // 上一次 save 还没完，网页就要关了：先在这台设备上留一份
+    keep(data) { port.postMessage({ keep: data }); },
+    // 两台设备都存了，让人选一份：mine、other 是 { size, note }，字节数和一句说明，说明可以不写；mine.at 是什么时候留下的，不写就是现在；at 是另一份存的时间。选了这台的才回来，选另一台的会重新打开
     async pick(mine, other, at) {
-      need([mine, other].every(p => whole(p?.size) && ['undefined', 'string'].includes(typeof p.note)) && whole(at), 'pick({ size, note }, { size, note }, at)：size 是字节数，note 是一句话，at 是毫秒');
-      await ask({ pick: [mine, other].map(({ size, note }) => ({ size, note })), at });
+      need([mine, other].every(p => whole(p?.size) && ['undefined', 'string'].includes(typeof p.note)) && whole(at) && whole(mine.at ?? 0), 'pick({ size, note }, { size, note }, at)：size 是字节数，note 是一句话，at 是毫秒');
+      await ask({ pick: [mine, other].map(({ size, note, at }) => ({ size, note, at })), at });
     },
     // 会重新加载自己：再加载时外壳就重开一次，不当成出错
     reopen() { port.postMessage({ reopen: true }); },
@@ -90,10 +93,14 @@ export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
       let state, now = Infinity, splits = 0, kept, since = 0, checks = 0;
       let past, rules; // 以前各版的规则，第 1 版在 0 号；房间现在用第几版
       const law = () => past[rules - 1] ?? { start, step };
+      function vouch() { // 报上现在的局面
+        kept = { n: view.n, state };
+        port.postMessage({ check: { n: view.n, hash: hash(state) } });
+      }
       function take(m) {
         if (m.room) {
           now = m.now;
-          if (m.from && !('state' in m)) return;
+          if (m.from && !('state' in m)) { if (view.n === now) vouch(); return; } // 中继可能重启过，不记得对过的账
           view.n = m.from;
           rules = m.room.rules;
           state = m.from ? freeze(m.state) : pure(() => law().start({ setup, random: dice(parseInt(m.room.seed.slice(0, 8), 16)) }));
@@ -111,8 +118,7 @@ export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
           if (Date.now() - since > 1000) { since = Date.now(); checks = 0; }
           if (n % (checks < 5 ? 10 : 100) === 0 && n > now - 10 || n === now) {
             checks++;
-            kept = { n, state };
-            port.postMessage({ check: { n, hash: hash(state) } });
+            vouch();
           }
         } else if (m.snap) port.postMessage({ snap: kept }); // 中继要把旧的步压掉，交上刚对过账的局面
         else if (m.here) view.here = m.here;

@@ -14,7 +14,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-// 发新版时改这里，再改 infra/fluxer/easy/windows.txt。
+// 版本号只写在这里，build.sh 抄进 windows.txt。发新版的步骤见 README.md。
 [assembly: AssemblyVersion("1.0")]
 
 static class Program

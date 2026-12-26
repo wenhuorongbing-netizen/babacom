@@ -1,0 +1,10 @@
+[Unit]
+Description=BabaCom Fluxer health check, hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

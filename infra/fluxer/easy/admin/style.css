@@ -1,0 +1,53 @@
+/* 管理页。零件在 ../style/parts.css，版式在 ../wide.css。 */
+main { max-width: 760px; padding-top: 32px; }
+h2 { margin: 40px 0 8px; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+h2:first-child { margin-top: 0; }
+#count { margin-left: 6px; font-weight: 600; color: var(--accent-titanium); }
+input, select { height: 44px; padding: 0 14px; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); outline: 0; background: var(--bg-surface-1); font: inherit; color: var(--text-primary); transition: border-color var(--ease); }
+input:focus, select:focus { border-color: rgba(200, 169, 110, .4); }
+input::placeholder { color: var(--text-muted); }
+form { display: flex; flex-wrap: wrap; gap: 8px; }
+form input { flex: 1; min-width: 160px; }
+form .main, .fresh .main { height: 44px; }
+.cap { margin-top: 10px; color: var(--text-secondary); }
+/* 刚建好的链接 */
+.fresh { display: flex; gap: 8px; margin-top: 16px; }
+.fresh input { flex: 1; min-width: 0; }
+/* 一行一件事 */
+.row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 0; border-bottom: 1px solid var(--border-hairline); text-align: left; }
+.row > div { flex: 1; min-width: 0; }
+.row b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--text-primary); }
+.row small { display: block; overflow-wrap: anywhere; font-size: 12.5px; color: var(--text-secondary); }
+.row q { display: block; margin: 4px 0; quotes: none; overflow-wrap: anywhere; color: var(--text-chat); }
+.row .word { flex: none; }
+.row .word:last-child { margin-right: -12px; }
+button.row { transition: background-color var(--ease); }
+button.row:hover b { color: var(--accent-titanium); }
+.gone b { color: var(--text-muted); }
+.face { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; font-size: 15px; font-weight: 500; color: var(--bg-canvas); }
+#find { width: 100%; margin-bottom: 8px; }
+.sure, .bad, .row small.bad { color: var(--status-danger); }
+.sure:hover { color: var(--status-danger); background: var(--status-danger-glow); }
+.empty { padding: 24px 0; color: var(--text-secondary); }
+
+dialog { position: fixed; width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 20px; overflow: auto; border: 0; color: inherit; }
+dialog::backdrop { background: rgba(9, 10, 12, .6); }
+dialog .row:first-child { padding-top: 0; }
+dialog form { margin: 16px 0; }
+dialog footer { display: flex; justify-content: flex-end; margin-top: 12px; }
+dialog select { flex: 1; min-width: 100px; }
+.ban input { flex-basis: 100%; }
+.word { min-height: 44px; }
+#toast { padding: 12px 20px; }
+@media (max-width: 760px) {
+  header { flex-wrap: wrap; gap: 0 20px; height: auto; }
+  .brand, header > .link { line-height: 48px; }
+  .tabs { order: 1; justify-content: space-between; gap: 0; width: 100%; }
+  .tabs a { padding: 0 6px; line-height: 44px; }
+  main { padding-top: 24px; }
+  .row { flex-wrap: wrap; }
+  .row > div { flex-basis: 200px; }
+  /* 按钮多的一行，字占满，按钮排到下面 */
+  .row > div:has(~ .word ~ .word ~ .word) { flex-basis: 100%; }
+  .row > div:has(~ .word ~ .word ~ .word) + .word { margin-left: -12px; }
+}

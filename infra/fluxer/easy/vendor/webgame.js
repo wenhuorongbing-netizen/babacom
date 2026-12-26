@@ -15,12 +15,22 @@ export const storage = (items, changed) => new Proxy(Object.assign(Object.create
   deleteProperty(t, k) { changed(); return delete t[k]; },
 });
 
-// say 报没存上的原因，不带就是存上了。ask 让人选一份，选了这台的才回来
-export async function saves({ load, save }, say, ask) {
+// say 报没存上的原因。ask 让人选，选了这台的才回来
+// first 是一开始就有的，存档里有同名的就用存档的
+export async function saves({ load, save, keep }, say, ask, first) {
   let id = crypto.randomUUID(), turn = 0, done = 0, busy, rush, timer;
-  const calm = () => document.hidden ? 3e4 : 3e3; // 攒多久存一次。藏起来的时候一直在变，也不连着传
-  const local = storage((await load()).data?.items, () => { turn++; later(calm()); });
+  // past：哪次打开改到第几下。has：b 有的 a 都有
+  const past = {}, has = (a, b) => a?.past?.[b.id] >= (b.past?.[b.id] ?? 0);
+  const learn = ({ id, past: p = { [id]: 0 } }) => { for (const k of Object.keys(p).slice(-20)) past[k] > p[k] || (past[k] = p[k]); };
+  let { data, kept } = await load(), clash;
+  if (kept && has(data, kept.data)) kept = keep(null);
+  if (kept) { clash = data && !has(kept.data, data) && kept.at; data = kept.data; } // 两边都变过
+  if (data) learn(data);
+  const calm = () => document.hidden ? 3e4 : 3e3; // 多久存一次
+  const changed = () => { past[id] = ++turn; later(calm()); };
+  const local = storage({ ...first, ...data?.items }, changed), all = () => ({ id, items: { ...local }, past });
   const later = ms => { timer ??= setTimeout(go, ms); };
+  if (kept) changed();
   async function go() {
     timer = clearTimeout(timer);
     if (busy || turn === done) return;
@@ -28,15 +38,16 @@ export async function saves({ load, save }, say, ask) {
     rush = false;
     let wait, now = turn;
     try {
-      await save({ id, items: { ...local } });
+      if (clash) throw { status: 409 };
+      await save(all());
       done = now;
       say();
     } catch (e) {
       try {
         if (e.status !== 409) throw e;
-        // 编号是自己的，就是上次存上了，只是没收到回音。没选之前 busy 不放开，不会再存
-        for (let other, seen; other = await load(), ![id, seen].includes(other.data.id); seen = other.data.id) await ask(other, local);
-        wait = 0;
+        // 都有了，就是存上了没收到回音
+        for (let other, seen; other = await load(), !has({ past }, other.data) && seen !== other.data.id; learn(other.data), seen = other.data.id) await ask(other, local, clash);
+        clash = wait = 0;
       } catch (e) {
         wait = [401, 402, 413, 507].includes(e.status) ? 3e4 : 5e3;
         say(e.status ?? 0);
@@ -46,9 +57,8 @@ export async function saves({ load, save }, say, ask) {
     wait ??= rush ? 0 : calm();
     if (turn !== done) wait ? later(wait) : go();
   }
-  const hurry = () => { rush = busy; go(); }; // 正在存的话，存完马上再存一次
-  document.addEventListener('visibilitychange', hurry);
-  for (const e of ['beforeunload', 'pagehide']) addEventListener(e, hurry); // 等到 pagehide，外壳已经没了
+  const hurry = () => { if (rush = busy) keep(all()); go(); }; // 正忙就先留一份
+  for (const e of ['visibilitychange', 'beforeunload', 'pagehide']) addEventListener(e, hurry); // 等到 pagehide，外壳已经没了
   return local;
 }
 
@@ -62,19 +72,19 @@ export const finder = (urls, home, root) => (url, from = '') => {
 export const restyle = (css, at) => css.replace(/url\(\s*(["']?)(.*?)\1\s*\)/g, (_, q, url) => `url(${q}${at(url)}${q})`);
 
 // note 给存档写一句说明，两台设备接不上时让人看着选
-export async function run(page, { note } = {}) {
+export async function run(page, { note, first } = {}) {
   const { urls, later } = boot, root = page.replace(/[^/]*$/, ''), LATE = 'later:'; // 还没下的，网址先写成 later:名字
   const all = { ...urls, ...Object.fromEntries(later.map(n => [n, LATE + n])) }, at = finder(all, new URL('.', location).href, root);
   const late = url => String(url).startsWith(LATE), bring = async url => all[url = url.slice(LATE.length)] = await app.file(url);
   const own = Object.defineProperty, get = fetch, read = async name => (await get(urls[name])).text();
   const sheets = {}, fresh = [], mark = new Comment();
-  const side = items => {
+  const side = (items, at) => {
     let said;
     try { said = note?.({ ...items }); } catch {} // 说不出就只写大小
-    return { size: new Blob([JSON.stringify(items)]).size, note: typeof said === 'string' ? said : undefined };
+    return { size: new Blob([JSON.stringify(items)]).size, note: typeof said === 'string' ? said : undefined, at };
   };
   let state = 'loading';
-  own(self, 'localStorage', { value: await saves(app, app.unsaved, ({ data, at }, local) => app.pick(side(local), side(data.items), at)) });
+  own(self, 'localStorage', { value: await saves(app, app.unsaved, ({ data, at }, local, left) => app.pick(side(local, left), side(data.items), at), first) });
   document.querySelector('style').remove(); // 我们的样式不能碰游戏
   app.reopen(); // 游戏会重新加载自己
   for (const name in urls) if (name.endsWith('.css')) sheets[urls[name]] = restyle(await read(name), url => at(url, name.slice(root.length)));

@@ -1,8 +1,11 @@
+// 例外：Discord 登录开着时，trySso() 会发几个 POST，拿假的登录码试密钥，不改东西。其余照下面说的。
 // 升级 Fluxer 后跑一次：node after-upgrade.mjs https://app.beidi.games
 // 只发公开的 GET，不登录。
+import { createHash } from 'node:crypto'
 import dns from 'node:dns'
 import fs from 'node:fs'
 import { packs } from './easy/looks/looks.js'
+import { webPage } from './sound.check.mjs'
 const site = (process.argv[2] || '').replace(/\/$/, '')
 if (!site) { console.error('用法：node after-upgrade.mjs https://网址'); process.exit(2) }
 if (new URL(site).hostname.endsWith('.localhost')) {
@@ -26,13 +29,54 @@ const get = async path => {
 const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
 const page = (await get('/app')).body
-for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
-for (const p of ['/easy/', '/easy/windows.txt', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html']) {
+for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
+for (const p of ['/easy/', '/easy/windows/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
+const release = fs.readFileSync(new URL('easy/windows.txt', import.meta.url), 'utf8')
+say((await get('/easy/windows.txt')).body.toString() === release, '/easy/windows.txt 和仓库里的一样')
+say(createHash('sha256').update((await get('/easy/windows/BabaCom.zip')).body).digest('hex') === release.split('\n')[2], 'Windows 壳的 zip 就是本机构建的那一份')
 const relay = await get('/easy/play/')
 say(relay.status === 200 && relay.body.includes('"ok":true'), `小程序的中继 ${relay.status} ${relay.body.toString().slice(0, 80)}`)
+
+// Discord 登录：没开就不查，填了一半算没设好。开着时拿假的登录码走一遍，看每一段认不认，只报哪里不对，不打印值。
+const json = async path => { try { return JSON.parse((await get(path)).body.toString()) } catch { return {} } }
+const sso = await json('/api/v1/auth/sso/status')
+const found = await get('/oidc/.well-known/openid-configuration')
+let oidc = {}
+try { oidc = JSON.parse(found.body.toString()) } catch {}
+const down = await get('/easy/login-down.html')
+say(down.status === 200 && down.body.includes('Discord 登录暂时用不了'), `登录服务停掉时给人看的那一页 ${down.status}`)
+if (typeof sso.enabled !== 'boolean') say(false, 'Discord 登录：Fluxer 没有回答')
+else if (!sso.enabled && (oidc.off || found.status === 404 && !oidc.wrong)) say(true, 'Discord 登录没开') // 后一种是 nginx 里还没有 /oidc/
+else if (oidc.off) say(false, 'Discord 登录：login.env 关了或不见了，Fluxer 还开着。再执行一次 up -d；还这样就是管理后台存过单点登录设置')
+else if (oidc.wrong) say(false, `Discord 登录：login.env 里这几项没填或填错了：${oidc.wrong.join('、')}`)
+else if (!oidc.issuer) say(false, `Discord 登录：登录服务没有回答（${found.status}），看 login 容器和 nginx 的 /oidc/`)
+else if (oidc.issuer !== `${site}/oidc`) say(false, 'Discord 登录：FLUXER_SSO_ISSUER 不是这个网站的网址加 /oidc')
+else if (!sso.enabled) say(false, 'Discord 登录：登录服务好了，Fluxer 没接上。等一分钟再查；还这样就看 compose.override.yaml 的 extra_hosts，和管理后台有没有存过单点登录设置')
+else await trySso()
+
+async function trySso() {
+  say(!sso.enforced, `密码登录${sso.enforced ? '被关了，FLUXER_SSO_ENFORCED 要是 false' : '还能用'}`)
+  const send = (path, init) => fetch(new URL(path, site), { redirect: 'manual', signal: AbortSignal.timeout(30000), ...init })
+  const post = async (path, body) => (await send(`/api/v1/auth/sso/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()
+  try {
+    const start = await post('start', {})
+    if (!start.authorization_url?.startsWith(`${site}/oidc/authorize?`)) return say(false, 'Discord 登录：Fluxer 没把人送到我们的登录服务，看管理后台有没有存过单点登录设置')
+    const sent = await send(start.authorization_url)
+    const to = new URL(sent.headers.get('location') || site)
+    if (sent.status !== 302) return say(false, `Discord 登录：登录服务不收 Fluxer 送来的人（${sent.status}），看管理后台有没有存过单点登录设置`)
+    const back = await send(`/oidc/discord?code=check&state=${to.searchParams.get('state')}`, { headers: { cookie: sent.headers.get('set-cookie').split(';')[0] } })
+    const title = (await back.text()).match(/<h1>(.*?)<\/h1>/)?.[1]
+    say(title === '登录码过期了', title === '登录码过期了' ? 'Discord 认得我们的应用和密钥'
+      : title === 'Discord 登录没有设好' ? 'Discord 登录：Discord 不认 DISCORD_CLIENT_ID 或 DISCORD_CLIENT_SECRET，去 Discord 后台核对，密钥可以重新生成' : `Discord 登录：问不到 Discord（${back.status} ${title || ''}）`)
+    const end = JSON.stringify(await post('complete', { code: 'check', state: start.state, client_binding: start.client_binding }))
+    say(end.includes('INVALID_SSO_AUTHORIZATION_CODE'), end.includes('INVALID_SSO_AUTHORIZATION_CODE') ? 'Fluxer 和登录服务的密钥对得上' : `Discord 登录：Fluxer 换不到身份，多半是管理后台存过别的密钥：${end.slice(0, 160)}`)
+    console.log(`     回调地址查不了，要人在登录页点一次“使用 Discord 继续”。Discord 后台的 Redirects 里应该有：${site}/oidc/discord`)
+    console.log('     自动建号是不是关着也查不了，照 README“自动建号是不是真的关着”在服务器上查一次')
+  } catch (e) { say(false, `Discord 登录：走到一半断了，${e.cause?.code || e.message}`) }
+}
 
 // 2. 字体文件名带哈希，升级后可能换名。看文件头 wOF2，不看状态码，理由同上。
 const fontCss = (await get('/easy/style/fonts.css')).body.toString()
@@ -43,10 +87,13 @@ for (const f of fonts) {
   if (r.status !== 200 || r.body.subarray(0, 4).toString() !== 'wOF2') gone.push(f)
 }
 say(fonts.length > 0 && !gone.length, `字体 ${fonts.length - gone.length}/${fonts.length} ${gone.join(' ')}`)
+// 四套风格的插画，一套四张；素色里六款各一张。同样看文件头。
+const art = [...packs.flatMap(k => ['frame', 'plate', 'scene', 'front'].map(part => `${part}-${k}`)), 'plate-contour', 'plate-beam', 'effect-window', 'effect-rain', 'effect-ripple', 'effect-stars'], lostArt = []
+for (const k of art) if ((await get(`/easy/looks/art/${k}.webp`)).body.subarray(8, 12).toString() !== 'WEBP') lostArt.push(k)
+say(!lostArt.length, `插画 ${art.length - lostArt.length}/${art.length} ${lostArt.join(' ')}`)
 
 // 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）、Windows 壳、安卓壳。
-let branding = {}
-try { branding = JSON.parse((await get('/.well-known/fluxer')).body.toString()).app_public.branding } catch { /* 不是 Fluxer 或没启动，下一行会报 */ }
+const branding = (await json('/.well-known/fluxer')).app_public?.branding || {}
 say(!!branding.custom_css, '后台自定义 CSS 已填')
 const ours = { 'looks.js': (await get('/easy/looks/looks.js')).body.toString(), 'looks.css': (await get('/easy/looks/looks.css')).body.toString(), 'custom.css': branding.custom_css || '',
   'Windows 壳': fs.readFileSync(new URL('../apps/windows/Program.cs', import.meta.url), 'utf8'),
@@ -57,11 +104,13 @@ for (const [file, text] of Object.entries(ours))
 // p2p.js 按前半或后半找，所以这里写全名。
 for (const name of ['voice.voice-p2p-consent-modal.modal-root', 'voice.voice-p2p-consent-modal.button.p2p', 'voice.voice-p2p-consent-modal.button.standard', 'voice.voice-p2p-peer-failed-modal.modal-root',
   'voice.voice-p2p-peer-failed-modal.button.switch', 'voice.incoming-call-ui.card', 'ui.form.switch.container', 'ui.form.switch.label', 'ui.form.switch.description', 'ui.form.switch.switch-thumb']) used.set(name, ['p2p.js'])
+for (const name of ['auth.sso-callback-page.login-notice', 'auth.sso-callback-page.sso-back-button.back-to-login', 'auth.login-page.container-carousel']) used.set(name, ['login.js'])
 say(used.size > 0, `找到 ${used.size} 个 data-flx 名字`)
 
 // 4. 网站的 JS：先取首页列出的，再取它们提到的按需加载的分块。
 const seen = new Set()
 let js = ''
+const entrance = [] // 有入场音效那段代码的文件
 let queue = [...new Set([...shell.matchAll(/\/assets\/([\w.-]+)\.js/g)].map(m => m[1]))]
 while (queue.length) {
   const batch = queue.splice(0, 12).filter(n => !seen.has(n) && seen.add(n))
@@ -69,6 +118,7 @@ while (queue.length) {
     if (r.status !== 200 || !r.type.includes('javascript')) continue
     const text = r.body.toString()
     js += text + '\n'
+    if (text.includes('joinToken')) entrance.push(text)
     // 分块表里两种写法都有：1007:"哈希" 和 return"assets/哈希.js"，所以取所有 16 位哈希；取到样式的会被上面跳过。
     if (text.includes('assets/${')) queue.push(...[...text.matchAll(/\b[0-9a-f]{16}\b/g)].map(m => m[0]))
   }
@@ -82,6 +132,13 @@ if (partial.length) console.log(`     其中 ${partial.length} 个是运行时�
 const lost = [...used].filter(([name]) => !js.includes(name) && !built(name))
 for (const [name, files] of lost) say(false, `data-flx 没了：${name}（${[...new Set(files)].join('、')}）`)
 say(js.includes('in-call-behavior'), '设置里还有“通话中的行为”，P2P 开关加在那里')
+say(js.includes('ENTRANCE_SOUND_PLAY'), '音效板用的入场音效事件还叫 ENTRANCE_SOUND_PLAY，老人版靠它放')
+const fix = await get('/easy/sounds/web.js')
+say(page.includes('<script src="/easy/sounds/web.js"') && fix.status === 200 && fix.body.includes('ENTRANCE_SOUND_PLAY'), '网页里加了 sounds/web.js，文件也在')
+const official = webPage(entrance)
+official.hear()
+say(official.used.length > 0, `网页版随时听得到音效板：官方登记进场的代码${official.used.length > 0 ? '认得出' : `认不出了，现在的指纹是 ${official.marks.join('、') || '没有'}。进语音约 30 秒后又听不到，见 easy/sounds/web.js`}`)
+for (const [name, ok] of [['_mediaEngineFacade', js.includes('window._mediaEngineFacade=')], ['getAllVoiceStatesInChannel', js.includes('getAllVoiceStatesInChannel(')], ['在网页里用 JSON.parse 读消息', /JSON\.parse\(\w+\);[^;]{0,200}Gateway payload missing/.test(js)]]) say(ok, `sounds/web.js 用到的 ${name}`)
 // 小程序用消息上的这两个记号定房间，从这个库里读登录
 for (const name of ['data-message-id', 'data-channel-id', 'FluxerAccounts']) say(js.includes(name), `小程序用到的 ${name}`)
 // 安卓壳靠这几个认来电、挂断、看通话里还有谁

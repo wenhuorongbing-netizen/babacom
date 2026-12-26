@@ -27,10 +27,10 @@ const JIA = '100000000000000001', YI = '100000000000000002', BING = '10000000000
 const joined = { [JIA]: [{ id: GUILD, name: '社区', owner_id: JIA, permissions: '0' }], [YI]: [{ id: GUILD, name: '社区', owner_id: JIA, permissions: '1024' }],
   [BING]: [{ id: GUILD, name: '社区', owner_id: JIA, permissions: String(0x20) }], // 管理社区
   [DING]: [{ id: GUILD, name: '社区', owner_id: JIA, permissions: String(0x10000000) }] } // 管理身份组
-async function send(who, handler, { method = 'GET', body, args = {}, custom = '@import url("/easy/looks/all.css");' } = {}) {
+async function send(who, handler, { method = 'GET', body, args = {}, custom = '@import url("/easy/looks/all.css");', host = 'app.example' } = {}) {
   const out = {}
   await server[handler]({
-    method, args, headersOut: {}, requestText: typeof body === 'string' ? body : JSON.stringify(body),
+    method, args, headersIn: { Host: host }, headersOut: {}, requestText: typeof body === 'string' ? body : JSON.stringify(body),
     async subrequest(path) {
       const answer = x => ({ status: 200, responseText: JSON.stringify(x), headersOut: {} })
       if (path === '/easy/looks/fluxer') return answer({ app_public: { branding: { custom_css: custom } } })
@@ -151,7 +151,7 @@ test('谁优先归管理社区的人，标签和渐变归管身份组的人', as
 })
 
 test('身份组优先只写给那一个社区，默认什么都不写', () => {
-  const dressed = [[JIA, { name: { style: 'anime' } }], [YI, { name: full(0).name }]]
+  const dressed = [[JIA, { name: { style: 'astral' } }], [YI, { name: full(0).name }]]
   const plain = L.css(dressed), one = L.css(dressed, [[GUILD, { over: 'role' }], [OTHER, {}]])
   assert.ok(!plain.includes('--bb-fill:none'))
   const added = one.split('\n').filter(x => !plain.includes(x))
@@ -173,10 +173,10 @@ test('没人选的套系不进样式，同一套只写一遍', () => {
 })
 
 test('一套不超过 5 个颜色，画的时候也只用这几个', () => {
-  for (const [k, { colors, motifs, frame, plate, effect, title }] of Object.entries(L.sets)) {
-    assert.ok(Object.keys(colors).length <= 5, k); assert.ok(Object.keys(motifs).length >= 6 && Object.keys(motifs).length <= 8, k)
-    const used = new Set(JSON.stringify([motifs, frame, plate, effect, title]).toLowerCase().match(/(?<=#|%23)[0-9a-f]{6}\b/g))
-    assert.deepEqual([...used].filter(c => !Object.hasOwn(colors, '#' + c)), [], k)
+  for (const [k, { colors, frame, plate, effect, title }] of Object.entries(L.sets)) {
+    assert.ok(Object.keys(colors).length <= 5, k);
+    const used = new Set(JSON.stringify([frame, plate, effect, title]).toLowerCase().match(/(?<=#|%23)[0-9a-f]{6}\b/g))
+    assert.deepEqual([...used].filter(c => !Object.keys(colors).some(x => x.toLowerCase() === '#' + c)), [], k)
   }
 })
 
@@ -188,13 +188,13 @@ test('图标只认名单里的', async () => {
 
 test('没有循环动画，减少动态效果时不动', () => {
   const all = L.css(everyone, [[GUILD, fullGuild]])
-  assert.ok(!/infinite|iteration/.test(all))
+  assert.deepEqual([...new Set(all.match(/animation:[^;}]*infinite[^;}]*/g))], ['animation:bb-breath .9s ease-in-out infinite alternate']) // 只有说话时的呼吸，下面查它
   for (const [k, effect] of Object.entries(L.effects)) for (const m of effect.matchAll(/([^{}]*)\{[^{}]*animation/g))
     assert.match(m[1], /::(before|after)$/, `${k} 动的不是那几层，减少动态效果时停不住`)
-  for (const k of L.packs) { // 头像框只在悬停和说话时动，而且要系统没关动效；特效动的是上面那几层
-    const css = L.css([[JIA, { frame: k, effect: k }]]), [frame] = css.match(/@media\(prefers-reduced-motion:no-preference\)\{html:not\(\.reduced-motion\) &:is\(:hover,[^{]*\{[^@]*/g)
-    assert.equal((frame.match(/animation:/g) || []).length, 2, k)
+  for (const k of L.packs) { // 头像框只有光在动，说话时才呼吸，而且要系统没关动效；特效动的是上面那几层
+    const css = L.css([[JIA, { frame: k, effect: k }]]), [frame] = css.match(/@media\(prefers-reduced-motion:no-preference\)\{html:not\(\.reduced-motion\) &\{&::before\{transition:[^}]*\}&:is\(\[class\*="Speaking"\][^{]*\{animation:bb-breath[^}]*\}/g)
     const rest = css.replace(frame, '')
+    assert.ok(!/bb-breath \.|transition/.test(rest), k)
     for (const m of rest.matchAll(/([^{}]*)\{[^{}]*animation:/g)) assert.match(m[1], /::(before|after)$/, k)
     assert.ok(!/animation|transition/.test(L.css([[JIA, { plate: k, name: { style: k } }]])), k)
   }
@@ -211,6 +211,31 @@ test('样式的括号是成对的，删掉一款就等于没穿', () => {
   assert.deepEqual(L.clean({ frame: '删掉的那一款', plate: 'mist' }), { plate: 'mist' })
 })
 
+test('有画的铭牌都写了画有多宽，长名字和名字下面那行靠它截断', () => {
+  const plain = Object.keys(L.plates).filter(k => !L.plates[k][1]), shared = readFileSync(new URL('easy/looks/looks.css', import.meta.url), 'utf8')
+  for (const plate of [...Object.keys(L.plates), ...L.packs]) assert.equal(/--bb-w:[^;]*\d/.test(L.css([[JIA, { plate }]])), !plain.includes(plate), plate)
+  assert.match(shared, /max-width:[^;]*var\(--bb-room\)/)
+  assert.match(shared, /--bb-room:[^;]*var\(--bb-w\)/)
+  for (const line of ['dm-item-subtext', 'dm-item-custom-status', 'member-custom-status.content']) assert.match(shared, new RegExp(`${line}"[^{]*\\{[^}]*max-width:[^;}]*var\\(--bb-w`), line)
+})
+
+// 成员名单一行 248 宽，名字以外占 52。名字样式最宽的一款每个字 17，连省略号 7 个字是 119，所以画不能超过 77
+test('成员名单里每款铭牌的画前面都放得下 6 个汉字', () => {
+  const sheet = readFileSync(new URL('easy/looks/looks.css', import.meta.url), 'utf8'), max = +sheet.match(/--bb-max: ([\d.]+)/)[1]
+  const room = 248 - sheet.match(/--bb-rest: (\d+)px/)[1] - 7 * 17 // 这一栏宽 248，6 个汉字加省略号每个 17，剩下的才是画的
+  // 375 宽的手机上一行除去内边距是 311，字 16px
+  const [, low, rest] = sheet.match(/mobile-member-list-item\.member-list-item"\] \{[^}]*--bb-h: (\d+)px; --bb-rest: (\d+)px/), [, high] = sheet.match(/mobile-member-list-item\.member-list-item"\]:has[^{]*\{ --bb-h: (\d+)px/)
+  const phoneRoom = 311 - rest - 7 * 16
+  assert.match(sheet, /mobile-member-list-item\.member-name"\][^{]*\{\s*--bb-room/)
+  for (const [plate, wide] of [...Object.entries(L.plates).map(([k, v]) => [k, v[2]]), ...L.packs.map(k => [k, L.sets[k].plate.wide])]) {
+    if (!wide) continue
+    if (typeof wide === 'number') assert.match(L.css([[JIA, { plate }]]), new RegExp(`--bb-z:min\\(1,var\\(--bb-max,9\\)/${wide}\\)`), plate)
+    for (const row of [40, 44]) assert.ok((typeof wide === 'number' ? Math.min(wide, max) * row : parseFloat(wide)) <= room, plate)
+    for (const row of [low, high]) assert.ok((typeof wide === 'number' ? wide * row : parseFloat(wide)) <= phoneRoom, plate + ' 手机宽度')
+    assert.match(L.css([[JIA, { plate }]]), /mobile-member-list-item\.member-list-item/, plate)
+  }
+})
+
 test('每一款都有名字和一句说明，没有两款说得一样', () => {
   for (const k of ['plates', 'badges', 'effects', 'borders', 'styles', 'fonts']) {
     assert.deepEqual(Object.keys(names[k]), Object.keys(L[k]), k)
@@ -223,4 +248,29 @@ test('每一款都有名字和一句说明，没有两款说得一样', () => {
   assert.deepEqual(keys('looks/rings.js', 'tunes'), Object.keys(names.tunes))
   for (const k of ['frames', 'plates', 'effects']) assert.ok(Object.keys(L[k]).length + L.packs.length > 10, k)
   for (const k of L.packs) assert.ok(L.sets[k].name && L.sets[k].note, k)
+})
+
+test('素色里六款用的画都在，没人穿就不写进样式', () => {
+  const art = look => [...L.css([[JIA, look]]).matchAll(/url\("\/easy\/looks\/art\/([\w-]+\.webp)"\)/g)].map(m => m[1])
+  for (const [kind, ones] of [['plate', ['contour', 'beam']], ['effect', ['window', 'rain', 'ripple', 'stars']]])
+    for (const k of Object.keys(L[kind + 's'])) {
+      assert.deepEqual([...new Set(art({ [kind]: k }))], ones.includes(k) ? [`${kind}-${k}.webp`] : [], k)
+      if (ones.includes(k)) assert.ok(readFileSync(new URL(`easy/looks/art/${kind}-${k}.webp`, import.meta.url)).length < 40000, k)
+    }
+})
+
+test('套系用到的插画都在，Windows 应用里写的是完整网址', async () => {
+  for (const k of L.packs) {
+    const sheet = L.css([[JIA, { frame: k, plate: k, effect: k }]]), art = [...sheet.matchAll(/url\("\/easy\/looks\/art\/([\w-]+\.webp)"\)/g)].map(m => m[1])
+    assert.deepEqual([...new Set(art)].sort(), ['frame', 'front', 'plate', 'scene'].map(part => `${part}-${k}.webp`), k)
+    for (const file of art) assert.ok(readFileSync(new URL('easy/looks/art/' + file, import.meta.url)).length < 40000, file)
+  }
+  disk.clear(); await put(JIA, pack(0))
+  const app = JSON.parse((await send(null, 'discovery')).text).app_public.branding.custom_css
+  assert.ok(app.includes('url("https://app.example/easy/looks/art/') && !app.includes('url("/easy/'))
+  // Host 不像域名（或者没有）就不拼进去
+  for (const host of ['x");}*{EVIL', null]) {
+    const odd = JSON.parse((await send(null, 'discovery', { host })).text).app_public.branding.custom_css
+    assert.ok(!odd.includes('EVIL') && !odd.includes('url("https://') && odd.includes('url("/easy/looks/art/'), String(host))
+  }
 })

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#090A0C">
+<title>下载 Windows 版 BabaCom</title>
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style/fonts.css">
+<link rel="stylesheet" href="../style/tokens.css">
+<link rel="stylesheet" href="../style/parts.css">
+<link rel="stylesheet" href="../wide.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill-rule="evenodd" d="M104 24a48 48 0 0 1 48 48V213A168 168 0 1 1 288 488H104a48 48 0 0 1-48-48V72a48 48 0 0 1 48-48ZM302 190C308 248 372 276 372 346A82 82 0 0 1 208 346C208 306 232 288 246 260C252 280 264 288 275 286C292 264 284 226 302 190Z"/></svg>BabaCom</a>
+  <a class="link" href="/">打开网页版</a>
+</header>
+<main>
+  <h1>Windows 版 BabaCom</h1>
+  <p>和网页版一样，另外切到别的窗口也能按住说话，关掉窗口还在托盘里收消息。</p>
+  <div id="other" hidden>
+    <p>这是装在 Windows 电脑上的，这台设备装不了。在这里用网页版就行。</p>
+    <a class="main" href="/">打开网页版</a>
+  </div>
+  <a id="get" class="main" href="BabaCom.zip" download>下载 BabaCom.zip</a>
+  <p id="about" role="status">正在读版本和大小</p>
+
+  <h2>怎么装</h2>
+  <ol>
+    <li><b>解压。</b>右键点下载好的 BabaCom.zip，选“全部解压缩”，放到一个不会删的文件夹。里面的文件要放在一起。</li>
+    <li><b>打开。</b>双击解压出来的 BabaCom.exe，有的电脑只显示 BabaCom。双击了没反应，多半是还没解压。</li>
+    <li><b>被拦下时。</b>弹出“Windows 已保护你的电脑”，就点“更多信息”，再点“仍要运行”。会拦是因为我们没买代码签名，Windows 不认识这个程序。</li>
+  </ol>
+
+  <h2>换新版</h2>
+  <p>先右键点托盘里的 BabaCom 图标，选“退出”，再用新解压出来的文件盖掉旧的。旧的没退出就打开新的，出来的还是旧版。新版第一次打开会再被拦一次，照上面点。登录和设置都还在。</p>
+
+  <h2>不想用了</h2>
+  <p>先从托盘退出，再删掉解压出来的文件夹。登录和设置另外存着，要一起删，就在文件夹的地址栏里输入 <code>%LOCALAPPDATA%</code>，按回车，删掉里面的 BabaCom 文件夹。</p>
+
+  <h2>装不了</h2>
+  <p>开了“智能应用控制”的电脑可能直接不让打开，也没有“仍要运行”。不用改电脑的设置，用网页版就行。</p>
+  <a class="ghost" href="/">打开网页版</a>
+
+  <h2>核对文件</h2>
+  <p>想确认下载的文件没被换过，在下载文件夹里打开终端，执行 <code>certutil -hashfile BabaCom.zip SHA256</code>，结果要和这一串一样：</p>
+  <code id="hash">正在读</code>
+</main>
+<script src="page.js" defer></script>
+</body>
+</html>

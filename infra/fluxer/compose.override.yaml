@@ -11,6 +11,11 @@ services:
       - "7881:7881"
       - "7882:7882/udp"
     env_file: [&login { path: login.env, required: false }] # 没有这个文件就没有 Discord 登录
+    environment:
+      FLUXER_SSO_AUTO_PROVISION: "false" # 只有关联过 Discord 的账号能用它登录。默认是 true：谁有 Discord 谁就能进来，还会多出一个账号
+      FLUXER_GEOIP_DB_PATH: /geoip/city.mmdb # 看第一个进语音的人在哪，把通话放到最近的语音服务器
+    volumes:
+      - ./geoip:/geoip:ro # 没有文件也能启动，通话都去首尔
     extra_hosts: ["app.beidi.games:host-gateway"] # Fluxer 从本机的 nginx 找登录服务
 
   # 直连不通时的中继。

@@ -61,16 +61,25 @@ async function signIn(rejected, ask) {
 }
 
 // ---------- 接口 ----------
-async function api(method, path, body) {
+async function api(method, path, body, headers) {
   const form = body instanceof FormData;
   const r = await fetch('/api/v1' + path, {
     method,
-    headers: { Authorization: token, ...(body && !form && { 'Content-Type': 'application/json' }) },
+    headers: { Authorization: token, ...(body && !form && { 'Content-Type': 'application/json' }), ...headers },
     body: form ? body : body && JSON.stringify(body),
     signal: AbortSignal.timeout?.(form ? 180000 : 20000),
   });
-  if (!r.ok) throw Object.assign(new Error(path + ' ' + r.status), { status: r.status, code: (await r.json().catch(() => ({}))).code });
+  if (!r.ok) {
+    const { code, errors } = await r.json().catch(() => ({}));
+    throw Object.assign(new Error(path + ' ' + r.status), { status: r.status, code, detail: errors?.[0]?.message });
+  }
   return r.status === 204 ? null : r.json();
+}
+
+// 开一间小程序的房间，发卡片以前调用：中继记下是我开的，别人拿到房间号时已经有主了。words 是给人看的原因
+async function openRoom(at) {
+  const r = await fetch('/easy/play/room/' + at, { method: 'POST', headers: { Authorization: token }, body: '{"open":true}', signal: AbortSignal.timeout?.(20000) });
+  if (!r.ok) throw Object.assign(new Error(at + ' ' + r.status), { words: { 402: '你开的房间和存档占满了，先在小程序页删几间', 507: '服务器存不下了' }[r.status] });
 }
 
 // ---------- 实时连接 ----------

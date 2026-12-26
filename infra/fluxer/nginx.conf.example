@@ -1,7 +1,7 @@
 # app.beidi.games 的 443 段，写在服务器共用的 nginx.conf 里。
 # $babacom_alpha_connection 是同一文件里已有的 map：有 Upgrade 头时为 upgrade，否则为 close。
 #
-# 私聊通话默认走 P2P：给 Fluxer 的网页加上 /easy/p2p.js。自定义应用图标（/easy/looks/icon.js）和小程序的入口（/easy/apps/loader.js）也这样加。
+# 私聊通话默认走 P2P：给 Fluxer 的网页加上 /easy/p2p.js。自定义应用图标（/easy/looks/icon.js）、小程序的入口（/easy/apps/loader.js）、Discord 登录失败时的说明（/easy/login.js）和让网页版随时听得到音效板的（/easy/sounds/web.js）也这样加。
 # 只有网页本身要改，所以只对网页关掉上游压缩和 304。Fluxer 的离线缓存用 Accept: */* 取 /app，也算网页。
 map "$uri $http_accept" $fluxer_encoding { default $http_accept_encoding; "~^/app " ""; "~text/html" ""; }
 map "$uri $http_accept" $fluxer_etag { default $http_if_none_match; "~^/app " ""; "~text/html" ""; }
@@ -58,13 +58,14 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
         access_log off;
         client_max_body_size 8k;
+        error_page 502 504 /easy/login-down.html; # 登录服务停了。它自己回的错误页照原样给人看
     }
 
     location / {
         proxy_pass http://172.18.0.1:8763;
         proxy_set_header Accept-Encoding $fluxer_encoding;
         proxy_set_header If-None-Match $fluxer_etag;
-        sub_filter '</head>' '<script src="/easy/p2p.js" async></script><script src="/easy/looks/icon.js" async></script><script src="/easy/apps/loader.js" async></script></head>';
+        sub_filter '</head>' '<script src="/easy/p2p.js" async></script><script src="/easy/looks/icon.js" async></script><script src="/easy/apps/loader.js" async></script><script src="/easy/login.js" async></script><script src="/easy/sounds/web.js" async></script></head>';
         gzip on;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;

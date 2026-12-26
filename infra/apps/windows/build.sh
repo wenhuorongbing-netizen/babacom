@@ -1,14 +1,25 @@
 #!/usr/bin/env bash
-# 用法：build.sh <输出目录> <放着三个 WebView2 DLL 的目录>
-# 三个 DLL 从哪来，见 README.md 的“构建”。
+# 用法：build.sh <输出目录> [WebView2 的 NuGet 包]
+# 包从哪来、怎么发新版，见 README.md。
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-out=$1; lib=$2
+webview2=1.0.4443.33
+sha=a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b
+out=$1; pkg=${2:-$here/../../fluxer/.local/webview2/microsoft.web.webview2.$webview2.nupkg}
 csc=/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe
+
+# 包只当压缩文件用：哈希对了才拿出三个 DLL 和许可，别的都不碰。
+sha256sum -c - <<< "$sha *$pkg"
 mkdir -p "$out"
-loader=$lib/WebView2Loader.dll
-[ -f "$loader" ] || loader=$lib/runtimes/win-x64/native/WebView2Loader.dll
-cp "$lib/Microsoft.Web.WebView2.Core.dll" "$lib/Microsoft.Web.WebView2.WinForms.dll" "$loader" "$out/"
+unzip -joq "$pkg" lib/net462/Microsoft.Web.WebView2.{Core,WinForms}.dll runtimes/win-x64/native/WebView2Loader.dll LICENSE.txt -d "$out"
+mv "$out/LICENSE.txt" "$out/WebView2-LICENSE.txt"
+OUT=$(cygpath -w "$out") powershell.exe -NoProfile -Command '
+  foreach ($f in "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll") {
+    $p = Join-Path $env:OUT $f; $s = Get-AuthenticodeSignature -LiteralPath $p; $who = $s.SignerCertificate.Subject
+    "$f $((Get-Item -LiteralPath $p).VersionInfo.FileVersion) $($s.Status) $who $((Get-FileHash -LiteralPath $p).Hash.ToLower())"
+    if ($s.Status -ne "Valid" -or $who -notlike "*, O=Microsoft Corporation, *") { "not signed by Microsoft: $f"; exit 1 }
+  }'
+
 # 网站的图标，套上 22 字节的 ico 文件头就能用，png 原样放在后面。
 png=$here/../../fluxer/easy/icon.png
 n=$(wc -c < "$png")
@@ -24,5 +35,15 @@ MSYS_NO_PATHCONV=1 "$csc" /nologo /target:winexe /platform:x64 /optimize+ /codep
   "/r:$(cygpath -w "$out")\\Microsoft.Web.WebView2.WinForms.dll" \
   "$(cygpath -w "$here/Program.cs")"
 rm "$out/BabaCom.ico"
-(cd "$out" && /c/Windows/System32/tar.exe -a -cf BabaCom.zip BabaCom.exe *.dll)
-ls -l "$out"
+cd "$out"
+/c/Windows/System32/tar.exe -a -cf BabaCom.zip BabaCom.exe Microsoft.Web.WebView2.{Core,WinForms}.dll WebView2Loader.dll WebView2-LICENSE.txt
+
+# 版本、下载页、zip 的哈希和字节数。壳读前两行，下载页全读。
+{
+  sed -n 's/^\[assembly: AssemblyVersion("\(.*\)")\]$/\1/p' "$here/Program.cs"
+  echo https://app.beidi.games/easy/windows/
+  sha256sum < BabaCom.zip | cut -c1-64
+  wc -c < BabaCom.zip
+} > windows.txt
+ls -l
+cat windows.txt

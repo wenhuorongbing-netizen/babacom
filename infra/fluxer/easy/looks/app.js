@@ -5,7 +5,7 @@ import { plates, badges, effects, borders, styles, fonts, icons, packs, sets, ad
 import * as names from './names.js';
 
 const NAME = { style: 'solid', font: 'sans', a: '#e2b36a', b: '#7fc4b4' }, CARD = { a: '#c8a96e', b: '#4f6fae' }, TAG = { text: '', mark: 'star', color: '#c8a96e' };
-const PACKS = { anime: '动漫', cool: '帅气', neon: '霓虹', sakura: '樱花日式', plain: '素色' }, FOUR = { frame: '头像框', effect: '资料卡特效', plate: '铭牌', name: '名字' };
+const PACKS = { sakura: '夜樱', astral: '星轨', neon: '霓虹', dossier: '代号', plain: '素色' }, FOUR = { frame: '头像框', effect: '资料卡特效', plate: '铭牌', name: '名字' };
 let look, saved, clubs = [], tab; // clubs 是我在的社区，带着它们的标签和渐变身份组。tab 是现在翻到的那套
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [sheet];
@@ -28,7 +28,7 @@ const badge = k => `<svg class="badge" viewBox="0 0 12 12" aria-hidden="true"><p
 const mark = () => { const s = h('span', { className: 'mark' }); if (look.badge) s.innerHTML = badge(look.badge); if (look.plate) s.style.color = sets[look.plate]?.plate.badge || `rgb(${plates[look.plate][0]})`; return s; };
 function show() {
   $('#big').replaceChildren(ava(look.frame, 96));
-  const row = h('li', { className: 'talking' }, ava(look.frame, 40), called(me.id), mark());
+  const row = h('li', { className: 'talking' }, ava(look.frame, 40), hook(h('span', { className: 'names' }, called(me.id)), 'channel.member-list-item.name'), mark());
   if (look.plate) row.style.cssText = sheen(look.plate);
   $('#list ul').replaceChildren(row);
 }
@@ -37,11 +37,12 @@ function hook(e, name) { e.dataset.flx = name; return e; }
 const picture = (size, id = me.id) => { const e = h('span', { className: 'pic' }, userFace(me.id)); e.dataset.flxUserId = id; if (size) e.style.setProperty('--s', size + 'px'); return e; };
 const called = (id, words = nameOf(me.id)) => { const e = hook(h('b', { className: 'name' }, words), 'channel.message-username.preview'); e.dataset.userId = id; return e; };
 function chat() {
+  $('#look').classList.toggle('long', [...nameOf(me.id)].length > 8);
   $('#chat').replaceChildren(h('div', { className: 'said' }, picture(40), h('p', {}, called(me.id), h('br'), '这张拍得真好')), card(me.id));
   $('#rest').replaceChildren(member(me.id));
 }
 const member = (id, tag = 'button') => hook(h(tag, { className: 'row', tabIndex: -1 }, picture(32, id), hook(h('span', { className: 'names' }, hook(h('b', {}, nameOf(me.id)), 'channel.member-list-item.name')), 'channel.member-list-item.name-container')), 'channel.member-list-item.button.context-menu');
-live.push(() => { for (const e of document.querySelectorAll('#chat .said .pic, #big .ava, #list .talking .ava')) e.classList.toggle('isSpeaking', voice.level > .05); });
+live.push(() => { for (const e of document.querySelectorAll('#chat .said .pic, #big .ava, #list .talking .ava')) speak(e, voice.level); });
 
 // 小资料卡。每款用一个假的用户号，几张才能各穿各的
 function card(id) {
@@ -101,7 +102,7 @@ function draw() {
   if (!look) return;
   const now = clean(look), name = plainName(), try_ = (kind, list, more) => Object.keys(list).map(k => [kind + '-' + k, more(k)]);
   sheet.replaceSync(css([
-    [me.id, now], ...(sets[tab] ? Object.keys(FOUR).map(kind => ['x-' + kind, { [kind]: kind === 'name' ? { style: tab } : tab, ...(kind === 'plate' && { badge: now.badge || 'star' }) }]) : []), ['o', { name: now.name || { ...NAME, style: 'blend' } }], ...try_('e', effects, effect => ({ effect })), ...try_('b', borders, border => ({ border, card: now.card })),
+    [me.id, now], ...(sets[tab] ? Object.keys(FOUR).map(kind => ['x-' + kind, { [kind]: kind === 'name' ? { style: tab } : tab, ...(kind === 'plate' && { badge: now.badge }) }]) : []), ['o', { name: now.name || { ...NAME, style: 'blend' } }], ...try_('e', effects, effect => ({ effect })), ...try_('b', borders, border => ({ border, card: now.card })),
     ...try_('s', styles, style => ({ name: { ...name, style } })), ...try_('f', fonts, font => ({ name: { ...name, font } })), ...clubs.map(g => ['t-' + g.id, { tag: g.id }]),
   ], [...clubs.map(g => [g.id, cleanGuild(g === club ? { ...g, ...draft() } : g)]), ['o-role', { over: 'role' }]]));
   show();

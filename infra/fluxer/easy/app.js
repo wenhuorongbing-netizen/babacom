@@ -96,6 +96,12 @@ Object.assign(page, {
   CALL_DELETE: ringing,
   refused,
   VOICE_SERVER_UPDATE: d => call && joinRoom(d),
+  // 音效板和入场音效。服务器按账号发，同一账号的别的页面也收得到，所以只有正在那个频道里的这一页放。挂断时 hangUp 会拿掉它
+  ENTRANCE_SOUND_PLAY(d) {
+    if (!call?.from || d.channel_id !== call.channel || voices.get(call.id)?.deaf) return;
+    const gone = () => sound.remove(), sound = h('audio', { src: new URL(d.url).pathname, autoplay: true, onended: gone, onerror: gone });
+    $('#call').append(sound);
+  },
 });
 
 // ---------- 要显示的聊天 ----------
@@ -729,7 +735,7 @@ function sway(now) {
   if (!call) return;
   const dt = Math.min(.1, (now - last) / 1000);
   last = now;
-  for (const w of worn.values()) { w.ear?.read(dt); if (w.face?.dataset.flxUserId) w.face.classList.toggle('isSpeaking', w.ear.level > .05); }
+  for (const w of worn.values()) { w.ear?.read(dt); if (w.face?.dataset.flxUserId) speak(w.face, w.ear.level); }
   for (const draw of live) draw(dt);
   requestAnimationFrame(sway);
 }
@@ -744,12 +750,17 @@ $('#open-apps').onclick = async () => {
 $('#apps-list .no').onclick = () => $('#apps-list').close();
 async function playNew(app, setup, name, kind) {
   $('#apps-list').close();
+  const shell = import('./apps/shell.js'); // 等中继的时候先下载
   let room;
   if (kind !== 'solo') { // 单人的不用约人
-    room = `${open.id}-${crypto.randomUUID().slice(0, 8)}`;
-    send(open.id, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
+    const to = open.id;
+    room = `${to}-${crypto.randomUUID().slice(0, 8)}`;
+    toast('正在打开…', null, true);
+    try { await openRoom(`${app}/${setup}/${room}`); } catch (e) { return toast(e.words ?? '没打开，再点一次'); }
+    settle();
+    send(to, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
   }
-  (await import('./apps/shell.js')).open(app, setup, room);
+  (await shell).open(app, setup, room);
 }
 
 // ---------- 设置 ----------
