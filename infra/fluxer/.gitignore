@@ -10,3 +10,4 @@ compose.yaml
 /easy/apps/adarkroom/game/
 login.env
 .local/
+/easy/windows/*.zip
