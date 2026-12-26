@@ -11,10 +11,15 @@ h1 { flex: 1; min-width: 0; overflow: hidden; font-size: 1em; font-weight: 600; 
 main { position: relative; flex: 1; min-height: 0; }
 iframe { display: block; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity var(--ease); }
 iframe.ready { opacity: 1; }
+iframe.web { background: #fff; } /* 没写底色的网页，在浏览器里是白的 */
 #net { white-space: nowrap; color: var(--status-danger); }
-#note { display: grid; place-content: center; justify-items: center; gap: 1.6em; height: 100%; padding: 1.2em; text-align: center; color: var(--text-primary); }
+#note, #pick { display: grid; place-content: center; padding: 1.2em; color: var(--text-primary); }
+#note { justify-items: center; gap: 1.6em; height: 100%; text-align: center; }
 #note .main { height: 2.8em; font-size: 1em; }
-#say { position: absolute; left: 50%; bottom: 1.6em; width: max-content; max-width: calc(100% - 2em); padding: .7em 1.2em; border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); background: var(--bg-surface-2); color: var(--text-primary); transform: translateX(-50%); }
+#say { position: absolute; pointer-events: none; left: 50%; bottom: 1.6em; width: max-content; max-width: calc(100% - 2em); padding: .7em 1.2em; border: 1px solid var(--border-hairline); border-radius: var(--radius-panel); background: var(--bg-surface-2); color: var(--text-primary); transform: translateX(-50%); }
+#pick { position: absolute; inset: 0; gap: .8em; background: #090A0CE6; outline: 0; }
+#pick p { max-width: 28em; margin-bottom: .8em; }
+#pick .ghost { justify-content: center; height: auto; min-height: 2.8em; white-space: normal; font-size: 1em; }
 /* 缩到一边：左边照常聊天。窄屏放不下，不给这个按钮 */
 :host(.side) { left: auto; width: 420px; border-left: 1px solid var(--border-hairline); }
 @media (max-width: 900px) { [aria-label="缩到一边"] { display: none; } :host(.side) { width: auto; left: 0; border: 0; } }

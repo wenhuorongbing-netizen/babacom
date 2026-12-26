@@ -727,14 +727,17 @@ function sway(now) {
 $('#open-apps').onclick = async () => {
   const list = await fetch('apps/list.json').then(r => r.json()).catch(() => null);
   if (!list) return toast('没读到，请看看网通不通');
-  $('#apps-list div').replaceChildren(...Object.entries(list).flatMap(([app, choices]) => Object.entries(choices).map(([setup, name]) => h('button', { onclick: () => playNew(app, setup, name) }, name))));
+  $('#apps-list div').replaceChildren(...Object.entries(list).flatMap(([app, { kind, choices }]) => Object.entries(choices).map(([setup, name]) => h('button', { onclick: () => playNew(app, setup, name, kind) }, name))));
   $('#apps-list').showModal();
 };
 $('#apps-list .no').onclick = () => $('#apps-list').close();
-async function playNew(app, setup, name) {
+async function playNew(app, setup, name, kind) {
   $('#apps-list').close();
-  const room = `${open.id}-${crypto.randomUUID().slice(0, 8)}`;
-  send(open.id, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
+  let room;
+  if (kind !== 'solo') { // 单人的不用约人
+    room = `${open.id}-${crypto.randomUUID().slice(0, 8)}`;
+    send(open.id, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
+  }
   (await import('./apps/shell.js')).open(app, setup, room);
 }
 
