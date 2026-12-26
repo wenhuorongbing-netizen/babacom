@@ -59,6 +59,15 @@ function button(icon, label, onclick) {
   return b;
 }
 
+// 房间所在的社区里，正在语音里的人。我们的网页上看 fluxer.js 记着的，Fluxer 的网页上问它自己
+function talking(room) {
+  const at = room.split('-')[0], ours = typeof voices === 'object';
+  const all = ours ? [...voices.values()].filter(v => v.channel_id === at || guilds.get(v.guild_id)?.channels.has(at))
+    : Object.values(globalThis._mediaEngineFacade?.getAllVoiceStatesInGuild?.(location.pathname.split('/')[2]) ?? {}).flatMap(Object.values);
+  const name = ({ user_id, guild_id, member: m }) => ours ? nameOf(user_id, guilds.get(guild_id)) : m?.nick || m?.user.global_name || m?.user.username;
+  return [...new Map(all.map(v => [v.user_id, { id: v.user_id, name: name(v) }])).values()].filter(p => p.name);
+}
+
 let styles; // 三份样式。小程序也拿到前两份，长得和我们的网页一样
 const looks = () => styles ||= Promise.all(['../style/tokens.css', '../style/parts.css', 'shell.css'].map(f => get(HERE + f, NOW)))
   .then(all => all.map(s => s.replace(/^@import.*$/m, '')), e => { styles = null; throw e; });
@@ -173,6 +182,12 @@ export async function open(app, setup, room) {
     frame.title = title.textContent = m.choices[setup];
     if (!extra && !room) return fail('这个链接不全，请从聊天里的卡片进去', false);
     const style = m.style ? await files[m.style].text() : '', { port1, port2 } = new MessageChannel();
+    let heard = '[]';
+    const listen = () => { // 清单里写了 voice 的才给，变了才说
+      const voice = m.voice && room ? talking(room) : [], now = JSON.stringify(voice);
+      if (now !== heard) port1.postMessage([{ voice }]);
+      heard = now;
+    };
     end = serve(port1, { room: !extra && `/easy/play/room/${app}/${setup}/${room}`, save: `/easy/play/save/${app}`, token, later, shelf: extra ? extra.shelf(me.id) : undefined, ask: extra ? extra.answer : undefined }, said => {
       if (said.lines) for (const l of said.lines) {
         if ((l.room ?? l).rules > m.rules) return fail(NEWER);
@@ -182,7 +197,7 @@ export async function open(app, setup, room) {
         if (l.lost) tell(WHY[l.status] || '这一步没记下来', false, l.status);
       }
       else if (said.pong) missed = 0;
-      else if (said.ready) { since = Date.now(); clearTimeout(slow); slow = 0; load.remove(); frame.classList.add('ready'); frame.focus(); if (extra) extra.rest(); }
+      else if (said.ready) { since = Date.now(); clearTimeout(slow); slow = 0; load.remove(); frame.classList.add('ready'); frame.focus(); if (extra) extra.rest(); listen(); }
       else if (said.failed) fail('出错了，打不开');
       else if (said.flood) fail(BAD);
       else if (said.esc) close();
@@ -197,6 +212,7 @@ export async function open(app, setup, room) {
       if (missed++ >= 4) return fail('卡住了，已经关掉');
       asked = Date.now();
       port1.postMessage({ ping: true });
+      if (since) listen();
     }, 2000);
     const css = [tokens, parts, `html { font-size: ${big ? 20 : 14.5}px }`, style].join('\n');
     frame.contentWindow.postMessage({ files: { ...files, sdk }, entry: m.entry, css, me: { id: me.id, name: me.global_name || me.username }, kind: m.kind, setup, old: m.old, later }, '*', [port2]);

@@ -11,5 +11,11 @@
       "xiangqi": "象棋",
       "chess": "国际象棋"
     }
+  },
+  "teams": {
+    "kind": "room",
+    "choices": {
+      "main": "内战分队"
+    }
   }
 }

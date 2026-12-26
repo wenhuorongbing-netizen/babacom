@@ -20,6 +20,7 @@
 | `old` | 以前各版的规则，如 `["old/1.js"]`，第 1 版在最前面，少一份 `apps-pack.mjs` 会报错。旧房间靠它接着用 |
 | `seats` | 有几个座位，从 0 号数起。写了以后，没坐下的人发的操作中继不收。不写就是谁都能动 |
 | `away` | 整个房间这么多秒没人动，别人就能坐进有人的座位。不写就一直留着 |
+| `voice` | 写 `true`，`view.voice` 里就有正在语音里的人。只给要用的，因为小程序不可信 |
 | `tick` | 要知道现在几点的才写，单位秒，最小 4。见[长期开着的房间](#长期开着的房间) |
 
 测试：`node --test apps-test/*.test.mjs`。`apps-test/naughty/` 是故意捣乱的小程序，`apps-test/idle/` 是试 `webgame.js` 的小网页游戏，都只在测试站用，不要放进 `easy/apps/`。
@@ -38,7 +39,8 @@ await app.save(data)                          // 存不上会抛错；status 是
 const act = app.room({
   start: ({ setup, random }) => 局面,
   step: (局面, { n, by, name, at, do: 操作, sit, tick, random }) => 新局面,   // 不合规则就 return，这一步不算
-}, (局面, { n, here, online, waiting }) => {})  // 局面变了就画。here 是在场的人，waiting 是我发了还没记下的
+}, (局面, { n, here, voice, online, waiting }) => {})  // 局面变了就画。here 是在场的人，waiting 是我发了还没记下的
+                                              // voice 是这个社区里正在语音里的人 [{ id, name }]，清单里写了 voice 才有。各人看到的可能不同，别用在 step 里
 act({ from: 'e2', to: 'e4' })                 // 走一步。中继只管坐没坐下，轮到谁、能不能走，由 step 按 by 判断
 act.sit(0); act.stand()                       // 坐下、起身。成了就是一步，step 收到 sit 是座位号或 null，没有 do；这时座位已经定了，不能不认
 ```
@@ -58,6 +60,7 @@ app.reopen()                                  // 说一声自己会重新加载�
 - 随机用 `random()`，时间用 `at`。里面调 `Date.now()`、`Math.random()` 会抛错。
 - `Math.sin` 这类函数和按语言排序，各浏览器结果可能不同，也别用。
 - 每 10 步对一次局面的哈希，走得飞快时每 100 步。玩的人之间对不上，先都从头重算，还不对就告诉大家。看的人和玩的人对不上，只有他自己重算。
+- 沙箱里不能提交表单，`<form>` 的 `submit` 不会来。按钮用 `onclick`，回车自己听。
 - 操作对房间里的人都是公开的，所以暂时做不了要藏牌的游戏。
 - 字号用 `rem`：老人版里 `1rem` 是 20px，别的地方是 14.5px。`style/tokens.css` 和 `parts.css` 已经加好。
 
@@ -160,4 +163,5 @@ node apps-pack.mjs && git diff --exit-code easy/apps/adarkroom/manifest.json
 - 座位空着时，能看这个频道的人都能坐。坐下的人能把房间写满，也能报错的哈希，让房间压不了。
 - 只有一个玩的人在场时，他能交一份假的局面，中继看不出来。
 - 别人在他开的房间里走得多，也算他的。
+- `voice` 在 Fluxer 网页上靠它没公开的 `_mediaEngineFacade`，升级后可能变成空的。私聊和群聊里没试过，可能是空的。
 - 卡片没发出去，房间已经开了，会空着，自己删或者等 90 天。
