@@ -30,12 +30,15 @@ case "${1:-}" in
     ;;
 esac
 
-# 给 GitHub 上的 monitor 工作流看的结果。任何人都能读，所以只写 ok 或 bad 和时间。
+# 给 GitHub 上的 monitor 工作流和管理页看的结果。任何人都能读，所以只写 ok 或 bad 和时间，下面每行一个数：
+# disk 硬盘剩多少 MB，backup 最新的 Fluxer 备份是什么时候，apps 小程序的房间和存档占多少 MB。读不到的不写。
 # 查完且全部正常才写 ok，中途退出写 bad；写不了就删掉旧文件，免得旧的 ok 留着。
 result=bad
+facts=
+fact() { ! is_number "$2" || facts+="$1 $2"$'\n'; }
 publish() {
     local tmp="$STATUS_FILE.tmp"
-    echo "$result $(date +%s)" >"$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$STATUS_FILE" && return
+    printf '%s %s\n%s' "$result" "$(date +%s)" "$facts" >"$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$STATUS_FILE" && return
     rm -f "$tmp" "$STATUS_FILE"
     echo "WARN 写不了 $STATUS_FILE"
 }
@@ -72,6 +75,7 @@ done
 
 # 3. 硬盘
 mb=$(df -Pm / | awk 'NR == 2 { print $4 }')
+fact disk "$mb"
 if ! is_number "$mb"; then warn "读不到硬盘剩余空间"
 elif [ "$mb" -lt "$MIN_DISK_MB" ]; then warn "硬盘只剩 ${mb} MB，低于 ${MIN_DISK_MB} MB"
 else ok "硬盘剩余 ${mb} MB"; fi
@@ -94,10 +98,12 @@ fresh() { # 谁的备份、修改时间、字节数
 # shellcheck disable=SC2016 # 变量在容器里展开
 out=$(dock exec "$FLUXER" sh -c 'f=$(ls -t /var/lib/fluxer/backups/*.zst | head -n 1); [ -n "$f" ] && stat -c "%Y %s" "$f"')
 read -r mtime size <<<"$out"
+fact backup "$mtime"
 fresh " Fluxer " "$mtime" "$size"
 if [ -d "$DIR/apps-data/rooms" ]; then # 小程序的中继跑过才有东西可备份
     read -r mtime size <<<"$(stat -c '%Y %s' "$(ls -t "$DIR"/apps-backups/apps-*.tar.gz 2>/dev/null | head -n 1)" 2>/dev/null)"
     fresh "小程序" "$mtime" "$size"
+    fact apps "$(du -sm "$DIR/apps-data" 2>/dev/null | cut -f1)"
 fi
 # 异地备份失败时，本机备份照样是新的，所以要单独看。没装这个定时器也算不正常。
 if ! systemctl is-active -q fluxer-backup-offsite.timer; then warn "异地备份的定时器没有在运行"
