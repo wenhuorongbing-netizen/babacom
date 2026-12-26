@@ -127,7 +127,9 @@ test('每小时的检查：容器停了、小程序备份太旧或没有都要�
     const { status, out } = s.run('check.sh');
     assert.deepEqual(out.split('\n').filter(l => l && !l.startsWith('OK ')).map(l => l.replace(/^WARN /, '')), warns);
     assert.equal(status, warns.length ? 1 : 0);
-    assert.match(fs.readFileSync(path.join(s.dir, 'easy/status.txt'), 'utf8'), warns.length ? /^bad \d{10}\n$/ : /^ok \d{10}\n$/, '公开的只有这一行');
+    const [first, ...facts] = fs.readFileSync(path.join(s.dir, 'easy/status.txt'), 'utf8').split('\n');
+    assert.match(first, warns.length ? /^bad \d{10}$/ : /^ok \d{10}$/);
+    assert.match(facts.join('\n'), fs.existsSync(path.join(s.dir, 'apps-data')) ? /^disk \d+\nbackup \d{10}\napps \d+\n$/ : /^disk \d+\nbackup \d{10}\n$/, '公开的只有这几个数');
   };
   s.put('apps-data/rooms/1');
   s.put(pack);
