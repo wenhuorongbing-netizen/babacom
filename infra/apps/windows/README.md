@@ -9,12 +9,8 @@
 在 Git Bash 里：
 
 ```bash
-mkdir -p ../../fluxer/.local/webview2
-curl -fL -o ../../fluxer/.local/webview2/microsoft.web.webview2.1.0.4443.33.nupkg https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.4443.33
 ./build.sh <空的输出目录>
 ```
-
-前两行只要做一次，下载的是微软的 WebView2 包，约 9.9 MB，不入仓。包的版本和 SHA-256 写在 [`build.sh`](build.sh) 里，对不上就停；三个 DLL 不是微软的有效签名也停。别拿别的软件里带的同名文件去发。
 
 输出目录里有两样要用：
 
@@ -65,7 +61,7 @@ curl -fL -o ../../fluxer/.local/webview2/microsoft.web.webview2.1.0.4443.33.nupk
 
 壳每次启动读一次 `windows.txt`，有新版本就在托盘里提示，点了用浏览器打开下载页。没有第二行就不提醒。壳自己不下载，也不运行别的程序。
 
-**换 WebView2 的版本：** 改 `build.sh` 里的版本号和 SHA-256，[构建](#构建)里那条下载命令的版本号也改成一样的。新的 SHA-256 用 `sha256sum` 算下载来的包。
+**换 WebView2 的版本：** 改 [`build.sh`](build.sh) 里的版本号和 SHA-256。新的 SHA-256 用 `sha256sum` 算下载来的包。
 
 升级 Fluxer 后跑一次 [`after-upgrade.mjs`](../../fluxer/after-upgrade.mjs)，它会查壳靠的那些记号还在不在。再试一次按住说话和通知。
 

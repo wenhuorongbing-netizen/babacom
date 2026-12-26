@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
-# 用法：build.sh <输出目录> [WebView2 的 NuGet 包]
-# 包从哪来、怎么发新版，见 README.md。
+# 用法：build.sh <输出目录>
+# 怎么发新版，见 README.md。
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 webview2=1.0.4443.33
 sha=a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b
-out=$1; pkg=${2:-$here/../../fluxer/.local/webview2/microsoft.web.webview2.$webview2.nupkg}
+out=$1; pkg=$here/../../fluxer/.local/webview2/microsoft.web.webview2.$webview2.nupkg
 csc=/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe
 
+# 微软的 WebView2 包，约 9.9 MB，只下一次。
+if [ ! -f "$pkg" ]; then
+  mkdir -p "$(dirname "$pkg")"
+  curl -fL -o "$pkg.part" "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/$webview2"
+  mv "$pkg.part" "$pkg"
+fi
 # 包只当压缩文件用：哈希对了才拿出三个 DLL、许可和声明，别的都不碰。
 sha256sum -c - <<< "$sha *$pkg"
 mkdir -p "$out"
