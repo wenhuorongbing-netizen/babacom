@@ -122,6 +122,7 @@ if (partial.length) console.log(`     其中 ${partial.length} 个是运行时�
 const lost = [...used].filter(([name]) => !js.includes(name) && !built(name))
 for (const [name, files] of lost) say(false, `data-flx 没了：${name}（${[...new Set(files)].join('、')}）`)
 say(js.includes('in-call-behavior'), '设置里还有“通话中的行为”，P2P 开关加在那里')
+say(js.includes('ENTRANCE_SOUND_PLAY'), '音效板用的入场音效事件还叫 ENTRANCE_SOUND_PLAY，老人版靠它放')
 // 小程序用消息上的这两个记号定房间，从这个库里读登录
 for (const name of ['data-message-id', 'data-channel-id', 'FluxerAccounts']) say(js.includes(name), `小程序用到的 ${name}`)
 say(used.size > 0 && !lost.length, `data-flx ${used.size - lost.length}/${used.size}`)
