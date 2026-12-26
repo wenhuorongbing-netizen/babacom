@@ -20,6 +20,8 @@
   <symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></g></symbol>
   <symbol id="mic-off" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/><path d="M4 3l16 18" stroke="#090A0C" stroke-width="6"/><path d="M4 3l16 18"/></g></symbol>
+  <symbol id="cam" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.500" y="6" width="13" height="12" rx="3" fill="currentColor"/><path d="M18.500 10.500l3-2v7l-3-2z" fill="currentColor"/></g></symbol>
+  <symbol id="flip" viewBox="0 0 24 24"><path d="M4.500 11a7.500 7.500 0 0 1 13.300-3.700M19.500 13a7.500 7.500 0 0 1-13.300 3.700M18.500 3.500v4.300h-4.300M5.500 20.500v-4.300h4.300" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5.500" stroke-width="3.200"/><path stroke-width="3.800" d="M12 2v3M12 19v3M2 12h3M19 12h3M4.930 4.930l2.120 2.120M16.950 16.950l2.120 2.120M4.930 19.070l2.120-2.120M16.950 7.050l2.120-2.120"/></g></symbol>
   <symbol id="phone" viewBox="0 0 24 24"><use href="#hang" width="24" height="24" transform="rotate(-135 12 12)"/></symbol>
   <symbol id="play" viewBox="0 0 24 24"><path d="M7 4.500v15l13-7.500z" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round"/></symbol>
@@ -54,9 +56,11 @@
   <header><h1></h1><p id="status" role="status"></p></header>
   <video id="screen" playsinline muted autoplay></video>
   <div id="people"></div>
+  <button id="self" aria-label="你的画面，点一下换镜头" hidden><video playsinline muted autoplay></video><svg><use href="#flip"/></svg></button>
   <button id="sound" hidden>打开声音</button>
   <footer>
     <button id="mute"><b><svg><use href="#mic"/></svg></b><span>静音</span></button>
+    <button id="camera"><b><svg><use href="#cam"/></svg></b><span>视频</span></button>
     <button id="leave"><b><svg><use href="#hang"/></svg></b><span>挂断</span></button>
   </footer>
 </main>
