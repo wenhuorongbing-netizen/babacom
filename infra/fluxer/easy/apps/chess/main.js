@@ -16,26 +16,36 @@ const table = h('div', { id: 'table' }), sides = ['top', 'low'].map(id => h('div
 document.body.append(h('main', {}, sides[0], table, sides[1], note, acts, line));
 
 let s, v, me;              // 局面、旁边的情况、我坐哪边（-1 是旁观）
-let view;                  // 正在回看第几步，没在回看是 null
+let view, old = null;      // 正在回看第几步，没在回看是 null；回看的是以前的哪一盘，这一盘是 null
 let from, to = [], ask;    // 拿起来的子、它能去的格子、等着选升变的那一步
 let sure, shown = 0, flat; // 认输要按两次；上次画到第几步；现在的棋盘
 
-const act = app.room({ start, step }, (state, around) => {
+const big = parseFloat(getComputedStyle(document.documentElement).fontSize) >= 20; // 老人版
+document.documentElement.classList.toggle('big', big);
+const past = []; // 以前下完的几盘。都是从操作记录里算出来的，不另存
+const keep = (state, op) => {
+  const next = step(state, op);
+  if (next && next.round !== state.round) past[state.round] = state;
+  return next;
+};
+const act = app.room({ start, step: keep }, (state, around) => {
+  const fresh = big && !s && !around.n && !state.seats.some(Boolean);
   if (s && (state.line.length !== s.line.length || state.round !== s.round)) from = ask = sure = null;
-  if (s?.round !== state.round || view > state.line.length) view = null;
+  if (s?.round !== state.round || !old && view > state.line.length) view = old = null;
   s = state;
   v = around;
   me = seat(s, app.me.id);
   paint();
+  if (fresh) act.sit(chair(s, 0)); // 刚开的一盘，开的人先走，不用再点“坐这边”
 });
 const button = (label, onclick, className = 'ghost', name = label) => h('button', { type: 'button', className, onclick, ariaLabel: name }, label);
-const live = () => view === null, who = i => s.seats[i]?.name ?? SIDES[i];
+const live = () => view === null, who = i => (old ?? s).seats[i]?.name ?? SIDES[i];
 const myTurn = () => me >= 0 && !s.over && turn(s) === me && !v.waiting.some(w => w.move);
 
 function paint() {
-  const flip = me === 1, n = view ?? s.line.length;
+  const g = old ?? s, flip = seat(g, app.me.id) === 1, n = view ?? s.line.length;
   flat = board(s.game, flip);
-  let { fen = START, m: last, check } = s.line[n - 1] ?? {};
+  let { fen = START, m: last, check } = g.line[n - 1] ?? {};
   const mine = live() && v.waiting.find(w => w.move && w.ply === n); // 我刚走、还没得到回音的一步，先淡淡地画上
   if (mine) try { ({ fen, check } = play(fen, mine.move)); last = mine.move; } catch {}
   to = from ? moves(fen).filter(m => m.startsWith(from)).map(m => m.slice(2, 4)) : [];
@@ -47,10 +57,11 @@ function paint() {
 
   drawSide(sides[0], flip ? 0 : 1);
   drawSide(sides[1], flip ? 1 : 0);
-  line.replaceChildren(...s.line.flatMap((l, i) => [i % 2 ? null : h('li', { className: 'no' }, `${i / 2 + 1}`), h('li', {}, h('button', { type: 'button', ariaCurrent: String(i === n - 1), onclick: () => look(i + 1) }, l.t))]).filter(Boolean));
+  line.replaceChildren(...g.line.flatMap((l, i) => [i % 2 ? null : h('li', { className: 'no' }, `${i / 2 + 1}`), h('li', {}, h('button', { type: 'button', ariaCurrent: String(i === n - 1), onclick: () => look(i + 1) }, l.t))]).filter(Boolean));
   const cur = line.querySelector('[aria-current=true]');
   line.scrollTop = cur ? cur.offsetTop - line.offsetTop - line.clientHeight / 2 : 0;
   note.textContent = words();
+  note.className = live() && myTurn() ? 'mine' : '';
   acts.replaceChildren(...buttons().filter(Boolean));
 }
 // 新走的一步滑过去，150 毫秒
@@ -62,16 +73,17 @@ function slide(n, m, mine) {
   shown = n + (mine ? 1 : 0);
 }
 function drawSide(box, i) {
-  const p = s.seats[i], here = v.here.some(x => x.id === p?.id), gone = away(s, Date.now()) && turn(s) === i;
-  const free = me < 0 && !s.over && (!p || gone);
-  box.className = 'side' + (!s.over && s.line.length + (s.seats[0] && s.seats[1] ? 1 : 0) && turn(s) === i ? ' turn' : '');
+  const p = (old ?? s).seats[i], here = v.here.some(x => x.id === p?.id), gone = away(s, Date.now()) && turn(s) === i;
+  const free = me < 0 && !old && !s.over && (!p || gone);
+  box.className = 'side' + (!old && !s.over && s.line.length + (s.seats[0] && s.seats[1] ? 1 : 0) && turn(s) === i ? ' turn' : '');
   box.replaceChildren(...[h('i', { innerHTML: flat.icon(i ? 'k' : 'K') }), h('b', {}, p?.name ?? (free ? SIDES[i] : `${SIDES[i]}，还没人坐`)), p && h('small', {}, here ? SIDES[i] : `${SIDES[i]}，不在`),
     free && button(p ? '接着下' : '坐这边', () => act.sit(chair(s, i)), !i || s.seats[0] ? 'main' : 'ghost')].filter(Boolean));
 }
 function words() {
-  if (!live()) return `第 ${view} 步，共 ${s.line.length} 步`;
-  if (s.over) {
-    const { win, why } = s.over;
+  const { line, over } = old ?? s, end = live() || old && view === line.length;
+  if (!end) return `${old ? '以前的一盘，' : ''}第 ${view} 步，共 ${line.length} 步`;
+  if (over) {
+    const { win, why } = over;
     if (win < 0) return `和棋，${WHY[why]}`;
     return `${who(win)}赢了，${WHY[why]}`;
   }
@@ -84,9 +96,14 @@ function words() {
   return s.seats.every(Boolean) || s.line.length ? `${check}轮到${next}` : '';
 }
 function buttons() {
-  if (!live()) return [button('‹', () => look(view - 1), 'ghost', '上一步'), button('›', () => look(view + 1), 'ghost', '下一步'), button('回到现在', () => look(null), 'main')];
+  if (!live() || s.over) {
+    const n = view ?? s.line.length, first = !n && !past[(old ?? s).round - 1];
+    const walk = (label, to, disabled) => Object.assign(button(label, () => look(to)), { disabled });
+    return [walk('上一步', n - 1, first), walk('下一步', n + 1, live()), walk('从头看', 0, !n),
+      old || !s.over ? button('回到现在', () => look(null), 'main') : me >= 0 && button('再来一盘', () => act({ again: true }), 'main')];
+  }
+  if (!s.line.length && past[s.round - 1]) return [button('看上一盘', () => look(-1)), me >= 0 && button('站起来', () => act.stand())];
   if (me < 0) return [];
-  if (s.over) return [button('再来一盘', () => act({ again: true }), 'main')];
   if (s.ask) return s.ask.by === me ? [button('算了', () => act({ no: true }))] : [button('同意', () => act({ yes: true }), 'main'), button('不同意', () => act({ no: true }))];
   if (!s.line.length) return [button('站起来', () => act.stand())];
   return [s.line.length > me && button('悔棋', () => act({ ask: 'undo' })), s.seats[1 - me] && button('讲和', () => act({ ask: 'draw' })),
@@ -100,7 +117,7 @@ function go(m) {
 }
 function tap(x) {
   if (ask) { ask = null; return paint(); }
-  if (!live()) return look(null);
+  if (!live()) return old || s.over || look(null); // 重放的时候碰到棋盘，不跳走
   if (!myTurn() || !x) return;
   if (from && to.includes(x)) {
     const all = moves(now(s)).filter(m => m.startsWith(from + x));
@@ -141,8 +158,12 @@ table.onpointerup = e => {
 table.onpointercancel = () => { held = null; paint(); };
 
 // ---------- 回看 ----------
-function look(n) {
-  view = n === null || n >= s.line.length ? null : Math.max(0, n);
+function look(n) { // 往前翻过了头，就到再前一盘的最后；往后也一样
+  const { round, line } = old ?? s;
+  if (n === null) old = null;
+  else if (n < 0 && past[round - 1]) { old = past[round - 1]; n = old.line.length; }
+  else if (old && n > line.length) { old = past[round + 1] ?? null; n = 0; }
+  view = n === null || !old && n >= s.line.length ? null : Math.max(0, n);
   from = ask = null;
   paint();
 }
