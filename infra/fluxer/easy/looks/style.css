@@ -69,7 +69,6 @@ button.row, #list .talking { --bb-max: 1.75; }
 .banner { position: relative; display: block; overflow: hidden; aspect-ratio: 20 / 7; background: var(--bg-surface-hover); }
 .banner img { width: 100%; height: 100%; object-fit: cover; }
 .card .pic { position: absolute; z-index: 1; left: 17.7%; top: 49%; width: 28.5%; aspect-ratio: 1; height: auto; --s: 44px; border-radius: 50%; box-shadow: 0 0 0 2px var(--background-primary); transform: translate(-50%, -50%); }
-.card .pic::after { mask: none !important; } /* 聊天里框要让开在线圆点，这里没有圆点 */
 .card i { position: absolute; left: 5.5%; right: 5.5%; bottom: 5%; overflow: hidden; font-size: 12px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
 :is(#effect, #four) .pick:not(:hover, :focus) :is(.card, .banner)::before, :is(#effect, #four) .pick:not(:hover, :focus) .banner::after { animation-name: none; }
 footer { display: flex; align-items: center; gap: 12px; padding: 14px 0; background: var(--bg-canvas); }
