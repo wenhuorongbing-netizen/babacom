@@ -1,6 +1,6 @@
 // 宿主一侧的线：连着中继收每一步、发每一步，断了自己接回来。页面和测试都用它。
 const GONE = [400, 401, 403, 404, 405];   // 再试也没用
-const FULL = [409, 413, 507];             // 这一步不收，别的照常
+const FULL = [402, 409, 413, 423, 428, 507];   // 这一步不收，别的照常
 const QUIET = 10e3;                       // 中继每 4 秒有一次心跳，这么久没声音就当断了
 const FIRST = 5000;                       // 接上以后中继马上会说话，这么久没有第一句就换一条线
 
@@ -16,7 +16,7 @@ export function join(url, token, hear) {
     waits.add(go);
   });
   const tell = on => { if (on !== online) hear([{ online: online = on }]); };
-  const post = what => fetch(url, { method: 'POST', headers: { Authorization: token }, body: JSON.stringify(what), signal: AbortSignal.timeout(FIRST) });
+  const post = (what, method = 'POST', ms = FIRST) => fetch(url, { method, headers: { Authorization: token }, body: JSON.stringify(what), signal: AbortSignal.timeout(ms) });
   function close(status) {
     if (closed) return;
     closed = true;
@@ -54,9 +54,10 @@ export function join(url, token, hear) {
           alive(QUIET);
           const lines = (rest + value).split('\n');
           rest = lines.pop();
-          const news = lines.filter(Boolean).map(l => JSON.parse(l)).filter(take);
+          const news = [];
+          try { for (const l of lines) { const m = l && JSON.parse(l); if (m && take(m)) news.push(m); } }
+          finally { if (news.length && !closed) hear(news); } // 半路少了一步，前面收下的也要交出去：重连不会再给
           if (closed) return;
-          if (news.length) hear(news);
         }
       } catch { if (!closed) tell(false); }
       clearTimeout(quiet);
@@ -71,7 +72,7 @@ export function join(url, token, hear) {
     while (out.size && !closed) {
       const [id, what] = out.entries().next().value;
       try {
-        const r = await post({ id, do: what });
+        const r = await post({ id, do: what.do, sit: what.sit });
         if (GONE.includes(r.status)) return close(r.status);
         if (FULL.includes(r.status)) hear([{ lost: id, status: r.status }]);
         else if (!r.ok) throw Error(r.status);
@@ -87,6 +88,7 @@ export function join(url, token, hear) {
   return {
     do(id, what) { out.set(id, what); send(); },
     check(what) { post({ check: what }).catch(() => {}); },
+    snap(what) { post(what, 'PUT', 30e3).catch(() => {}); }, // 没交上也不要紧，中继下次对账再要
     again() { last = 0; cut.abort(); wake(); }, // 从第一步重来
     close,
   };
@@ -118,8 +120,9 @@ export function serve(port, { room, save, token }, other) {
     if (m.join) { ready = true; if (told.length) port.postMessage(told); told = []; }
     else if (m.again) line?.again();
     else if (m.check) line?.check(m.check);
+    else if (m.snap) line?.snap(m.snap);
     else if (m.k) wait(m);
-    else if ('do' in m) line?.do(String(m.id), m.do);
+    else if ('do' in m || 'sit' in m) line?.do(String(m.id), m);
     else other(m);
   };
   // 关掉以后再等一秒，让它把最后一次存档说完

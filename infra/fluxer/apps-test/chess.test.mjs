@@ -3,7 +3,7 @@ import './hooks.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const { GAMES, start, step, now, AWAY } = await import('../easy/apps/chess/rules.js');
+const { GAMES, start, step, now, chair, AWAY } = await import('../easy/apps/chess/rules.js');
 const xq = GAMES.xiangqi;
 
 const perft = (g, fen, n) => n === 1 ? g.moves(fen).length : g.moves(fen).reduce((sum, m) => sum + perft(g, g.play(fen, m).fen, n - 1), 0);
@@ -31,22 +31,31 @@ test('象棋的记谱', () => {
 const a = 'a', b = 'b';
 function game(setup) {
   let s = start({ setup }), at = 1000;
-  return { get s() { return s; }, go(by, what, later = 1000) { at += later; const n = step(s, { by, name: by, at, do: what }); if (n) s = n; return !!n; },
+  return { get s() { return s; }, go(by, what, later = 1000) { at += later; const n = step(s, { by, name: by, at, ...'sit' in what ? what : { do: what } }); if (n) s = n; return !!n; },
     move(m) { return this.go([a, b][s.line.length % 2], { move: m, ply: s.line.length }); } };
 }
 const seated = setup => { const g = game(setup); g.go(a, { sit: 0 }); g.go(b, { sit: 1 }); return g; };
 
-test('座位：先到先得，一人一边，旁人不能走', () => {
-  const g = game('xiangqi');
-  assert.ok(g.go(a, { sit: 0 }));
-  assert.ok(!g.go(b, { sit: 0 }));
-  assert.ok(!g.go(a, { sit: 1 }));
-  assert.ok(!g.go('c', { move: 'h2e2', ply: 0 }));
-  assert.ok(g.go(a, { move: 'h2e2', ply: 0 }), '对面没人也可以先走');
-  assert.ok(!g.go(a, { stand: true }), '下到一半不能站起来');
-  assert.ok(g.go(b, { sit: 1 }));
-  assert.ok(!g.go('c', { sit: 1 }));
-  assert.ok(g.go('c', { sit: 1 }, AWAY + 1), '轮到的人十分钟没动，可以接着下');
+// 谁能坐、没坐下的人不能动，是中继管的，在 play.test.mjs 里试
+test('座位：中继说谁坐下，棋就让谁下；换先以后座位号还对得上', () => {
+  const g = game('chess'), ids = () => g.s.seats.map(p => p?.id);
+  g.go(a, { sit: 0 });
+  assert.ok(!g.go('c', { move: 'e2e4', ply: 0 }));
+  g.go(a, { sit: null });
+  assert.deepEqual(ids(), [undefined, undefined]);
+  g.go(a, { sit: 0 });
+  assert.ok(g.go(a, { move: 'f2f3', ply: 0 }), '对面没人也可以先走');
+  g.go(b, { sit: 1 });
+  g.go('c', { sit: 1 }, AWAY + 1);
+  assert.deepEqual([...ids(), g.s.line.length], [a, 'c', 1], '接着下');
+  g.go('c', { resign: true });
+  g.go(a, { again: true });
+  assert.deepEqual(ids(), ['c', a]);
+  g.go('c', { sit: null });
+  g.go(b, { sit: chair(g.s, 0) });
+  assert.equal(chair(g.s, 0), 1, 'c 空出来的还是 1 号');
+  assert.deepEqual(ids(), [b, a]);
+  assert.equal(JSON.parse(fs.readFileSync(new URL('../easy/apps/chess/manifest.json', import.meta.url))).away * 1e3, AWAY);
 });
 test('国际象棋：将死、无子可动', () => {
   const g = seated('chess');

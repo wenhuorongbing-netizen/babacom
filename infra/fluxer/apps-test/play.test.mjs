@@ -14,12 +14,14 @@ const rules = await import('../easy/apps/chess/rules.js');
 
 const ROOM = '100000000000000001-abc', SECRET = '100000000000000002-abc';
 const people = { 'token-of-alice': 'alice', 'token-of-bob': 'bob', 'token-of-carol': 'carol', 'token-of-dave': 'dave' };
+for (let i = 0; i < 48; i++) people['token-of-user' + i] = 'user' + i;
 const listen = s => new Promise(ok => s.listen(0, '127.0.0.1', () => ok(s.address().port)));
 const until = async (ok, what, ms = 15e3) => { for (const end = Date.now() + ms; !ok();) { if (Date.now() > end) assert.fail('等不到：' + what); await new Promise(r => setTimeout(r, 2)); } };
 
-let asked = 0;
+let asked = 0, sick = false;
 const fluxer = http.createServer((req, res) => {
   asked++;
+  if (sick) return res.destroy();
   const who = people[req.headers.authorization], say = (status, body = {}) => { res.writeHead(status); res.end(JSON.stringify(body)); };
   if (!who) return say(401);
   if (req.url === '/api/v1/users/@me') return say(200, { id: '9000' + who, username: who, global_name: who.toUpperCase() });
@@ -27,17 +29,19 @@ const fluxer = http.createServer((req, res) => {
   say(req.url.endsWith('02') && who !== 'alice' ? 404 : 200);
 });
 const box = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-apps-'));
-for (const [app, m] of Object.entries({ chess: { kind: 'room', rules: 1, choices: { chess: '', xiangqi: '' } }, list: { kind: 'room', rules: 1, choices: { main: '' } }, one: { kind: 'solo', choices: { main: '' } } })) {
+for (const [app, m] of Object.entries({ chess: JSON.parse(fs.readFileSync(new URL('../easy/apps/chess/manifest.json', import.meta.url))), table: { kind: 'room', rules: 1, seats: 2, away: 1, choices: { main: '' } }, town: { kind: 'room', rules: 1, seats: 50, choices: { main: '' } }, farm: { kind: 'room', rules: 1, tick: 1, choices: { main: '' } }, grow: { kind: 'room', rules: 1, choices: { main: '' } }, list: { kind: 'room', rules: 1, choices: { main: '' } }, one: { kind: 'solo', choices: { main: '' } } })) {
   fs.mkdirSync(path.join(box, 'apps', app), { recursive: true });
   fs.writeFileSync(path.join(box, 'apps', app, 'manifest.json'), JSON.stringify(m));
 }
+fs.copyFileSync(new URL('../easy/apps/sdk.js', import.meta.url), path.join(box, 'apps', 'sdk.js'));
 const FLUXER = 'http://127.0.0.1:' + await listen(fluxer);
 let relay, port = 0, logs = '';
-function up() {
-  relay = spawn(process.execPath, [new URL('../apps-server.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')], { env: { ...process.env, DATA: path.join(box, 'data'), APPS: path.join(box, 'apps'), FLUXER, PORT: String(port) } });
+function up(more) {
+  relay = spawn(process.execPath, ['--max-old-space-size=24', new URL('../apps-server.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')], { env: { ...process.env, DATA: path.join(box, 'data'), APPS: path.join(box, 'apps'), FLUXER, PORT: String(port), ...more } });
   relay.stderr.on('data', d => { logs += d; process.stderr.write(d); });
-  return new Promise(ok => relay.stdout.on('data', d => { logs += d; const p = String(d).match(/中继在 (\d+)/); if (p) ok(port = +p[1]); }));
+  return new Promise((ok, bad) => relay.on('exit', bad).stdout.on('data', d => { logs += d; const p = String(d).match(/中继在 (\d+)/); if (p) ok(port = +p[1]); }));
 }
+const again = async more => { relay.kill(); await new Promise(r => relay.on('exit', r)); await up(more); };
 await up();
 
 // 站在客户端和中继中间：能断线，能吃掉回音
@@ -55,11 +59,11 @@ const far = await listen(proxy);
 const drop = () => { for (const w of wires) w.destroy(); };
 
 const open = [];
-function client(name, app, setup, the, { rest = '/' + ROOM, at = port } = {}) {
+function client(name, app, setup, the, { rest = '/' + ROOM, at = port, old } = {}) {
   const base = `http://127.0.0.1:${at}/easy/play/`, { port1, port2 } = new MessageChannel();
   const c = { name, hashes: [], calls: 0, news: [], ops: [] };
   const end = serve(port1, { room: `${base}room/${app}/${setup}${rest}`, save: `${base}save/${app}`, token: 'token-of-' + name }, m => c.news.push(m));
-  const sdk = connect(port2, { me: { id: '9000' + name, name }, kind: 'room', setup });
+  const sdk = connect(port2, { me: { id: '9000' + name, name }, kind: 'room', setup, old });
   c.close = () => { end(); port2.close(); };
   c.sdk = sdk;
   open.push(c);
@@ -73,9 +77,9 @@ for (const setup of ['chess', 'xiangqi']) test(`两个人下、第三个人看�
   const [a, b, c] = ['alice', 'bob', 'carol'].map(n => client(n, 'chess', setup, rules));
   const all = [a, b, c];
   await until(() => all.every(x => x.state), '三个人都进来');
-  a.act({ sit: 0 });
+  a.act.sit(0);
   await until(() => a.state.seats[0], '先手坐下');
-  b.act({ sit: 1 });
+  b.act.sit(1);
   let moved = 0, rounds = 1;
   const settle = async () => { const n = Math.max(...all.map(x => x.view.n)); await until(() => all.every(x => x.view.n >= n && !x.view.waiting.length), '第 ' + n + ' 步到齐'); };
   await until(() => a.state.seats[1], '后手坐下');
@@ -148,6 +152,23 @@ test('断网、吃掉回音、中继重启：一步不丢，不重复，顺序�
   a.close(); b.close();
 });
 
+test('中间少了一步：不往下算，重连补上', async () => {
+  const asks = [], line = n => JSON.stringify({ n, id: 'op-' + n, do: n }) + '\n';
+  const holey = http.createServer((req, res) => {
+    const after = +new URL(req.url, 'http://x').searchParams.get('after');
+    asks.push(after);
+    let say = JSON.stringify({ room: {}, from: after, now: 3 }) + '\n';
+    for (let n = after + 1; n <= 3; n++) if (asks.length > 1 || n !== 2) say += line(n);
+    res.write(say); // 第一次漏掉第 2 步，也不断开。第 1、3 步在同一块里：第 1 步不能跟着丢
+  });
+  const got = [], skipping = join(`http://127.0.0.1:${await listen(holey)}/`, 'token', lines => got.push(...lines.filter(l => l.n).map(l => l.n)));
+  try {
+    await until(() => got.includes(3), '第 3 步');
+    assert.deepEqual(got, [1, 2, 3]);
+    assert.deepEqual(asks, [0, 1]);
+  } finally { skipping.close(); holey.closeAllConnections(); holey.close(); }
+});
+
 test('有人算得不一样：先从头重算，还不一样就报出来', async () => {
   const rest = '/100000000000000001-odd';
   let odd = true;
@@ -170,7 +191,199 @@ test('有人算得不一样：先从头重算，还不一样就报出来', async
   a.close(); b.close(); c.close();
 });
 
-const call = (what, token = 'token-of-alice', method = 'GET', body) => fetch(`http://127.0.0.1:${port}/easy/play/${what}`, { method, headers: { Authorization: token }, body: body && (typeof body === 'string' ? body : JSON.stringify(body)) }).then(async r => { const v = { status: r.status, value: r.headers.get('content-type')?.includes('ndjson') ? await r.body.cancel() : await r.text() }; return v; });
+const call = (what, token = 'token-of-alice', method = 'GET', body, from = '127.0.0.1') => fetch(`http://127.0.0.1:${port}/easy/play/${what}`, { method, headers: { Authorization: token, 'X-Forwarded-For': from }, body: body && (typeof body === 'string' ? body : JSON.stringify(body)) }).then(async r => { const v = { status: r.status, value: r.headers.get('content-type')?.includes('ndjson') ? await r.body.cancel() : await r.text() }; return v; });
+test('座位：坐下的人才能动，别人的操作不记', async () => {
+  const id = '100000000000000001-sit', rest = '/' + id, file = path.join(box, 'data', 'rooms', 'table~main~' + id);
+  const post = async (who, body) => (await call('room/table/main' + rest, 'token-of-' + who, 'POST', { id: crypto.randomUUID(), ...body })).status;
+  const the = { start: () => [], step: (s, op) => [...s, [op.name, op.sit === undefined ? op.do : 'sit' + op.sit]] };
+  const a = client('alice', 'table', 'main', the, { rest }), b = client('bob', 'table', 'main', the, { rest, at: far }), c = client('carol', 'table', 'main', the, { rest });
+  await until(() => a.state && b.state && c.state, '都进来');
+  await new Promise(r => setTimeout(r, 2000)); // 前面的测试用掉了请求数，等它攒回来
+  assert.equal(await post('alice', { do: 1 }), 428);
+  assert.ok(!fs.existsSync(file));
+  for (const sit of [-1, 2, 0.5, '0', true, []]) assert.equal(await post('alice', { sit }), 400);
+  assert.equal((await call('room/list/main' + rest, 'token-of-alice', 'POST', { id: 'abcdefgh', sit: 0 })).status, 400, '清单里没有座位');
+  a.act.sit(0);
+  await until(() => b.state.length === 1, 'alice 坐下');
+  assert.equal(await post('bob', { sit: 0 }), 423, '有人了');
+  assert.equal(await post('alice', { sit: 1 }), 423, '一人一个');
+  b.act.sit(1);
+  await until(() => b.state.length === 2, 'bob 坐下');
+  // 看的人
+  const size = fs.statSync(file).size;
+  c.act('我也来'); c.act.stand(); c.act.sit(1);
+  const lost = () => c.news.flatMap(m => m.lines ?? []).filter(l => l.lost).map(l => l.status);
+  await until(() => lost().length === 3 && !c.view.waiting.length, 'carol 知道没记下来');
+  assert.deepEqual(lost(), [428, 428, 423]);
+  assert.equal(fs.statSync(file).size, size);
+  assert.equal(c.state.length, 2);
+  // 掉线、中继重启，座位都还在
+  drop();
+  await until(() => !b.view.online, 'bob 断了');
+  await until(() => b.view.online, 'bob 接回');
+  b.act('还是我');
+  await until(() => a.state.length === 3, 'bob 还坐着');
+  await again();
+  b.act('重启也是我');
+  await until(() => a.state.length === 4, '重启以后 bob 还坐着');
+  assert.equal(await post('carol', { sit: 1 }), 423);
+  // 很久没人动，可以接着坐；起身就空出来
+  await new Promise(r => setTimeout(r, 1100));
+  c.act.sit(1);
+  await until(() => a.state.length === 5, 'carol 接着坐');
+  assert.equal(await post('bob', { do: 1 }), 428);
+  a.act.stand();
+  await until(() => a.state.length === 6, 'alice 起身');
+  assert.equal(await post('alice', { do: 1 }), 428);
+  assert.equal(await post('bob', { sit: 0 }), 200);
+  await until(() => [a, b, c].every(x => x.state.length === 7), '到齐');
+  assert.deepEqual(a.state, [['ALICE', 'sit0'], ['BOB', 'sit1'], ['BOB', '还是我'], ['BOB', '重启也是我'], ['CAROL', 'sit1'], ['ALICE', 'sitnull'], ['BOB', 'sit0']]);
+  assert.deepEqual([b.state, c.state], [a.state, a.state]);
+  a.close(); b.close(); c.close();
+});
+test('看的人算得不一样：只有他自己重算', async () => {
+  const rest = '/100000000000000001-see', starts = {};
+  const the = name => ({ start: () => { starts[name] = (starts[name] ?? 0) + 1; return []; }, step: (s, op) => name === 'carol' && starts.carol === 1 && op.n === 5 ? undefined : list.step(s, op) });
+  const [a, b, c] = ['alice', 'bob', 'carol'].map(n => client(n, 'table', 'main', the(n), { rest }));
+  await until(() => a.state && b.state && c.state, '都进来');
+  a.act.sit(0); b.act.sit(1);
+  for (let i = 0; i < 4; i++) { a.act(i); b.act(i); }
+  await until(() => a.view.n === 10 && c.state.length === 10, 'carol 重算以后对了');
+  assert.deepEqual(starts, { alice: 1, bob: 1, carol: 2 });
+  // 看的人先说，玩的人后说，也一样
+  const said = [], say = (who, hash) => call('room/table/main' + rest, 'token-of-' + who, 'POST', { check: { n: 7, hash } });
+  const hear = who => fetch(`http://127.0.0.1:${port}/easy/play/room/table/main${rest}?after=10`, { headers: { Authorization: 'token-of-' + who } }).then(async r => { for await (const d of r.body) if (Buffer.from(d).toString().includes('split')) said.push(who); }).catch(() => {});
+  hear('alice'); hear('carol');
+  await new Promise(r => setTimeout(r, 200));
+  await say('carol', 'wrong');
+  assert.deepEqual(said, []);
+  await say('alice', 'right'); await say('bob', 'right');
+  await until(() => said.length, 'carol 收到');
+  await new Promise(r => setTimeout(r, 200));
+  assert.deepEqual(said, ['carol']);
+  assert.ok(![a, b].some(x => x.news.some(m => m.split)));
+  a.close(); b.close(); c.close();
+});
+test('长期房间：10,000 步，旧的压成快照', async () => {
+  const id = '100000000000000001-long', rest = '/' + id, file = path.join(box, 'data', 'rooms', 'town~main~' + id), MOST = 10_000;
+  const the = { start: () => ({ by: {}, last: [] }), step: (s, op) => ({ by: { ...s.by, [op.by]: (s.by[op.by] ?? 0) + 1 }, last: [...s.last.slice(-19), [op.n, op.random()]] }) };
+  const post = (who, body) => call('room/town/main' + rest, 'token-of-' + who, 'POST', body);
+  const a = client('alice', 'town', 'main', the, { rest }), b = client('bob', 'town', 'main', the, { rest, at: far });
+  await until(() => a.state && b.state, '都进来');
+  a.act.sit(48); b.act.sit(49);
+  await until(() => b.view.n === 2, '坐下');
+  const users = Array.from({ length: 48 }, (_, i) => 'user' + i), last = {};
+  for (const [i, u] of users.entries()) assert.equal((await post(u, { id: 'sit-' + u, sit: i })).status, 200);
+  let left = MOST - 50, most = 0;
+  const seen = setInterval(() => { most = Math.max(most, fs.statSync(file).size); }, 50).unref();
+  const work = Promise.all(users.map(async u => { while (left > 0) {
+    const n = left--, body = { id: 'one-step-' + n, do: 'x'.repeat(60) };
+    for (let r; (r = await post(u, body)).status !== 200;) { assert.equal(r.status, 429); await new Promise(ok => setTimeout(ok, 100)); }
+    last[u] = body;
+  } }));
+  await until(() => a.view.n > 4000, '4000 步', 60e3);
+  wire.cut = true; drop(); // bob 断线的时候，房间压了不止一次
+  await until(() => a.view.n > 7000, '7000 步', 60e3);
+  wire.cut = false;
+  await work;
+  clearInterval(seen);
+  await until(() => a.view.n === MOST && b.view.n === MOST, '10,000 步', 60e3);
+  assert.deepEqual(b.state, a.state);
+  assert.ok(b.ops.length < MOST - 1000, 'bob 是从快照接上的');
+  assert.equal(Object.values(a.state.by).reduce((x, y) => x + y), MOST, '一步不多一步不少');
+  for (const when of ['中途进来', '中继重启以后进来']) {
+    const t = performance.now(), c = client('carol', 'town', 'main', the, { rest });
+    await until(() => c.state, when);
+    const took = performance.now() - t;
+    assert.ok(took < 3000);
+    assert.equal(c.view.n, MOST);
+    assert.deepEqual(c.state, a.state);
+    assert.ok(c.ops.length <= 1100);
+    console.log(`# ${MOST} 步的房间，${when}：${took.toFixed()} 毫秒，重放 ${c.ops.length} 步；文件现在 ${fs.statSync(file).size >> 10} KB，最大时 ${most >> 10} KB`);
+    c.close();
+    await again();
+  }
+  // 压掉以后：重发的还认得，座位还在，乱交的快照不收
+  assert.deepEqual(await post('user7', last.user7), await post('user7', last.user7));
+  assert.ok(+JSON.parse((await post('user7', last.user7)).value).n <= MOST);
+  assert.equal((await post('user7', { id: 'sit-again', sit: 48 })).status, 423);
+  assert.equal((await call('room/town/main' + rest, 'token-of-user7', 'PUT', { n: MOST, state: { by: {} } })).status, 409);
+  await until(() => a.view.online && b.view.online, '接回来');
+  assert.equal(a.view.n, MOST);
+  assert.ok(![a, b].some(x => x.news.some(m => m.split)));
+  a.close(); b.close();
+});
+test('写满了的房间：有人进来就压掉，接着能用；对不上的快照不收', async () => {
+  const id = '100000000000000001-full', url = 'room/list/main/' + id, file = path.join(box, 'data', 'rooms', 'list~main~' + id);
+  const the = { start: () => 0, step: (s, op) => s + op.do.length }, act = () => call(url, 'token-of-user1', 'POST', { id: crypto.randomUUID(), do: 'x'.repeat(1500) }).then(r => r.status);
+  let text = JSON.stringify({ app: 'list', setup: 'main', rules: 1, seed: '00'.repeat(16) }) + '\n', n = 0;
+  while (text.length < (1 << 20) - 4000) text += JSON.stringify({ n: ++n, at: 1, r: 1, id: 'made-' + n, by: '9000bob', name: 'BOB', do: 'x'.repeat(3900) }) + '\n';
+  fs.writeFileSync(file, text);
+  let was;
+  while ((was = await act()) === 200) n++;
+  assert.equal(was, 409);
+  const put = state => call(url, 'token-of-user1', 'PUT', { n, state }).then(r => r.status);
+  assert.equal(await put(5), 409, '还没对过账');
+  await call(url, 'token-of-user1', 'POST', { check: { n, hash: hash(5) } });
+  assert.equal(await put(6), 400, '和对账的不一样');
+  assert.ok(fs.statSync(file).size > 1e6);
+  const a = client('bob', 'list', 'main', the, { rest: '/' + id });
+  await until(() => a.state, '进来');
+  assert.equal(await act(), 409, '两个人说的不一样，不压');
+  a.act('还是满的');
+  await again(); // 对过的账只在内存里
+  const b = client('alice', 'list', 'main', the, { rest: '/' + id });
+  await until(() => fs.statSync(file).size < 1000, '压掉');
+  assert.equal(await act(), 200);
+  await until(() => a.view.n > n && b.view.n === a.view.n, '接着用');
+  assert.equal(a.state, b.state);
+  a.close(); b.close();
+});
+test('换了新规则：旧房间接着用', async () => {
+  const rest = '/100000000000000001-old', V1 = await import('./old/1.js');
+  const V2 = { start: () => ({ sum: 0, since: 0 }), step: (s, op) => ({ ...s, sum: s.sum + 2 * op.do }) }, now = { rest, old: ['../../apps-test/old/1.js'] };
+  const a = client('alice', 'grow', 'main', V1, { rest });
+  await until(() => a.state === 0, '第 1 版');
+  for (let i = 1; i <= 4; i++) a.act(i);
+  await until(() => a.state === 10, '走了 4 步');
+  fs.writeFileSync(path.join(box, 'apps', 'grow', 'manifest.json'), JSON.stringify({ kind: 'room', rules: 2, old: now.old, choices: { main: '' } }));
+  const b = client('bob', 'grow', 'main', V2, now);
+  await until(() => b.state, '第 2 版进来');
+  assert.deepEqual(b.state, { sum: 10, since: 5 });
+  await until(() => a.news.some(m => m.lines?.some(l => l.rules === 2)), '开着旧版的人，外壳会知道');
+  a.close();
+  b.act(7);
+  await until(() => b.state.sum === 24, '用新规则算');
+  const c = client('carol', 'grow', 'main', V2, now), d = client('carol', 'grow', 'main', V2, { ...now, rest: '/100000000000000001-new' });
+  await until(() => c.state && d.state, '再进来一个，再开一间');
+  assert.deepEqual([c.state, c.view.n], [b.state, 6], '只升一次');
+  assert.deepEqual([d.state, d.view.n], [V2.start(), 0]);
+  b.close(); c.close(); d.close();
+  const { whole } = await import('../apps-pack.mjs');
+  assert.throws(() => whole({ rules: 2 }, {}), /old/);
+  assert.throws(() => whole({ rules: 2, old: ['old/1.js'] }, {}), /old/);
+  assert.ok(whole({ rules: 2, old: ['old/1.js'] }, { 'old/1.js': 'x' }));
+});
+test('房间里的钟：没人动，时间也走，各端一样', async () => {
+  const rest = '/100000000000000001-farm', RIPE = 3000;
+  const the = { start: () => ({ at: 0 }), step: (s, op) => op.do === 'plant' ? { at: op.at, planted: op.at } : { ...s, at: op.at, ticks: (s.ticks ?? 0) + (op.tick && !op.by ? 1 : 0), ripe: op.at - s.planted >= RIPE } };
+  const all = ['alice', 'bob', 'carol'].map(n => client(n, 'farm', 'main', the, { rest })), [a] = all;
+  await until(() => all.every(x => x.state), '都进来');
+  await new Promise(r => setTimeout(r, 4500));
+  assert.equal(a.view.n, 0, '没人走过第一步，不记钟');
+  a.act('plant');
+  await until(() => all.every(x => x.state.ripe), '熟了');
+  assert.ok(a.state.at - a.state.planted < 10e3);
+  assert.ok(all.every(x => hash(x.state) === hash(a.state)));
+  all.forEach(x => x.close());
+  const { n } = a.view, { at } = a.state;
+  await new Promise(r => setTimeout(r, 5000));
+  const d = client('bob', 'farm', 'main', the, { rest });
+  await until(() => d.state, '过一会儿再来');
+  assert.equal(d.view.n, n + 1, '没人在的时候不记，进来时补一次');
+  assert.ok(d.state.at - at >= 5000);
+  d.close();
+});
 test('谁能进来', async () => {
   const at = async (...a) => (await call(...a)).status, id = 'abcdefgh', room = 'room/list/main/';
   assert.equal(await at(room + ROOM, 'token-of-nobody'), 401);
@@ -188,6 +401,31 @@ test('谁能进来', async () => {
   assert.ok(!logs.includes('token-of-'), '令牌不进日志');
   assert.ok(!fs.readdirSync(path.join(box, 'data', 'rooms')).some(f => f.includes('02-abc')), '没人走过的房间不落盘');
 });
+test('乱编的令牌：同一个只问一次 Fluxer，同一个来源连着错太多次就不问了', async () => {
+  const at = async (token, from) => (await call('save/one', token, 'GET', undefined, from)).status;
+  asked = 0;
+  assert.deepEqual(new Set(await Promise.all(Array.from({ length: 50 }, () => at('made-up-token', '10.0.0.1')))), new Set([401]));
+  for (let i = 0; i < 50; i++) assert.equal(await at('made-up-token', '10.0.0.1'), 401);
+  assert.equal(asked, 1);
+  // 每次换一个，一起来
+  const many = await Promise.all(Array.from({ length: 100 }, (_, i) => at('made-up-token-' + i, '10.0.0.2')));
+  assert.equal(many.filter(s => s === 401).length, 20);
+  assert.equal(many.filter(s => s === 429).length, 80);
+  assert.equal(asked, 21);
+  assert.equal(await at('token-of-user1', '10.0.0.1'), 200);
+  assert.equal(await at('token-of-user1', '10.0.0.2'), 200, '已经认识的人照常');
+  assert.equal(await at('token-of-user40', '10.0.0.2'), 429, '没见过的要等一会儿');
+  assert.equal(await at('token-of-user40', '10.0.0.3'), 200, '别的来源不受影响');
+  // 中间对过一次就重新数
+  for (let i = 0; i < 38; i++) assert.equal(await at(i === 19 ? 'token-of-user41' : 'made-up-again-' + i, '10.0.0.4'), i === 19 ? 200 : 401);
+  // IPv6 换后半段没用
+  for (let i = 0; i < 21; i++) assert.equal(await at('made-up-six-' + i, `2001:db8:1:2:${i}::1`), i < 20 ? 401 : 429);
+  // Fluxer 没答上来不算错，也不记住
+  sick = true;
+  for (let i = 0; i < 25; i++) assert.equal(await at('token-of-user42', '10.0.0.5'), 502);
+  sick = false;
+  assert.equal(await at('token-of-user42', '10.0.0.5'), 200);
+});
 test('限制', async () => {
   const room = 'room/list/main/100000000000000001-max', post = (b, who = 'token-of-carol') => call(room, who, 'POST', b);
   await new Promise(r => setTimeout(r, 2000));
@@ -198,6 +436,9 @@ test('限制', async () => {
   assert.equal((await post({ check: { n: 9, hash: 'x' } })).status, 400);
   assert.deepEqual(await post({ id: 'abcdefgh', do: 1 }), await post({ id: 'abcdefgh', do: 1 }), '同一个编号只记一次');
   assert.equal(JSON.parse((await post({ id: 'abcdefgh', do: 2 }, 'token-of-bob')).value).n, 2, '别人的编号不算重复');
+  // 整个请求没超，但这一步自己超了：{"do":"…"} 正好 4096 字节收，多 1 字节不收
+  assert.equal((await post({ id: 'just-over', do: 'x'.repeat(4088) })).status, 413);
+  assert.equal((await post({ id: 'just-fits', do: 'x'.repeat(4087) })).status, 200);
   const many = await Promise.all(Array.from({ length: 80 }, () => post('{')));
   assert.ok(many.some(r => r.status === 429));
 });
@@ -233,4 +474,57 @@ test('说得太多的小程序会被报告', async () => {
   for (let i = 0; i < 300; i++) c.act(i);
   await until(() => c.news.some(m => m.flood), '报告');
   c.close();
+});
+test('一个人占的地方有上限：满了只拦他，别人照常', async () => {
+  const OWN = { OWN: 20_000 }, disk = async () => JSON.parse((await call('')).value).disk;
+  const was = await disk();
+  await again(OWN);
+  assert.equal(await disk(), was, '重启后重新数，和一直记着的一样');
+  const at = n => 'room/list/main/100000000000000001-own' + n, step = async (who, n) => (await call(at(n), 'token-of-' + who, 'POST', { id: crypto.randomUUID(), do: 1 })).status;
+  const save = async (who, version, data) => (await call('save/one', 'token-of-' + who, 'PUT', { version, data })).status;
+  for (let n = 1; n <= 4; n++) assert.equal(await step('user30', n), 200);
+  assert.equal(await step('user30', 5), 402, '开不了第 5 间');
+  assert.equal(await save('user30', 0, 'x'), 402, '也不能存档');
+  assert.equal(await step('user31', 5), 200, '别人能开');
+  assert.equal(await step('user31', 1), 200, '别人在他开的房间里照常');
+  assert.equal(await step('user30', 5), 200, '他在别人开的房间里照常');
+  assert.equal(await save('user31', 0, 'x'.repeat(8000)), 200);
+  assert.equal(await save('user31', 1, 'x'.repeat(16_000)), 402);
+  assert.equal(await save('user31', 1, 'x'), 200, '变小的总能存');
+  // 只有他自己收到提示
+  const a = client('user30', 'list', 'main', list, { rest: '/100000000000000001-own1' }), b = client('user31', 'list', 'main', list, { rest: '/100000000000000001-own1' });
+  await until(() => a.state && b.state, '都进来');
+  a.act('x'.repeat(3000));
+  const lost = c => c.news.flatMap(m => m.lines ?? []).filter(l => l.lost).map(l => l.status);
+  await until(() => lost(a).length, '他知道没记下来');
+  b.act('照常');
+  await until(() => a.state.at(-1) === '照常', '别人的他也收得到');
+  assert.deepEqual([lost(a), lost(b)], [[402], []]);
+  await assert.rejects(a.sdk.save('x'), { status: 402 });
+  a.close(); b.close();
+  await again(OWN);
+  assert.equal(await step('user30', 6), 402, '重启以后还记得');
+  // 房间到期删掉，地方就还给他
+  relay.kill();
+  await new Promise(r => relay.on('exit', r));
+  const old = path.join(box, 'data', 'rooms', 'list~main~100000000000000001-own2'), long = Date.now() / 1000 - 91 * 86400;
+  fs.utimesSync(old, long, long);
+  fs.writeFileSync(old + '.new', 'half');
+  await up(OWN);
+  assert.ok(!fs.existsSync(old) && !fs.existsSync(old + '.new'));
+  assert.equal(await step('user30', 6), 200);
+  await again();
+});
+test('硬盘满了，换过规则的房间也打得开', async () => {
+  const file = path.join(box, 'apps', 'list', 'manifest.json'), was = fs.readFileSync(file, 'utf8'), room = 'room/list/main/100000000000000001-full';
+  const step = async () => (await call(room, 'token-of-user32', 'POST', { id: crypto.randomUUID(), do: 1 })).status;
+  assert.equal(await step(), 200);
+  await again({ DISK: 1 });
+  assert.equal(await step(), 507, '真的满了');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(was), rules: 2 }));
+  try {
+    const gone = new AbortController(), r = await fetch(`http://127.0.0.1:${port}/easy/play/${room}`, { headers: { Authorization: 'token-of-user32' }, signal: gone.signal });
+    gone.abort();
+    assert.equal(r.status, 200);
+  } finally { fs.writeFileSync(file, was); await again(); }
 });
