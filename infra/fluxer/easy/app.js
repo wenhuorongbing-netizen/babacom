@@ -33,7 +33,7 @@ async function start(rejected) {
 // ---------- 实时消息 ----------
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
-  if (view === 'chat') seen();
+  if (view === 'chat') { seen(); glance(); }
   if (call) stayAwake();
 });
 function ready() {
@@ -158,6 +158,9 @@ const plain = (m, g) => m.content
   .replace(/<@&\d+>/g, '@大家')
   .replace(/<t:(\d{1,11})(:\w)?>/g, (_, s) => when(s * 1000, true))
   .replace(/<a?:(\w+):\d+>/g, '[$1]');
+// 小程序的链接。列表和提醒里不显示网址，聊天里是一张卡片
+const GAME = new RegExp(`：?${location.origin}/easy/apps/#([\\w-]+/[\\w-]+)(/[\\w-]+)?(?![\\w/-])`, 'g');
+const ASK = new RegExp(`来玩[^\\s：]+：(?=${location.origin}/easy/apps/#)`, 'g'); // 卡片上已经写了名字
 const isNormal = m => m.type === 0 || m.type === 19;
 // 通话在聊天里留下的记录
 const missed = m => m.type === CALLED && m.call?.ended_timestamp && m.author.id !== me.id && !m.call.participants.includes(me.id);
@@ -168,7 +171,7 @@ function preview(m, c) {
   if (note(m, g)) return [note(m, g)];
   const file = m.attachments?.[0], type = file?.content_type || '';
   const what = m.flags & VOICE ? pic('mic', '语音') : type.startsWith('image/') ? pic('photo', '照片') : type.startsWith('video/') ? pic('play', '视频') : file ? file.filename : m.content ? '' : '[表情]';
-  return [m.author.id !== me.id && !c.one && `${nameOf(m.author.id, g)}：`, what, plain(m, g).replace(/\s+/g, ' ')];
+  return [m.author.id !== me.id && !c.one && `${nameOf(m.author.id, g)}：`, what, plain(m, g).replace(GAME, s => s[0] === '：' ? '' : '一起玩').replace(/\s+/g, ' ')];
 }
 
 // ---------- 页面 ----------
@@ -176,12 +179,13 @@ function show(v) {
   view = v;
   if (v !== 'call') $('#mic-help').close();
   for (const id of ['list', 'chat', 'call', 'login', 'wechat']) $('#' + id).hidden = id !== v;
+  placeCall();
+  if (v !== 'call' && call?.lens) camera(); // 看不见自己的画面了，摄像头就关
 }
 function go(v) { history.pushState(v, ''); show(v); }
 addEventListener('popstate', e => {
   if (view === 'login' || view === 'wechat') return;
-  if (call) hangUp();
-  show(e.state === 'chat' && open ? 'chat' : 'list');
+  show(e.state === 'call' && call ? 'call' : e.state !== 'list' && open ? 'chat' : 'list'); // 离开通话页不挂断
   draw();
 });
 function draw() { drawList(); if (view === 'chat') drawChat(); }
@@ -246,9 +250,10 @@ function seen() {
 }
 function drawCalls() {
   if (!open) return;
+  if (call) { $('#dial').hidden = true; return placeCall(); }
   const g = guilds.get(open.guild.id) || open.guild, busy = [...inCall(g)].filter(([id]) => g !== direct || id === open.id), free = g === direct ? open : channelsOf(g, 2)[0];
   $('#calls').replaceChildren(...busy.map(([id, who]) => h('div', { className: 'bar' },
-    h('i', { className: 'lit', ariaHidden: 'true' }), h('p', {}, people(who, g) + ' · 正在语音'), h('button', { onclick: () => join(g, id) }, '加入'))));
+    h('i', { className: 'lit', ariaHidden: 'true' }), h('p', {}, people(who, g) + ' · 正在语音'), h('button', { className: 'join', onclick: () => join(g, id) }, '加入'))));
   $('#dial').hidden = busy.length || !free;
   $('#dial').onclick = () => join(g, free.id);
 }
@@ -262,12 +267,14 @@ function drawChat() {
   drawCalls();
   box.replaceChildren(...(list.length ? list.filter((m, i) => !repeated(m, list[i + 1])).flatMap((m, i, shown) => message(m, shown[i - 1])) : list.loading ? [h('p', { className: 'note' }, '…')] : []));
   box.scrollTop = box.scrollHeight - (low ? 0 : fromEnd);
+  glance();
 }
 function addMessage(m, before) {
   if (!before || repeated(before, m)) return drawChat();
   const box = $('#messages'), low = nearEnd(box) || m.author.id === me.id;
   box.append(...message(m, before));
   if (low) box.scrollTop = box.scrollHeight;
+  glance();
 }
 let older = false, atEnd = true;
 // 键盘弹出、横屏或通话条变高时，最新的消息还留在眼前
@@ -296,7 +303,7 @@ function message(m, before) {
   if (!isNormal(m)) return out;
   const mine = m.author.id === me.id, parts = [];
   const more = !out.length && isNormal(before) && before.author.id === m.author.id; // 同一个人接着说，不重复头像和名字
-  if (m.content) parts.push(h('div', { className: 'bubble' }, ...links(plain(m, g))));
+  if (m.content) parts.push(h('div', { className: 'bubble' }, ...links(plain(m, g), m)));
   for (const a of m.attachments || []) parts.push(attachment(a, m));
   for (const s of m.stickers || []) parts.push(h('div', { className: 'bubble' }, `[${s.name}]`));
   if (!parts.length) parts.push(h('a', { className: 'bubble', href: `/channels/${g.id}/${m.channel_id}` }, '在完整版里看'));
@@ -304,7 +311,7 @@ function message(m, before) {
   Object.assign(box.dataset, { messageId: m.id, channelId: m.channel_id }); // 小程序的链接没写房间时，拿这条消息当房间
   return [...out, box];
 }
-const links = text => text.split(/(https?:\/\/[^\s<>，。！？、）]+)/).map((s, i) => (i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener noreferrer' }, s) : s));
+const links = (text, m) => text.replace(ASK, '').split(/(https?:\/\/[^\s<>，。！？、）]+)/).map((s, i) => (i % 2 ? gameCard(s, m) ?? h('a', { href: s, target: '_blank', rel: 'noopener noreferrer' }, s) : s));
 function attachment(a, m) {
   const type = a.content_type || '';
   if (!a.url) return h('div', { className: 'bubble' }, '已过期');
@@ -423,6 +430,7 @@ const rest = () => { rec = null; talk.className = ''; says.textContent = '按住
 talk.oncontextmenu = e => e.preventDefault();
 talk.onpointerdown = async e => {
   if (rec || e.button) return;
+  if (call) return toast('正在通话，直接说就行'); // iPhone 上再开一次麦克风，通话里就没声音了
   talk.setPointerCapture(e.pointerId);
   player.pause();
   const r = rec = { to: open.id, held: true };
@@ -477,7 +485,7 @@ async function sendVoice(to, blob, ms) {
 // ---------- 通话 ----------
 let lock, left;
 const stayAwake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
-const voiceState = extra => ({ guild_id: call.guild === direct ? null : call.guild.id, viewer_stream_keys: call.shown?.key ? [call.shown.key] : [], channel_id: call.channel, connection_id: call.id, self_mute: call.muted, self_deaf: false, self_video: false, self_stream: false, is_mobile: innerWidth < 700, ...extra });
+const voiceState = extra => ({ guild_id: call.guild === direct ? null : call.guild.id, viewer_stream_keys: call.shown?.key ? [call.shown.key] : [], channel_id: call.channel, connection_id: call.id, self_mute: call.muted, self_deaf: false, self_video: !!call.lens, self_stream: false, is_mobile: innerWidth < 700, ...extra });
 function join(guild, channel) {
   if (call) return;
   if (ws?.readyState !== 1) return toast('网还没连上');
@@ -488,7 +496,7 @@ function join(guild, channel) {
   go('call');
   drawCall();
   requestAnimationFrame(sway);
-  call.slow = setTimeout(() => leave('没接通'), 20000);
+  call.slow = setTimeout(() => hangUp('没接通'), 20000);
 }
 // 没进成。私聊里两个人直连的通话，这个页面进不去：请服务器把它改成普通通话，再进一次。
 async function refused({ code }) {
@@ -499,15 +507,17 @@ async function refused({ code }) {
     await api('PATCH', `/channels/${c.channel}/call`, { region: 'automatic' });
     return call === c && tell(4, voiceState());
   } catch {}
-  if (call === c) leave(code === 'VOICE_CHANNEL_FULL' ? '人满了' : straight ? '这个通话要在完整版里打开' : '没接通');
+  if (call === c) hangUp(code === 'VOICE_CHANNEL_FULL' ? '人满了' : straight ? '这个通话要在完整版里打开' : '没接通');
 }
 async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
   const c = call;
   c.id = connection_id;
-  if (!pass || e2ee_key) return leave('这个通话要在完整版里打开');
+  if (!pass || e2ee_key) return hangUp('这个通话要在完整版里打开');
+  const lens = c.lens?.constraints.facingMode; // 换了语音服务器，摄像头重新开一次
   c.room?.removeAllListeners();
   c.room?.disconnect();
-  c.shown = null;
+  c.lens?.stop();
+  c.lens = c.shown = null;
   const { Room, RoomEvent: E } = LivekitClient, room = c.room = new Room({ adaptiveStream: true }); // 画面按屏幕大小收，切到后台就不收
   const current = () => call === c && c.room === room;
   const listen = p => { if (p.kind === 'audio') p.setSubscribed(true); }; // 声音全收，画面只收一路，见 watch
@@ -520,10 +530,10 @@ async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
     .on(E.ActiveSpeakersChanged, drawCall)
     .on(E.AudioPlaybackStatusChanged, () => ($('#sound').hidden = room.canPlaybackAudio))
     .on(E.Reconnecting, shaky(true)).on(E.SignalReconnecting, shaky(true)).on(E.Reconnected, shaky(false))
-    .on(E.Disconnected, () => current() && leave('通话断了'));
+    .on(E.Disconnected, () => current() && hangUp('通话断了'));
   try {
     await room.connect(endpoint, pass, { autoSubscribe: false });
-  } catch { if (current()) leave('没接通'); return; }
+  } catch { if (current()) hangUp('没接通'); return; }
   if (!current()) return room.disconnect();
   listenAll();
   clearTimeout(c.slow);
@@ -532,11 +542,43 @@ async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
   if (c.ring) api('POST', `/channels/${c.channel}/call/ring`, {}).catch(() => {});
   drawCall();
   if (!c.muted) microphone();
+  if (lens) camera(lens);
 }
 async function microphone() {
   const c = call;
   try { await c.room.localParticipant.setMicrophoneEnabled(!c.muted); } catch (e) { if (call !== c) return; c.muted = true; micHelp(e); }
   if (call !== c) return;
+  tell(4, voiceState());
+  drawCall();
+}
+// facing：user 是前面的镜头，environment 是后面的，不给就关掉。
+// 不用 LiveKit 的 setCameraEnabled：还在问权限时挂断，它会让摄像头一直开着。
+async function camera(facing) {
+  const c = call, own = c.room.localParticipant, { resolution, encoding } = LivekitClient.VideoPresets43.h480;
+  if (c.opening) return; // 连点了两下
+  c.opening = true;
+  try {
+    if (facing && c.lens) await c.lens.restartTrack({ facingMode: facing, resolution });
+    else if (facing) {
+      const lens = await LivekitClient.createLocalVideoTrack({ facingMode: facing, resolution });
+      if (call?.room?.localParticipant !== own || view !== 'call') return lens.stop();
+      c.lens = lens;
+      lens.attach($('#self video'));
+      lens.once('muted', () => { if (call === c && c.lens === lens) { toast('摄像头断了'); camera(); } }); // 被拔掉或被抢走，LiveKit 重开不了才会到这里
+      drawCall();
+      await own.publishTrack(lens, { simulcast: false, videoEncoding: encoding });
+    }
+  } catch (e) {
+    if (call !== c) return;
+    facing = null;
+    toast({ NotAllowedError: '摄像头没开。在手机“设置”里找到浏览器，打开摄像头', NotFoundError: '这台设备上没有摄像头', NotReadableError: '摄像头正被别的程序用着，先关掉它' }[e.name] || '摄像头没打开，再点一次');
+  } finally { c.opening = false; }
+  if (call !== c) return;
+  if (c.lens && (!facing || view !== 'call')) {
+    c.lens.stop();
+    own.unpublishTrack(c.lens);
+    c.lens = null;
+  }
   tell(4, voiceState());
   drawCall();
 }
@@ -548,6 +590,7 @@ function hangUp(why) {
   call = null;
   clearTimeout(c.slow);
   clearInterval(c.timer);
+  c.lens?.stop(); // 马上关，不等断开连接
   c.room?.disconnect();
   worn.clear();
   ears?.close();
@@ -556,19 +599,34 @@ function hangUp(why) {
   $('#sound').hidden = true;
   lock?.release().catch(() => {});
   if (why) { toast(why); if (view === 'call') history.back(); }
+  placeCall();
+  drawCalls();
   drawRing();
 }
-const leave = why => { hangUp(why); if (!why) history.back(); };
-$('#leave').onclick = () => call && leave();
+$('#leave').onclick = () => { if (call) { hangUp(); history.back(); } };
 $('#sound').onclick = () => call?.room?.startAudio();
-$('#mute').onclick = () => {
+const quiet = () => {
   if (!call?.from) return;
   call.muted = !call.muted;
   drawCall();
   microphone();
 };
+$('#camera').onclick = () => call?.from && camera(call.lens ? null : 'user');
+$('#self').onclick = () => camera(call.lens.constraints.facingMode === 'user' ? 'environment' : 'user');
+// 离开通话页，通话还在。这一条跟着人走：列表、聊天、棋盘上都有，能看时间、静音，点一下回到通话
+const own = h('div', { className: 'bar own', slot: 'call' },
+  h('button', { onclick: () => go('call') }, h('i', { className: 'lit', ariaHidden: 'true' }), h('span', {}, '通话中'), h('b', { className: 'clock' })),
+  h('button', { ariaLabel: '静音' }, icon('mic')));
+$('#mute').onclick = own.lastChild.onclick = quiet;
+function placeCall() {
+  const board = $('babacom-app'), home = call && (board || { list: $('#own'), chat: $('#calls') }[view]);
+  own.firstChild.disabled = !!board;
+  if (!home) own.remove();
+  else if (own.parentNode !== home) board ? board.append(own) : home.replaceChildren(own);
+}
 addEventListener('pagehide', () => hangUp());
-const drawTime = () => { $('#status').textContent = call?.bad ? '网不好' : !call?.from ? '接通中…' : call.alone ? (rings.get(call.channel)?.length ? '等对方接' : '等人来') : clock(Date.now() - call.from); };
+const drawTime = () => { $('#status').textContent = own.querySelector('.clock').textContent = call?.bad ? '网不好' : !call?.from ? '接通中…' : call.alone ? (rings.get(call.channel)?.length ? '等对方接' : '等人来') : clock(Date.now() - call.from); };
+const whose = p => p.identity.split('_')[1];
 // 只收一路画面，省服务器的上行：共享屏幕优先，其次是说话人的摄像头。正在看的尽量不换。
 function watch() {
   const c = call, room = c.room, speakers = room?.activeSpeakers || [];
@@ -589,23 +647,29 @@ function watch() {
 function drawCall() {
   if (!call) return;
   watch();
-  const { guild: g, channel, room, muted, shown } = call;
+  const { guild: g, channel, room, muted, shown, lens } = call;
   $('#call h1').textContent = shown ? nameOf(shown.user, g) : g === direct ? privateChat(direct.channels.get(channel) || {}).name : g.name;
-  const loud = new Set((room?.activeSpeakers || []).map(p => p.identity.split('_')[1]));
+  const loud = new Set((room?.activeSpeakers || []).map(whose));
   const here = new Map([[me.id, muted]]);
   for (const v of voices.values()) if (v.channel_id === channel && v.user_id !== me.id) here.set(v.user_id, v.self_mute || v.mute);
   call.alone = here.size === 1;
+  call.met ||= !call.alone;
   drawTime();
   for (const id of worn.keys()) if (!here.has(id)) worn.delete(id);
   const people = room ? [room.localParticipant, ...room.remoteParticipants.values()] : [];
-  const faceOf = id => wear(id, userFace(id, g), people.find(p => p.identity.split('_')[1] === id));
+  const faceOf = id => wear(id, userFace(id, g), people.find(p => whose(p) === id));
   $('#people').className = here.size > 6 ? 'many' : '';
   $('#people').replaceChildren(...[...here].map(([id, quiet]) => h('div', {},
     quiet ? marked(faceOf(id), '静音', icon('mic-off')) : loud.has(id) ? marked(faceOf(id), '在说话') : faceOf(id),
     h('b', {}, signed(id, id === me.id ? '我' : nameOf(id, g))))));
-  $('#mute').className = muted ? 'on' : '';
-  $('#mute').ariaPressed = muted;
-  $('#mute use').setAttribute('href', muted ? '#mic-off' : '#mic');
+  for (const b of [$('#mute'), own.lastChild]) {
+    b.className = muted ? 'on' : '';
+    b.ariaPressed = muted;
+    b.querySelector('use').setAttribute('href', muted ? '#mic-off' : '#mic');
+  }
+  $('#camera').ariaPressed = !!lens;
+  $('#self').hidden = !lens;
+  $('#self').className = lens?.constraints.facingMode === 'user' ? 'front' : '';
 }
 
 // ---------- 来电 ----------
@@ -615,9 +679,9 @@ function ringing(d) {
   const c = call;
   if (c?.channel === d.channel_id) {
     drawTime();
-    // 铃停了还是没人来。等两秒，因为接起来时铃也会先停。
+    // 铃停了没人来，或者人都走了，就挂断。等两秒，因为接起来时铃也会先停。
     if (rings.get(c.channel)?.length) c.rang = true;
-    else if (c.rang) setTimeout(() => call === c && c.alone && leave('没人接'), 2000);
+    else if (c.rang || c.met) setTimeout(() => call === c && c.alone && hangUp(c.met ? '对方挂断了' : '没人接'), 2000);
   }
   drawList(); drawCalls(); drawRing();
 }
@@ -695,7 +759,7 @@ const unsubscribe = async () => (await (await navigator.serviceWorker?.getRegist
 $('#remind').onclick = async () => { await Notification.requestPermission(); subscribe(); };
 function jump(id) {
   if (location.hash) history.replaceState(history.state, '', location.pathname);
-  const c = !call && visible().find(c => c.id === id);
+  const c = view !== 'call' && visible().find(c => c.id === id);
   if (c && !(view === 'chat' && open.id === id)) openChat(c);
 }
 if (navigator.serviceWorker) navigator.serviceWorker.onmessage = e => jump(e.data);
@@ -763,6 +827,29 @@ async function playNew(app, setup, name, kind) {
   (await shell).open(app, setup, room);
 }
 
+// 聊天里的卡片：名字由 loader.js 写在上面，下面是谁和谁、轮到谁。只看屏幕上有的，每 10 秒看一次
+const told = new Map(); // 每一局上次写的话，重画时先用着
+function gameCard(href, m) {
+  const [, game, room = `/${m.channel_id}-${m.id}`] = [...href.matchAll(GAME)][0] ?? []; // 没写房间的，用这条消息当房间
+  if (!game) return null;
+  const a = h('a', { href, className: 'game' }, h('span', {}, told.get(game + room) ?? '点一下打开'));
+  a.dataset.at = game + room;
+  return a;
+}
+const eye = new IntersectionObserver(all => all.forEach(async ({ isIntersecting, target: { dataset: { at } } }) => {
+  if (isIntersecting) (await import('./apps/card.js')).read(at, me.id, token, words => {
+    told.set(at, words);
+    for (const a of document.querySelectorAll('#messages .game')) if (a.dataset.at === at) a.firstChild.textContent = words;
+  }).catch(() => {}); // 没读到，过 10 秒再看
+}));
+function glance() {
+  eye.disconnect();
+  if (view === 'chat' && !document.hidden && !$('babacom-app')) document.querySelectorAll('#messages .game').forEach(a => eye.observe(a));
+}
+setInterval(glance, 10e3);
+// 棋盘打开和关掉的时候：通话那一条搬过去、搬回来，卡片换上新的话
+new MutationObserver(() => { placeCall(); glance(); }).observe(document.body, { childList: true });
+
 // ---------- 设置 ----------
 $('#open-settings').onclick = () => {
   const now = new Set(visible().map(c => c.id));
@@ -781,6 +868,6 @@ $('#settings button').onclick = () => {
   $('#settings').close();
   load();
 };
-$('.back').onclick = () => history.back();
+for (const b of document.querySelectorAll('main .back')) b.onclick = () => history.back();
 
 start();

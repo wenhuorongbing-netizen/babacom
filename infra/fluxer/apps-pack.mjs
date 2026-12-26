@@ -36,7 +36,7 @@ export function pack(apps = here) {
     if (m.later && m.kind !== 'solo') throw Error(app + '：later 只有 solo 能用')
     // 别人的游戏不入仓，在 game/ 里。没取下来，就照清单里原来的写
     const kept = fs.existsSync(new URL('game/', dir)) ? [] : Object.entries(m.files ?? {}).filter(([n]) => n.startsWith('game/'))
-    if (kept.length) console.log(`${app}：没有 game/，那 ${kept.length} 个文件照清单里原来的写。取法见 README.md`)
+    if (kept.length) console.log(`${app}：没有 game/，那 ${kept.length} 个文件照清单里原来的写。取法见 docs/apps.md`)
     out.set(at, text({ ...m, files: whole(m, { ...Object.fromEntries(kept), ...hashes(dir, m.later) }) }))
     list[app] = { kind: m.kind, choices: m.choices }
   }

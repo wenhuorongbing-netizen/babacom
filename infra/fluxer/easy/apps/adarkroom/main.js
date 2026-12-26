@@ -1,4 +1,4 @@
-// A Dark Room 的文件在 game/，一个字不改，取法见 README.md。它在沙箱里走不通的几处，在这里换掉。
+// A Dark Room 的文件在 game/，一个字不改，取法见 docs/apps.md。它在沙箱里走不通的几处，在这里换掉。
 import { run } from 'app/vendor/webgame.js';
 
 // 'stores["cured meat"]' → 装着它的那一层，和它在里面的名字。拆法和游戏自己的 createState 一样

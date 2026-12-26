@@ -30,13 +30,20 @@ const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
 const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
-for (const p of ['/easy/', '/easy/windows/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html']) {
+for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
 const release = fs.readFileSync(new URL('easy/windows.txt', import.meta.url), 'utf8')
 say((await get('/easy/windows.txt')).body.toString() === release, '/easy/windows.txt 和仓库里的一样')
 say(createHash('sha256').update((await get('/easy/windows/BabaCom.zip')).body).digest('hex') === release.split('\n')[2], 'Windows 壳的 zip 就是本机构建的那一份')
+// 小程序的文件和 manifest.json 里的哈希对不上就打不开。A Dark Room 的 game/ 不入仓，最容易漏传。
+for (const app of Object.keys(JSON.parse(fs.readFileSync(new URL('easy/apps/list.json', import.meta.url), 'utf8')))) {
+  const manifest = fs.readFileSync(new URL(`easy/apps/${app}/manifest.json`, import.meta.url), 'utf8'), files = Object.entries(JSON.parse(manifest).files), wrong = []
+  if ((await get(`/easy/apps/${app}/manifest.json`)).body.toString() !== manifest) wrong.push('manifest.json')
+  for (const [f, v] of files) if (createHash('sha256').update((await get(`/easy/${f.startsWith('vendor/') ? '' : `apps/${app}/`}${f}`)).body).digest('hex') !== v.split(' ')[0]) wrong.push(f)
+  say(!wrong.length, `小程序 ${app} 的 ${files.length} 个文件${wrong.length ? `，不对的 ${wrong.length} 个：${wrong.slice(0, 5).join(' ')}` : ''}`)
+}
 const relay = await get('/easy/play/')
 say(relay.status === 200 && relay.body.includes('"ok":true'), `小程序的中继 ${relay.status} ${relay.body.toString().slice(0, 80)}`)
 
@@ -74,7 +81,7 @@ async function trySso() {
     const end = JSON.stringify(await post('complete', { code: 'check', state: start.state, client_binding: start.client_binding }))
     say(end.includes('INVALID_SSO_AUTHORIZATION_CODE'), end.includes('INVALID_SSO_AUTHORIZATION_CODE') ? 'Fluxer 和登录服务的密钥对得上' : `Discord 登录：Fluxer 换不到身份，多半是管理后台存过别的密钥：${end.slice(0, 160)}`)
     console.log(`     回调地址查不了，要人在登录页点一次“使用 Discord 继续”。Discord 后台的 Redirects 里应该有：${site}/oidc/discord`)
-    console.log('     自动建号是不是关着也查不了，照 README“自动建号是不是真的关着”在服务器上查一次')
+    console.log('     自动建号是不是关着也查不了，照 docs/login.md“自动建号是不是真的关着”在服务器上查一次')
   } catch (e) { say(false, `Discord 登录：走到一半断了，${e.cause?.code || e.message}`) }
 }
 

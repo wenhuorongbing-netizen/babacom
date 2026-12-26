@@ -1,5 +1,5 @@
 // 小程序的中继：给一个房间里的每步操作编号、盖时间、记到文件，再发给房间里的每个人。它不懂任何游戏的规则。
-// 只用 Node 自带的模块。接口说明见 README.md 的“小程序”。令牌不保存，也不写日志。
+// 只用 Node 自带的模块。接口说明见 docs/apps.md。令牌不保存，也不写日志。
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { createHash, randomBytes, randomInt } = require('node:crypto');
 
@@ -260,13 +260,15 @@ const own = me => ({ used: used.get(me.id) || 0, most: OWN, rooms: [...theirs.ge
 }) });
 
 const streams = new Map(); // 用户 → 开着几条
-function listen(r, me, after, res) {
-  r.m = manifest(r.key.split('~')[0]);
-  if (r.m.rules > r.rules) put(r, { rules: r.m.rules }); // 小程序换了新规则：记一行，各端在这一行把局面换过去
-  tick(r);
-  const open = (streams.get(me.id) || 0) + 1;
-  if (open > STREAMS) throw new No(429);
-  streams.set(me.id, open);
+function listen(r, me, after, res, peek) { // peek：看一眼就走，不算进来，什么都不记
+  if (!peek) {
+    r.m = manifest(r.key.split('~')[0]);
+    if (r.m.rules > r.rules) put(r, { rules: r.m.rules }); // 小程序换了新规则：记一行，各端在这一行把局面换过去
+    tick(r);
+    const open = (streams.get(me.id) || 0) + 1;
+    if (open > STREAMS) throw new No(429);
+    streams.set(me.id, open);
+  }
   const from = after >= r.base && after <= r.count ? after : r.base;
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
   const fresh = r.base && after !== from; // 他手里的接不上了，从快照给起
@@ -275,6 +277,7 @@ function listen(r, me, after, res) {
   const state = fresh ? `,"state":${lines[2]}` : '';
   res.write(`{"room":${r.head},"from":${from},"now":${r.count}${state}}\n`);
   if (r.count > from) res.write(lines.slice(r.skip + from - r.base).join('\n'));
+  if (peek) return res.end();
   res.me = { id: me.id, name: me.name };
   r.streams.add(res);
   crowd(r);
@@ -344,7 +347,7 @@ async function answer(req, res) {
   const r = room(at[1], at[2], at[3]);
   r.used = Date.now();
   if (snap) return reply(res, shrink(r, m));
-  if (!write) return listen(r, me, Number(url.searchParams.get('after')) || 0, res);
+  if (!write) return listen(r, me, Number(url.searchParams.get('after')) || 0, res, url.searchParams.has('peek'));
   if (m.check) return reply(res, check(r, me, m.check));
   if (m.open) return reply(res, begin(r, me));
   const what = m.sit === undefined ? { do: m.do } : { sit: m.sit };

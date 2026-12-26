@@ -13,10 +13,10 @@ MAX_SIGNUPS_HOUR=${MAX_SIGNUPS_HOUR:-10}
 MAX_SIGNUPS_DAY=${MAX_SIGNUPS_DAY:-40}
 MIN_CERT_DAYS=${MIN_CERT_DAYS:-14}
 CERT_FILE=${CERT_FILE:-/etc/letsencrypt/live/rtc.beidi.games/fullchain.pem}
-STATUS_FILE=${STATUS_FILE:-/opt/fluxer-trial/easy/status.txt}
+DIR=${DIR:-/opt/fluxer-trial}
+STATUS_FILE=${STATUS_FILE:-$DIR/easy/status.txt}
 
 FLUXER=fluxer-trial-fluxer-1
-COTURN=fluxer-trial-coturn-1
 
 case "${1:-}" in
 -h | --help)
@@ -30,12 +30,15 @@ case "${1:-}" in
     ;;
 esac
 
-# 给 GitHub 上的 monitor 工作流看的结果。任何人都能读，所以只写 ok 或 bad 和时间。
+# 给 GitHub 上的 monitor 工作流和管理页看的结果。任何人都能读，所以只写 ok 或 bad 和时间，下面每行一个数：
+# disk 硬盘剩多少 MB，backup 最新的 Fluxer 备份是什么时候，apps 小程序的房间和存档占多少 MB。读不到的不写。
 # 查完且全部正常才写 ok，中途退出写 bad；写不了就删掉旧文件，免得旧的 ok 留着。
 result=bad
+facts=
+fact() { ! is_number "$2" || facts+="$1 $2"$'\n'; }
 publish() {
     local tmp="$STATUS_FILE.tmp"
-    echo "$result $(date +%s)" >"$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$STATUS_FILE" && return
+    printf '%s %s\n%s' "$result" "$(date +%s)" "$facts" >"$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$STATUS_FILE" && return
     rm -f "$tmp" "$STATUS_FILE"
     echo "WARN 写不了 $STATUS_FILE"
 }
@@ -55,8 +58,14 @@ dock() { timeout 30 docker "$@" </dev/null 2>/dev/null; }
 # 1. 容器
 state=$(dock inspect -f '{{.State.Status}} {{.State.Health.Status}}' "$FLUXER")
 if [ "$state" = "running healthy" ]; then ok "Fluxer 容器正常"; else warn "Fluxer 容器不正常：${state:-查不到}"; fi
-state=$(dock inspect -f '{{.State.Status}}' "$COTURN")
-if [ "$state" = running ]; then ok "通话中继容器在运行"; else warn "通话中继容器没有运行：${state:-查不到}"; fi
+for name in coturn easy apps login; do
+    # login 在没开 Discord 登录时什么都不做，停着也不要紧
+    [ "$name" != login ] || grep -q '^FLUXER_SSO_ENABLED=true' "$DIR/login.env" 2>/dev/null || continue
+    state=$(dock inspect -f '{{.State.Status}}' "fluxer-trial-$name-1")
+    if [ "$state" = running ]; then ok "$name 容器在运行"
+    elif [ -z "$state" ] && [ "$name" != coturn ]; then ok "没有 $name 容器，不查" # 旧版没有我们自己的这三个
+    else warn "$name 容器没有运行：${state:-查不到}"; fi
+done
 
 # 2. 网址
 for url in https://app.beidi.games/_health https://app.beidi.games/api/v1/_health; do
@@ -66,6 +75,7 @@ done
 
 # 3. 硬盘
 mb=$(df -Pm / | awk 'NR == 2 { print $4 }')
+fact disk "$mb"
 if ! is_number "$mb"; then warn "读不到硬盘剩余空间"
 elif [ "$mb" -lt "$MIN_DISK_MB" ]; then warn "硬盘只剩 ${mb} MB，低于 ${MIN_DISK_MB} MB"
 else ok "硬盘剩余 ${mb} MB"; fi
@@ -76,16 +86,24 @@ if ! is_number "$mb"; then warn "读不到可用内存"
 elif [ "$mb" -lt "$MIN_MEM_MB" ]; then warn "可用内存只剩 ${mb} MB，低于 ${MIN_MEM_MB} MB"
 else ok "可用内存 ${mb} MB"; fi
 
-# 5. 备份：没写完的文件以 .partial 结尾，不会被算进来
+# 5. 备份
+fresh() { # 谁的备份、修改时间、字节数
+    if ! is_number "$2" || ! is_number "$3"; then warn "找不到$1备份"; return; fi
+    local hours=$((($(date +%s) - $2) / 3600))
+    if [ "$3" -eq 0 ]; then warn "最新的$1备份是空文件"
+    elif [ "$hours" -ge "$MAX_BACKUP_HOURS" ]; then warn "最新的$1备份是 ${hours} 小时前的，超过 ${MAX_BACKUP_HOURS} 小时"
+    else ok "最新的$1备份是 ${hours} 小时前的，$(($3 / 1024)) KB"; fi
+}
+# 没写完的文件以 .partial 结尾，不会被算进来
 # shellcheck disable=SC2016 # 变量在容器里展开
 out=$(dock exec "$FLUXER" sh -c 'f=$(ls -t /var/lib/fluxer/backups/*.zst | head -n 1); [ -n "$f" ] && stat -c "%Y %s" "$f"')
 read -r mtime size <<<"$out"
-if ! is_number "$mtime" || ! is_number "$size"; then warn "找不到备份文件"
-elif [ "$size" -eq 0 ]; then warn "最新的备份是空文件"
-else
-    age=$(($(date +%s) - mtime))
-    if [ "$age" -ge $((MAX_BACKUP_HOURS * 3600)) ]; then warn "最新的备份是 $((age / 3600)) 小时前的，超过 ${MAX_BACKUP_HOURS} 小时"
-    else ok "最新的备份是 $((age / 3600)) 小时前的，$((size / 1024)) KB"; fi
+fact backup "$mtime"
+fresh " Fluxer " "$mtime" "$size"
+if [ -d "$DIR/apps-data/rooms" ]; then # 小程序的中继跑过才有东西可备份
+    read -r mtime size <<<"$(stat -c '%Y %s' "$(ls -t "$DIR"/apps-backups/apps-*.tar.gz 2>/dev/null | head -n 1)" 2>/dev/null)"
+    fresh "小程序" "$mtime" "$size"
+    fact apps "$(du -sm "$DIR/apps-data" 2>/dev/null | cut -f1)"
 fi
 # 异地备份失败时，本机备份照样是新的，所以要单独看。没装这个定时器也算不正常。
 if ! systemctl is-active -q fluxer-backup-offsite.timer; then warn "异地备份的定时器没有在运行"
