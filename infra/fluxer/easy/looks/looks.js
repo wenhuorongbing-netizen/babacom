@@ -239,13 +239,15 @@ const over = (guild, roles = []) => [`${spot(guild, '[style*="color"]')}{--bb-fi
 const hot = `:is(:hover,[class*="Speaking"],:is(button,${dm}):hover *,[class*="Speaking"] *)`;
 // 头像框两层：::after 是一张圆孔正好套住头像的插画，画到头像外面去；::before 是叠在上面的光，围着头像一圈，加上插画里会亮的几处。
 // 光平时只有 rest 那么亮。知道音量的页面写 --bb-level（0 到 1），光跟着真声音走；Fluxer 只知道“在说话”，光就一呼一吸。
-// 顶栏里的头像只有 4px 的余地，画不下，所以那里不画。名单和资料卡里的头像右下角有在线状态的圆点，插画让开它
+// 顶栏里的头像只有 4px 的余地，画不下，所以那里不画。
+// 头像右下角有在线状态的圆点时，插画挖个洞让开它；圆点再提到最上面，说话的光盖不住它，手机在线的长圆点也露得全
+const dot = '[data-flx="ui.base-avatar.status-container"]';
 const setFrame = (ids, k) => {
   const { inset, rest, glow, other = glow, spots } = sets[k].frame, whole = 1 + inset / 50, edge = 100 / whole, stop = (o, d) => `rgb(0 0 0/${o}) ${Math.min(edge + d, 100).toFixed(1)}%`;
   const lit = spots.map(([x, y, r, c]) => `radial-gradient(${r}% ${r}% at ${x}% ${y}%,${c} 40%,transparent)`), shape = spots.map(([x, y, r]) => `radial-gradient(${r}% ${r}% at ${x}% ${y}%,#000 12%,rgb(0 0 0/.4) 45%,transparent)`);
   const hole = (at, r) => `mask:radial-gradient(${[r, r].map(n => `${(n / whole).toFixed(1)}%`).join(' ')} at ${[at, at].map(n => `${((inset + n) / whole).toFixed(1)}%`).join(' ')},transparent 96%,#000)`;
   return `${who(ids)}{--bb-frame:${k};isolation:isolate;&:not([data-flx-size="16"],[data-flx^="channel.channel-header"] *){&::before,&::after{content:"";position:absolute;inset:-${inset}%;pointer-events:none}
-&::after{z-index:1;background:${tools.art('frame-' + k)} center/100% no-repeat}html.theme-light &::after{filter:drop-shadow(0 0 1px rgb(0 0 0/.5))}:is(${member},${dm}) &::after{${hole(86, 22)}}${card} header &::after{${hole(84.5, 14)}}
+&::after{z-index:1;background:${tools.art('frame-' + k)} center/100% no-repeat}html.theme-light &::after{filter:drop-shadow(0 0 1px rgb(0 0 0/.5))}&:has(${dot})::after{${hole(86, 22)}}${card} &:has(${dot})::after{${hole(84.5, 14)}}& ${dot}{z-index:3}
 &::before{z-index:2;mix-blend-mode:screen;opacity:calc(${rest} + ${+(1 - rest).toFixed(2)}*var(--bb-level,0));background:${lit},linear-gradient(90deg,${glow} 40%,${other} 60%);mask:${shape},radial-gradient(closest-side,${[stop(0, -7), stop(.9, 0), stop(.42, 7), stop(.14, 16), stop(0, 29)]})}
 &${hot}:not([style*="--bb-level"])::before{opacity:1}
 @media(prefers-reduced-motion:no-preference){html:not(.reduced-motion) &{&::before{transition:opacity .16s ease-out}&:is([class*="Speaking"],[class*="Speaking"] *):not([style*="--bb-level"])::before{animation:bb-breath .9s ease-in-out infinite alternate}}}}}
