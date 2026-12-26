@@ -13,7 +13,8 @@ const paint = () => sheet.replaceSync(css(people, guilds).replaceAll('html:not(.
 
 const hook = (e, flx, data) => { Object.assign(e.dataset, { flx, ...data }); return e; };
 const box = (tag, cls, ...inside) => { const e = el(tag, cls); e.append(...inside); return e; };
-const pic = (who, id, size) => { const e = box('span', 'pic', face(who.split(' ')[0])); e.dataset.flxUserId = id; e.style.setProperty('--s', size + 'px'); return e; };
+const portraits = {}; // 四套的样例头像
+const pic = (who, id, size) => { const e = box('span', 'pic', portraits[who] ? Object.assign(el('img'), { src: `${portraits[who]}.webp`, alt: '' }) : face(who.split(' ')[0])); e.dataset.flxUserId = id; e.style.setProperty('--s', size + 'px'); return e; };
 const called = (id, words, data) => { const e = hook(box('b', 'name', words), 'channel.message-username.sample', { userId: id, ...data }); return e; };
 const said = (who, id, words) => { const p = box('p', '', called(id, who), el('br'), words); return box('div', 'said', pic(who, id, 40), p); };
 const member = (who, id, by = who) => hook(box('button', 'row', pic(by, id, 32), hook(box('span', 'names', hook(box('b', '', who), 'channel.member-list-item.name')), 'channel.member-list-item.name-container')), 'channel.member-list-item.button.context-menu');
@@ -43,7 +44,7 @@ const column = (k, who, latin, long, words) => {
 };
 const cards = [['sakura', '小满 Mandy', 'SAKURA', '春风十里不如你呀小满同学', ['樱花开了，周末去看吗', '我带相机']], ['astral', 'Kevin 凯', 'ASTRAL', '星河滚烫你是人间理想型', ['今晚有流星雨', '十点上线一起看']],
   ['neon', '阿哲 Zhe', 'NEON', '霓虹街深夜便利店的店长', ['新耳机到货了', '老地方见']], ['dossier', '小雨 Rain', 'DOSSIER', '后勤部夜班值班的调度员', ['作战记录整理好了', '03:20 集合']]];
-for (const [k] of cards) add(k, (await import(`../../easy/looks/sets/${k}.js`)).default);
+for (const [k, who] of cards) portraits[who] = k, add(k, (await import(`../../easy/looks/sets/${k}.js`)).default);
 for (const shade of ['dark', 'light']) $('#sets').append(box('div', `looks long ${shade}`, ...cards.map(c => column(...c))));
 $('#sets').addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; c.classList.add('again'); void c.offsetWidth; c.classList.remove('again'); });
 live.push(() => { for (const e of loud) speak(e, voice.level); });
