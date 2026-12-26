@@ -25,7 +25,7 @@
       if ('may' in m) { Note.permission = m.may ? 'granted' : 'denied'; asks.splice(0).forEach(f => f(Note.permission)) }
       if (m.hangup) hang()
       if (m.click) { notes.get(m.click)?.dispatchEvent(new Event('click', { cancelable: true })); notes.delete(m.click) }
-      if ('answer' in m) document.querySelectorAll(card + ' button')[m.answer ? 1 : 0]?.click()
+      if ('answer' in m) answer(m.answer)
     }
     early.splice(0).forEach(tell)
   })
@@ -86,13 +86,22 @@
   // 来电：Fluxer 的网页版不发通知，只响铃和弹一张卡片，所以看卡片在不在。
   // 对方不打了，卡片先标上 inert 再退场；锁屏时退场动画走不完，卡片会一直留着，所以 inert 的不算
   const card = '[data-incoming-call]:not([inert])'
-  let ringing = null
+  let ringing = null, room
+  // 卡片上没写是哪个通话，从 React 画它时用的参数里找
+  const roomOf = e => { for (let f = e[Object.keys(e).find(k => k.startsWith('__reactFiber'))]; f; f = f.return) if (f.memoizedProps?.channel) return f.memoizedProps.channel.id }
+  // Fluxer 响 30 秒就收起卡片。按了接听再输密码，可能刚好过了。对方还在通话里，就直接进去
+  const answer = yes => {
+    const e = engine(), button = document.querySelectorAll(card + ' button')[yes ? 1 : 0]
+    if (button) button.click()
+    else if (yes && !e.channelId && Object.keys(e.getAllVoiceStatesInChannel('@me', room)).length) e.connectToVoiceChannel(null, room)
+  }
   // 打来时 Fluxer 还会发一条“某某发起了通话”的消息提醒。已经在响铃了，这条不弹
   const double = n => ringing && n.title === ringing && n.body.includes(ringing)
   new MutationObserver(() => {
     unbar()
     const e = document.querySelector(card), who = e && (e.querySelector('bdi')?.textContent || '有人')
     if (who === ringing) return
+    if (e) room = roomOf(e)
     tell({ ring: ringing = who })
     for (const n of notes.values()) if (double(n)) n.close()
   }).observe(document, { childList: true, subtree: true, attributeFilter: ['inert'] })
