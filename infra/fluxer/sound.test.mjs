@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import { readFileSync } from 'node:fs'
+import { webPage } from './sound.check.mjs'
 
 // 没写过的属性读出来还是一个假元素，写过的照原样还
 function fake() {
@@ -80,4 +81,77 @@ test('音效板：被 Fluxer 限速时说清楚，不装作放出去了', async 
   assert.equal(r.toast, '放得太勤，别人没听到')
   assert.equal(r.quiet, true)
   assert.ok(r.wait > 25)
+})
+
+// 网页版：跑的是官方自己登记“谁刚进来”的那段代码（sound.official.js）和真的 easy/sounds/web.js
+const official = readFileSync(new URL('sound.official.js', import.meta.url), 'utf8')
+const alice = { userId: '2', channelId: '10' }
+function browser(options = {}, code = [official]) {
+  const chimes = []
+  const others = () => ({ A: { shouldSuppressRejoinSounds: () => false }, Wo: { UserJoin: 'join' }, u$: async x => (chimes.push(x), true) })
+  const p = webPage(code, { others, ...options })
+  p.chimes = chimes
+  const book = Object.keys(p.modules).map(p.need).find(m => m.gV)
+  p.used.length = 0
+  // 下面三个照抄官方收到消息时的做法：有人进来，有人走，有人放声音
+  p.join = (id, who = alice) => book.Ou(who, id, stop => book.qN(id, 'gateway', stop))
+  p.leave = (who = alice) => book.cg(who)
+  p.press = d => { p.hear(d); return book.gV(alice) }
+  return p
+}
+const later = async (t, ms) => { for (let at = 0; at < ms; at += 500) { t.mock.timers.tick(500); await new Promise(setImmediate) } }
+const verdict = async (t, wait) => { let r; wait.then(x => { r = x }); await later(t, 2000); return r }
+
+test('网页版：放的人早就进来了也放；没有 web.js 时官方会丢掉', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const fixed of [false, true]) {
+    const p = browser({ fixed })
+    p.join('c2')
+    assert.equal(await verdict(t, p.press()), 'started')
+    for (const wait of [45000, 80000, 300000]) {
+      await later(t, wait)
+      assert.equal(await verdict(t, p.press()), fixed ? 'started' : 'expired-before-start')
+    }
+    assert.equal(p.chimes.length, 1)
+    assert.equal(p.looked, fixed ? 1 : 0)
+  }
+})
+test('网页版：模块换了编号照样认得', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const p = browser({}, [official.replace('658653', '12').replace('899181', '34').replace('311705', '5678')])
+  assert.equal(await verdict(t, p.press()), 'started')
+})
+test('网页版：官方内容变了、有两份、整个没了，都不动，也不出错', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const code of [official.replace('3e4', '6e4'), official.replace('"started":"unavailable"', '"unavailable":"started"')]) {
+    assert.notEqual(code, official)
+    const p = browser({}, [code])
+    assert.equal(await verdict(t, p.press()), 'expired-before-start')
+  }
+  const two = browser({}, [official, official.replace('658653', '12')])
+  assert.equal(await verdict(t, two.press()), 'expired-before-start')
+  const none = webPage([])
+  none.hear()
+  assert.deepEqual(none.used, [])
+})
+test('网页版：没进语音、在别的频道、放的人不在名单里，连找都不找', () => {
+  const nobody = { getAllVoiceStatesInChannel: () => ({}) }
+  for (const call of [{ connected: false }, { channelId: '11' }, nobody]) {
+    const p = browser({ call })
+    p.hear()
+    assert.equal(p.looked, 0)
+  }
+})
+test('网页版：放过声音以后，别人进来、本人退出再进，进场提示音一次不少', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const p = browser()
+  for (let i = 0; i < 5; i++) {
+    p.press()
+    await later(t, 3000)
+    p.leave(); p.join('c2-' + i)
+    p.join('c3-' + i, { userId: '3', channelId: '10' })
+    await later(t, 3000)
+    p.leave({ userId: '3', channelId: '10' })
+  }
+  assert.equal(p.chimes.length, 10)
 })
