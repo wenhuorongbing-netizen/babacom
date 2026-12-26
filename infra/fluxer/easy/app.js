@@ -145,7 +145,7 @@ function when(iso, full) {
   const label = ago === 1 ? '昨天' : Math.abs(ago) < 7 ? d.toLocaleDateString('zh-CN', { weekday: 'long' }) : d.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' });
   return full ? `${label} ${time}` : label;
 }
-const JOINED = 7, CALLED = 3, VOICE = 1 << 13;
+const JOINED = 7, CALLED = 3, VOICE = 1 << 13, NO_CARD = 1 << 2; // 最后一个是不要网址预览
 const plain = (m, g) => m.content
   .replace(/<@!?(\d+)>/g, (_, id) => '@' + nameOf(id, g))
   .replace(/<#(\d+)>/g, (_, id) => '#' + ([...guilds.values()].map(g => g.channels.get(id)?.name).find(Boolean) || '聊天'))
@@ -292,7 +292,9 @@ function message(m, before) {
   for (const a of m.attachments || []) parts.push(attachment(a, m));
   for (const s of m.stickers || []) parts.push(h('div', { className: 'bubble' }, `[${s.name}]`));
   if (!parts.length) parts.push(h('a', { className: 'bubble', href: `/channels/${g.id}/${m.channel_id}` }, '在完整版里看'));
-  return [...out, h('article', { className: (mine ? 'mine' : '') + (more ? ' more' : '') }, userFace(m.author.id, g), h('div', {}, !mine && !open.one && h('small', {}, nameOf(m.author.id, g)), ...parts))];
+  const box = h('article', { className: (mine ? 'mine' : '') + (more ? ' more' : '') }, userFace(m.author.id, g), h('div', {}, !mine && !open.one && h('small', {}, nameOf(m.author.id, g)), ...parts));
+  Object.assign(box.dataset, { messageId: m.id, channelId: m.channel_id }); // 小程序的链接没写房间时，拿这条消息当房间
+  return [...out, box];
 }
 const links = text => text.split(/(https?:\/\/[^\s<>，。！？、）]+)/).map((s, i) => (i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener noreferrer' }, s) : s));
 function attachment(a, m) {
@@ -719,6 +721,21 @@ function sway(now) {
   for (const w of worn.values()) w.ear?.read(dt);
   for (const draw of live) draw(dt);
   requestAnimationFrame(sway);
+}
+
+// ---------- 小程序 ----------
+$('#open-apps').onclick = async () => {
+  const list = await fetch('apps/list.json').then(r => r.json()).catch(() => null);
+  if (!list) return toast('没读到，请看看网通不通');
+  $('#apps-list div').replaceChildren(...Object.entries(list).flatMap(([app, choices]) => Object.entries(choices).map(([setup, name]) => h('button', { onclick: () => playNew(app, setup, name) }, name))));
+  $('#apps-list').showModal();
+};
+$('#apps-list .no').onclick = () => $('#apps-list').close();
+async function playNew(app, setup, name) {
+  $('#apps-list').close();
+  const room = `${open.id}-${crypto.randomUUID().slice(0, 8)}`;
+  send(open.id, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
+  (await import('./apps/shell.js')).open(app, setup, room);
 }
 
 // ---------- 设置 ----------

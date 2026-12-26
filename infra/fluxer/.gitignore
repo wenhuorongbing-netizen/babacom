@@ -4,3 +4,4 @@ compose.yaml
 /backup-r2.key
 /looks/
 /easy/status.txt
+.local/

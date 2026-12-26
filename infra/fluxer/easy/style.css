@@ -1,10 +1,10 @@
 /* 老人版。颜色、字号和基本样式在 base.css。 */
 /* 能点的字：下面一条钛金的线 */
-#settings a, #mic-help .no, #remind { font-size: 24px; color: var(--ink); text-decoration: underline 2px var(--gold); text-underline-offset: 8px }
+#settings a, #mic-help .no, #apps-list .no, #remind { font-size: 24px; color: var(--ink); text-decoration: underline 2px var(--gold); text-underline-offset: 8px }
 /* 主按钮：钛金细线、钛金字，一点点底色。一屏只有一个 */
 #talk, #send, #sound, #login button, #settings button, #mic-help .yes, #toast button, .bar button { flex: none; min-height: 64px; padding: 0 24px; border: 1px solid var(--accent-line); border-radius: var(--r); background: var(--press); color: var(--gold); font-size: 24px; font-weight: 600 }
 /* 只有图的按钮 */
-#open-settings, #dial, .back { flex: none; width: 56px; height: 56px; display: grid; place-items: center }
+#open-settings, #open-apps, #dial, .back { flex: none; width: 56px; height: 56px; display: grid; place-items: center }
 
 /* 聊天列表 */
 #list { overflow: auto; padding: calc(var(--top) + 40px) 0 calc(var(--bottom) + 16px) }
@@ -126,6 +126,13 @@ input:checked::before { content: ""; width: 8px; height: 14px; margin-top: -4px;
 #mic-help p { margin-top: 32px; margin-bottom: 32px; font-size: 24px; line-height: 1.5 }
 #mic-help .yes { margin-top: auto }
 #mic-help .no { min-height: 64px; margin-top: 8px }
+/* 一起玩：点一个就开一盘，并在这个聊天里留一条能点进去的消息 */
+#apps-list div { margin-top: 24px; margin-bottom: 24px }
+#apps-list div button { display: block; width: 100%; min-height: 88px; border-bottom: var(--hair); font-size: 32px; text-align: left }
+#apps-list div button:active { background: var(--mine) }
+#apps-list .no { min-height: 64px; margin-top: auto }
+.bubble a[data-app] { display: inline-flex; min-height: 64px; margin: 8px 0; padding: 0 24px 0 16px; border-radius: var(--r) }
+.bubble a[data-app]::after { font-size: 24px }
 #viewer { gap: 8px; padding: calc(var(--top) + 8px) 10px calc(var(--bottom) + 24px); background: var(--paper); color: var(--ink) }
 #viewer .back { width: 56px; margin-left: 0 }
 #viewer img { flex: 1; min-height: 0; max-width: none; object-fit: contain }

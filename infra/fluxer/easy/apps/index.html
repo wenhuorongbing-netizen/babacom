@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; frame-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#090A0C">
+<title>小程序</title>
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style/fonts.css">
+<link rel="stylesheet" href="../style/tokens.css">
+<link rel="stylesheet" href="../style/parts.css">
+<link rel="stylesheet" href="../wide.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<p id="net" role="status" hidden>网断了，正在重连</p>
+<header>
+  <a class="brand" href="/"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill-rule="evenodd" d="M104 24a48 48 0 0 1 48 48V213A168 168 0 1 1 288 488H104a48 48 0 0 1-48-48V72a48 48 0 0 1 48-48ZM302 190C308 248 372 276 372 346A82 82 0 0 1 208 346C208 306 232 288 246 260C252 280 264 288 275 286C292 264 284 226 302 190Z"/></svg>BabaCom</a>
+  <nav class="tabs"><a href="../sounds/">音效板</a><a href="../looks/">打扮</a><a href="./" aria-current="page">小程序</a></nav>
+  <a class="link" href="/">回到聊天</a>
+</header>
+<main>
+  <h1>一起玩</h1>
+  <div id="games" class="picks" role="group" aria-label="玩什么"></div>
+  <label>发到 <select id="where"></select></label>
+  <p>频道里会多一条消息，大家点它就能一起玩或者旁观。</p>
+  <button id="begin" class="main">开一盘</button>
+</main>
+<main id="note" hidden><h1></h1><button class="main"></button></main>
+<div id="toast" class="specular" role="alert" hidden><span>没成功</span><button>再试</button></div>
+<script src="../fluxer.js" defer></script>
+<script src="../wide.js" defer></script>
+<script src="../style/voice.js" defer></script>
+<script src="page.js" defer></script>
+</body>
+</html>
