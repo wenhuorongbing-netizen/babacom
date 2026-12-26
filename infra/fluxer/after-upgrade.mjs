@@ -23,7 +23,8 @@ const get = async path => {
 // 1. 我们的页面。Fluxer 对不认识的路径也回 200 和它自己的首页，所以要认内容，不能只看状态码。
 const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
-for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/style/', '/easy/style/chat/', '/easy/looks/looks.js', '/easy/looks/all.css']) {
+say((await get('/app')).body.includes('<script src="/easy/p2p.js"'), '网页里加了 p2p.js')
+for (const p of ['/easy/', '/easy/looks/', '/easy/sounds/', '/easy/style/', '/easy/style/chat/', '/easy/looks/looks.js', '/easy/looks/all.css', '/easy/p2p.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -46,6 +47,9 @@ const ours = { 'looks.js': (await get('/easy/looks/looks.js')).body.toString(), 
 const used = new Map()
 for (const [file, text] of Object.entries(ours))
   for (const m of text.matchAll(/data-flx\s*[\^$*]?=\s*\\?["']([^"'\\]+)/g)) used.set(m[1], [...(used.get(m[1]) || []), file])
+// p2p.js 按前半或后半找，所以这里写全名。
+for (const name of ['voice.voice-p2p-consent-modal.modal-root', 'voice.voice-p2p-consent-modal.button.p2p', 'voice.voice-p2p-consent-modal.button.standard', 'voice.voice-p2p-peer-failed-modal.modal-root',
+  'voice.voice-p2p-peer-failed-modal.button.switch', 'voice.incoming-call-ui.card', 'ui.form.switch.container', 'ui.form.switch.label', 'ui.form.switch.description', 'ui.form.switch.switch-thumb']) used.set(name, ['p2p.js'])
 say(used.size > 0, `找到 ${used.size} 个 data-flx 名字`)
 
 // 4. 网站的 JS：先取首页列出的，再取它们提到的按需加载的分块。
@@ -70,6 +74,7 @@ const partial = [...used.keys()].filter(name => !js.includes(name) && built(name
 if (partial.length) console.log(`     其中 ${partial.length} 个是运行时拼的：${partial.join(' ')}`)
 const lost = [...used].filter(([name]) => !js.includes(name) && !built(name))
 for (const [name, files] of lost) say(false, `data-flx 没了：${name}（${[...new Set(files)].join('、')}）`)
+say(js.includes('in-call-behavior'), '设置里还有“通话中的行为”，P2P 开关加在那里')
 say(used.size > 0 && !lost.length, `data-flx ${used.size - lost.length}/${used.size}`)
 
 console.log(bad ? `${bad} 处有问题` : '全部正常')
