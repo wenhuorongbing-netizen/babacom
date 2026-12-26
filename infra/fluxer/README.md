@@ -183,7 +183,7 @@ docker compose -f compose.yaml -f compose.override.yaml up -d
 
 ```sh
 systemctl daemon-reload && systemctl enable --now fluxer-check.timer fluxer-backup-offsite.timer
-systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps -u fluxer-backup-offsite -n 10   # 马上备份一次小程序，再传异地，看结果
+systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps -u fluxer-backup-offsite -n 20   # 马上备份一次小程序，再传异地，看结果
 ```
 
 ### 换机器恢复
