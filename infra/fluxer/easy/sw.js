@@ -5,7 +5,7 @@ const show = async ({ type, title, body, icon, data = {} }) => {
   if (type === 'notification_clear') return old.forEach(n => n.close());
   if (type === 'call_over') return old.forEach(n => n.data.message_id || n.close()); // 只收通话提醒，没看的消息留着
   const again = old.some(n => data.message_id && n.data?.message_id === data.message_id); // 同一条不响两次
-  return registration.showNotification(title || 'BabaCom', { body, icon: icon || 'icon.png', tag, data, renotify: !again, silent: again });
+  return registration.showNotification(title || 'BabaCom', { body: body?.replace(/：https?:\/\/\S+\/easy\/apps\/#\S+/, ''), icon: icon || 'icon.png', tag, data, renotify: !again, silent: again });
 };
 onpush = e => e.waitUntil(show(e.data.json()));
 onmessage = e => e.waitUntil(show(e.data));

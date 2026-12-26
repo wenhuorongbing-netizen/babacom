@@ -31,6 +31,7 @@
 <p id="net" role="status" hidden>网断了</p>
 <main id="list" hidden>
   <header><h1>聊天</h1><button id="open-settings" aria-label="设置"><svg><use href="#gear"/></svg></button></header>
+  <div id="own"></div>
   <div id="rows"></div>
   <button id="remind" hidden>有新消息时提醒我</button>
 </main>
@@ -51,6 +52,7 @@
   <input type="file" id="file" accept="image/jpeg,image/png,image/gif,image/webp,video/*" multiple hidden>
 </main>
 <main id="call" hidden>
+  <button class="back" aria-label="返回"><svg><use href="#back"/></svg></button>
   <header><h1></h1><p id="status" role="status"></p></header>
   <video id="screen" playsinline muted autoplay></video>
   <div id="people"></div>

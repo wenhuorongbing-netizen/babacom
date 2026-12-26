@@ -1,9 +1,9 @@
 // 外壳：在当前网页上盖一层，把小程序关进沙箱里打开。小程序的代码不可信，登录令牌只留在这一侧。
 // 用法：open('chess', 'xiangqi', '频道号-房间名')。没有房间的小程序不写最后一个。
-const HERE = '/easy/apps/', NOW = { cache: 'no-cache' };
+export const HERE = '/easy/apps/', NOW = { cache: 'no-cache' };
 const ICONS = { side: 'M3 3h10v10H3zM9 3v10', close: 'M4 4l8 8M12 4l-8 8' };
-const WHY = { 401: '登录过期了，请重新登录', 402: '你开的房间和存档占满了，这一步没记下来', 403: '你看不到这个频道，所以进不去', 404: '没有这个小程序', 409: '这个房间记满了，请开一个新的', 410: '这个房间已经被删掉了', 413: '这一步太大，没记下来', 423: '这个位子坐不了', 428: '先坐下才能动', 507: '服务器存不下了，这一步没记下来' };
-const NEWER = '这个小程序刚更新，重新打开就能接着玩', BAD = '小程序出错了，已经关掉';
+const WHY = { 401: '登录过期了，请重新登录', 402: '你开过的占满了，这一步没记下来', 403: '你看不到这个聊天，所以进不去', 404: '没有这一个', 409: '这里记满了，请开一个新的', 410: '这个已经被删掉了', 413: '这一步太大，没记下来', 423: '这个位子坐不了', 428: '先坐下才能动', 507: '服务器存不下了，这一步没记下来' };
+const NEWER = '刚更新过，重新打开就能接着玩', BAD = '出错了，已经关掉';
 
 // 和 fluxer.js 的 savedToken 一样只读不写。那个文件会往网页上放很多全局的名字，不能放进 Fluxer 的网页。
 // Fluxer 启动后把 indexedDB 从它的网页上拿掉了，所以借一个空白的同源框来读，读完就扔。
@@ -34,10 +34,10 @@ const ask = async (url, how) => {
   if (!r.ok) throw Object.assign(Error(url), { status: r.status });
   return r;
 };
-const get = async (url, how, as = 'text') => (await ask(url, how))[as]();
+export const get = async (url, how, as = 'text') => (await ask(url, how))[as]();
 const hex = buffer => Array.from(new Uint8Array(buffer), x => x.toString(16).padStart(2, '0')).join('');
 // 取一个文件，每来一段就报多了几个字节。网址里带着哈希，下过的直接用浏览器里存的；内容和清单对不上就重新下一次，再不对就不用。
-async function file(app, name, hash, signal, more) {
+export async function file(app, name, hash, signal, more) {
   const url = `${name.startsWith('vendor/') ? '/easy/' : `${HERE}${app}/`}${name}?v=${hash.slice(0, 16)}`;
   for (const cache of ['force-cache', 'reload']) {
     const r = await ask(url, { cache, signal }), reader = r.body.getReader(), parts = [];
@@ -75,7 +75,7 @@ export async function open(app, setup, room) {
   const title = h('h1'), net = h('p', { id: 'net', hidden: true, role: 'status' }, '网断了，正在重连'), crowd = h('span', { id: 'crowd' });
   const side = button('side', '缩到一边', () => { side.classList.toggle('is-on', host.classList.toggle('side')); });
   const stage = h('main'), say = h('p', { id: 'say', hidden: true, role: 'alert' });
-  root.append(h('header', {}, title, net, crowd, side, button('close', '关掉', close)), stage, say); // 断网的话写在标题栏里，棋盘不能挪，不然会点错格子
+  root.append(h('header', {}, title, net, h('slot', { name: 'call' }), crowd, side, button('close', '关掉', close)), stage, say); // 老人版把正在通话的那一条放进 slot。断网的话写在标题栏里，棋盘不能挪，不然会点错格子
   host.className = big ? 'big' : '';
   for (const e of ['keydown', 'keyup', 'keypress', 'paste']) host.addEventListener(e, x => x.stopPropagation()); // 别让 Fluxer 当成在打字
   const cut = new AbortController(); // 关掉就不接着下了
@@ -138,7 +138,7 @@ export async function open(app, setup, room) {
     const token = await savedToken();
     if (!token) throw Object.assign(Error(), { status: 401 });
     const auth = { headers: { Authorization: token } };
-    const frame = h('iframe', { src: HERE + 'frame.html', title: '小程序', referrerPolicy: 'no-referrer' });
+    const frame = h('iframe', { src: HERE + 'frame.html', referrerPolicy: 'no-referrer' });
     frame.setAttribute('sandbox', 'allow-scripts');
     // 再加载一次，就是它想跳去别处。放进来的网页游戏会重新加载自己，说过的就重开；刚打开就跳的不算，免得没完没了
     const moved = () => reopen && Date.now() - since > 3000 ? again() : fail(BAD);
@@ -160,7 +160,7 @@ export async function open(app, setup, room) {
     const rest = Promise.all([pack, get('/api/v1/users/@me', { ...auth, cache: 'no-store' }, 'json'), get(HERE + 'sdk.js', NOW, 'blob'), dressed, import('./link.js'), loaded]);
     rest.catch(() => {});
     if (clean > Date.now()) {
-      stage.replaceChildren(h('div', { id: 'note' }, h('p', {}, '刚才的小程序卡住了，等几秒就能打开')));
+      stage.replaceChildren(h('div', { id: 'note' }, h('p', {}, '刚才的卡住了，等几秒就能打开')));
       await new Promise(done => setTimeout(done, clean - Date.now()));
       if (closed) return;
     }
@@ -170,8 +170,8 @@ export async function open(app, setup, room) {
     const [[m, files, extra, later], me, sdk, [tokens, parts], { serve }] = await rest;
     if (closed || !frame.isConnected) return;
     alive();
-    title.textContent = m.choices[setup];
-    if (!extra && !room) return fail('这个链接没写是哪一间，请从聊天里的卡片进去', false);
+    frame.title = title.textContent = m.choices[setup];
+    if (!extra && !room) return fail('这个链接不全，请从聊天里的卡片进去', false);
     const style = m.style ? await files[m.style].text() : '', { port1, port2 } = new MessageChannel();
     end = serve(port1, { room: !extra && `/easy/play/room/${app}/${setup}/${room}`, save: `/easy/play/save/${app}`, token, later, shelf: extra ? extra.shelf(me.id) : undefined, ask: extra ? extra.answer : undefined }, said => {
       if (said.lines) for (const l of said.lines) {
@@ -183,7 +183,7 @@ export async function open(app, setup, room) {
       }
       else if (said.pong) missed = 0;
       else if (said.ready) { since = Date.now(); clearTimeout(slow); slow = 0; load.remove(); frame.classList.add('ready'); frame.focus(); if (extra) extra.rest(); }
-      else if (said.failed) fail('小程序出错了，打不开');
+      else if (said.failed) fail('出错了，打不开');
       else if (said.flood) fail(BAD);
       else if (said.esc) close();
       else if (said.split) tell('大家的局面不一样了，请都关掉再打开');
@@ -194,7 +194,7 @@ export async function open(app, setup, room) {
     // 每 2 秒问一声。连着 4 次不答，就是卡死了
     pulse = setInterval(() => {
       if (document.hidden) return;
-      if (missed++ >= 4) return fail('小程序卡住了，已经关掉');
+      if (missed++ >= 4) return fail('卡住了，已经关掉');
       asked = Date.now();
       port1.postMessage({ ping: true });
     }, 2000);

@@ -2,7 +2,7 @@
 /* 能点的字：下面一条钛金的线 */
 #settings a, #mic-help .no, #apps-list .no, #remind { font-size: 24px; color: var(--ink); text-decoration: underline 2px var(--gold); text-underline-offset: 8px }
 /* 主按钮：钛金细线、钛金字，一点点底色。一屏只有一个 */
-#talk, #send, #sound, #login button, #settings button, #mic-help .yes, #toast button, .bar button { flex: none; min-height: 64px; padding: 0 24px; border: 1px solid var(--accent-line); border-radius: var(--r); background: var(--press); color: var(--gold); font-size: 24px; font-weight: 600 }
+#talk, #send, #sound, #login button, #settings button, #mic-help .yes, #toast button, .bar .join { flex: none; min-height: 64px; padding: 0 24px; border: 1px solid var(--accent-line); border-radius: var(--r); background: var(--press); color: var(--gold); font-size: 24px; font-weight: 600 }
 /* 只有图的按钮 */
 #open-settings, #open-apps, #dial, .back { flex: none; width: 56px; height: 56px; display: grid; place-items: center }
 
@@ -35,6 +35,14 @@
 @keyframes breathe { 50% { box-shadow: 0 0 0 7px var(--accent-glow) } }
 @media (prefers-reduced-motion: reduce) { .bar .lit { animation: none } }
 .bar p { flex: 1; min-width: 0; line-height: 1.4 }
+/* 自己正在的通话 */
+#own { flex: none; margin: 0 24px }
+.own button { flex: none; min-width: 56px; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: var(--r) }
+.own button:first-child { flex: 1; justify-content: flex-start; color: var(--gold); font-weight: 600 }
+.own .on { background: var(--status-danger-glow); color: var(--stop) }
+.clock { font-variant-numeric: tabular-nums; white-space: nowrap }
+babacom-app .own { padding: 0; gap: 4px; color: var(--ink) }
+babacom-app .own span { display: none }
 #messages { flex: 1; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 24px; padding: 24px }
 #messages > * { flex: none }
 #messages > :first-child { margin-top: auto }
@@ -72,6 +80,7 @@ textarea::placeholder { color: var(--sub); opacity: 1 }
 #send { padding: 0 16px }
 
 /* 通话 */
+#call .back { margin: -32px 0 8px -14px }
 #call { padding: calc(var(--top) + 40px) 24px calc(var(--bottom) + 24px); background: var(--paper); color: var(--ink); box-shadow: 0 0 0 100vmax var(--paper) }
 #status { margin-top: 8px; font-size: 24px; color: var(--sub); font-variant-numeric: tabular-nums }
 #people { flex: 1; overflow: auto; margin: 32px -24px 0; padding: 0 24px }
@@ -134,13 +143,17 @@ input:checked::before { content: ""; width: 8px; height: 14px; margin-top: -4px;
 #apps-list div button { display: block; width: 100%; min-height: 88px; border-bottom: var(--hair); font-size: 32px; text-align: left }
 #apps-list div button:active { background: var(--mine) }
 #apps-list .no { min-height: 64px; margin-top: auto }
-.bubble a[data-app] { display: inline-flex; min-height: 64px; margin: 8px 0; padding: 0 24px 0 16px; border-radius: var(--r) }
-.bubble a[data-app]::after { font-size: 24px }
+/* 卡片：棋的名字，下面是谁和谁、轮到谁。留好两行的地方，话来了页面不跳 */
+.bubble a.game { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: 104px; margin: 0; padding: 4px 0; border: 0; background: none; text-decoration: none !important }
+.bubble a.game::before { content: none }
+.bubble a.game::after { order: -1; color: var(--ink); font-size: 24px; font-weight: 600; text-decoration: underline 2px var(--gold); text-underline-offset: 6px }
+.game span { max-width: 100%; min-height: 58px; overflow: hidden; font-size: 20px; line-height: 29px; white-space: pre; text-overflow: ellipsis; color: var(--sub) }
 #viewer { gap: 8px; padding: calc(var(--top) + 8px) 10px calc(var(--bottom) + 24px); background: var(--paper); color: var(--ink) }
 #viewer .back { width: 56px; margin-left: 0 }
 #viewer img { flex: 1; min-height: 0; max-width: none; object-fit: contain }
-#toast { position: fixed; z-index: 3; left: 16px; right: 16px; bottom: calc(var(--bottom) + 116px); max-width: 528px; min-height: 64px; margin: 0 auto; padding: 12px 12px 12px 20px; border-radius: var(--r); background: var(--mine); color: var(--ink); display: flex; align-items: center; gap: 12px }
+#toast { position: fixed; z-index: 2401; left: 16px; right: 16px; bottom: calc(var(--bottom) + 116px); max-width: 528px; min-height: 64px; margin: 0 auto; padding: 12px 12px 12px 20px; border-radius: var(--r); background: var(--mine); color: var(--ink); display: flex; align-items: center; gap: 12px }
 #call:not([hidden]) ~ #toast { top: calc(var(--top) + 150px); bottom: auto }
+body:has(babacom-app) #toast { top: calc(var(--top) + 72px); bottom: auto } /* 棋盘的标题栏下面 */
 #toast span { flex: 1 }
 #toast button { min-height: 56px; padding: 0 16px; border-radius: 12px }
 
@@ -168,7 +181,7 @@ input:checked::before { content: ""; width: 8px; height: 14px; margin-top: -4px;
   .live { white-space: normal }
   #calls { margin: 0 12px }
   .bar { gap: 8px; padding: 0 0 6px }
-  .bar button { padding: 0 12px }
+  .bar .join { padding: 0 12px }
   .mine > div { padding-left: 12px }
   #say, #write { flex-wrap: wrap; gap: 4px 8px; margin: 0 12px; padding-top: 6px; padding-bottom: calc(var(--bottom) + 4px) }
   #talk, textarea { flex-basis: 100%; order: -1; min-height: 64px }
