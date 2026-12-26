@@ -20,9 +20,31 @@ server {
     # 老人版。每次都检查有没有新文件，改完马上生效。
     location /easy/ {
         proxy_pass http://172.18.0.1:8764;
+        proxy_set_header X-Forwarded-For $remote_addr;
         expires -1;
         gzip on;
         gzip_types text/css application/javascript;
+    }
+
+    # Fluxer 的公开信息，加上大家的打扮，这样 Windows 应用也看得到。
+    # 我们的容器出错或太慢时直接用 Fluxer 的原文。
+    location = /.well-known/fluxer {
+        proxy_pass http://172.18.0.1:8764;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 1s;
+        proxy_read_timeout 2s;
+        proxy_intercept_errors on;
+        error_page 500 502 503 504 = @fluxer;
+        gzip on;
+        gzip_types application/json;
+    }
+    location @fluxer {
+        proxy_pass http://172.18.0.1:8763;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     location / {

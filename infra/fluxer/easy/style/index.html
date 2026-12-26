@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BabaCom 设计元素库</title>
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="parts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="grid">
+  <h1>BabaCom</h1>
+  <nav class="tabs"><a href="./" aria-current="page">Primitives 元素库</a><a href="chat/">Chat 主界面</a></nav>
+</header>
+
+<section class="grid" id="surface">
+  <div class="head"><b>1</b><h2>色彩与表面</h2><p>四层表面只靠明度分开，边只有 1px。</p></div>
+  <div class="body">
+    <div class="stairs">
+      <div><span>画布</span><code>#090A0C</code></div>
+      <div><span>侧边栏</span><code>#101114</code></div>
+      <div><span>悬浮控件</span><code>#17191E</code></div>
+      <div><span>悬停</span><code>#1E2128</code></div>
+    </div>
+    <div class="chips">
+      <figure><div class="edge hair"></div><figcaption>常规细边<code>白 6%</code></figcaption></figure>
+      <figure><div class="edge specular"></div><figcaption>顶光细边<code>白 12% 到 2%</code></figcaption></figure>
+      <figure><div class="edge gold"></div><figcaption>钛金<code>#C8A96E</code></figcaption></figure>
+      <figure><div class="edge glow"></div><figcaption>钛金微填充<code>16%</code></figcaption></figure>
+      <figure><div class="edge danger"></div><figcaption>警示<code>#E05252</code></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="grid" id="type">
+  <div class="head"><b>2</b><h2>排版与重心</h2><p>一屏只亮一处。实心点是白天，空心圈是夜里。</p></div>
+  <div class="body">
+    <div class="clocks large" data-clocks></div>
+    <div class="meters">
+      <div class="aside"><div class="clocks panel" data-clocks></div><p class="cap">右栏实际大小，240px</p></div>
+      <p><span class="cap">通话时长</span><b id="lasted">01:24:07</b></p>
+      <p><span class="cap">语音延迟</span><b>18 ms</b></p>
+    </div>
+    <dl class="scale">
+      <div><dt class="t-speaking">Kevin</dt><dd>正在说话</dd><dd>14 / 600</dd><dd data-on="--text-speaking"></dd></div>
+      <div><dt class="t-chat">我存了，回头剪一下</dt><dd>聊天正文</dd><dd>14.5 / 400</dd><dd data-on="--text-chat"></dd></div>
+      <div><dt class="t-item">闲聊</dt><dd>频道和列表</dd><dd>13.5 / 500</dd><dd data-on="--text-secondary"></dd></div>
+      <div><dt class="t-stamp">20:58</dt><dd>时间戳</dd><dd>12 / 400</dd><dd data-on="--text-muted"></dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="grid" id="icons">
+  <div class="head"><b>3</b><h2>图标与音效键</h2><p>1.5px 圆头描边。激活时描边变钛金，里面填 15%。</p></div>
+  <div class="body">
+    <div class="states"></div>
+    <div class="matrix"></div>
+    <div class="try">
+      <div><h3>语音控制，18px，可以点</h3><div class="bar specular" id="bar"></div></div>
+      <div><h3>音效键，可以点</h3><div class="pads" id="pads"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="grid" id="frames">
+  <div class="head"><b>4</b><h2>声音驱动的头像框</h2><p>四款都读同一个 AnalyserNode。没有声音就不动。</p></div>
+  <div class="body">
+    <div class="console specular"></div>
+    <p class="cap" id="say">拖动测试声，或者接入麦克风说话。声音不外放，也不离开这个页面。</p>
+    <div class="four"></div>
+  </div>
+</section>
+
+<section class="grid" id="plates">
+  <div class="head"><b>5</b><h2>隐形铭牌</h2><p>名字右边一层不超过 14% 的微光，加一个 12px 徽章。</p></div>
+  <div class="body two">
+    <div><ul class="panel people"></ul><p class="cap">右栏实际大小，240px</p></div>
+    <ul class="badges"></ul>
+  </div>
+</section>
+<script src="../sounds/starters.js"></script>
+<script src="voice.js"></script>
+<script src="parts.js"></script>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

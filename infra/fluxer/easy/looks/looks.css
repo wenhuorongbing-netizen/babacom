@@ -1,0 +1,4 @@
+/* 所有打扮共用的部分。每个人自己的规则由 looks.js 生成。 */
+/* 超级回应：有人点了 🎆，这条消息的回应全部放大，描一圈钛金 */
+[data-flx="channel.message-reactions.reactions-grid"]:has(img[alt="fireworks"]) [data-flx$="reaction-button.click"] { border-color: #c8a96e }
+[data-flx="channel.message-reactions.reactions-grid"]:has(img[alt="fireworks"]) img[data-flx$="message-reaction-item.emoji"] { width: 2.25rem; height: 2.25rem }

@@ -1,38 +1,48 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="same-origin">
-<meta name="theme-color" content="#faf7f1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1c1712" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#090A0C">
 <title>音效板</title>
 <link rel="icon" href="../icon.png">
-<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="../style/fonts.css">
+<link rel="stylesheet" href="../style/tokens.css">
+<link rel="stylesheet" href="../style/parts.css">
 <link rel="stylesheet" href="../wide.css">
 <link rel="stylesheet" href="style.css">
+</head>
 <body>
-<p id="net" role="status" hidden>网断了</p>
+<p id="net" role="status" hidden>网断了，正在重连</p>
+<header>
+  <svg viewBox="0 0 512 512" aria-hidden="true"><path fill-rule="evenodd" d="M104 24a48 48 0 0 1 48 48V213A168 168 0 1 1 288 488H104a48 48 0 0 1-48-48V72a48 48 0 0 1 48-48ZM302 190C308 248 372 276 372 346A82 82 0 0 1 208 346C208 306 232 288 246 260C252 280 264 288 275 286C292 264 284 226 302 190Z"/></svg>
+  <nav class="tabs"><a href="./" aria-current="page">音效板</a><a href="../looks/">打扮</a></nav>
+</header>
 <main>
-  <p id="room" role="status"></p>
+  <section id="heard"><canvas aria-hidden="true"></canvas><p id="room" role="status"></p></section>
   <fieldset id="board" aria-label="我的声音"></fieldset>
   <footer id="acts"></footer>
 </main>
 <main id="note" hidden><h1></h1><button class="gold"></button></main>
-<dialog id="more" aria-label="加声音">
+<dialog id="more" class="specular" aria-label="加声音">
   <ul id="ready"></ul>
-  <footer><button id="file" class="text">选文件</button><button id="mic" class="text">录一句</button><button id="close" class="text">关掉</button></footer>
+  <footer><button id="file" class="word">选文件</button><button id="mic" class="word">录一句</button><button id="close" class="word">关掉</button></footer>
   <input type="file" id="pick" accept="audio/*,video/*" hidden>
 </dialog>
-<dialog id="edit"><form method="dialog">
-  <label for="name">叫什么？</label>
+<dialog id="edit" class="specular"><form method="dialog">
+  <label for="name">叫什么</label>
   <input id="name" maxlength="12" required autocomplete="off">
-  <p id="cut"><label for="from">从哪开始</label><input type="range" id="from" min="0" step="0.1"></p>
-  <button type="button" id="try" class="text">听一下</button>
-  <button class="gold" value="ok">好</button><button class="text" value="" formnovalidate>取消</button>
+  <p id="cut"><label for="from">从哪开始</label><input type="range" id="from" min="0" step="0.1"><output id="at"></output></p>
+  <footer><button type="button" id="try" class="word">听一下</button><button class="word" value="" formnovalidate>取消</button><button class="gold" value="ok">好</button></footer>
 </form></dialog>
-<div id="toast" role="alert" hidden><span>没成功</span><button>再试</button></div>
+<div id="toast" class="specular" role="alert" hidden><span>没成功</span><button>再试</button></div>
 <script src="../fluxer.js" defer></script>
 <script src="../wide.js" defer></script>
+<script src="../style/voice.js" defer></script>
+<script src="../style/parts.js" defer></script>
 <script src="starters.js" defer></script>
 <script src="app.js" defer></script>
+</body>
+</html>

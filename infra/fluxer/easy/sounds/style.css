@@ -1,22 +1,48 @@
-/* 音效板。颜色和字号在 ../base.css，版式在 ../wide.css。 */
-#room { color: var(--sub); min-height: 1.45em }
-fieldset { min-width: 0; margin: 40px 0 24px; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 24px 56px }
-fieldset > div { max-width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 24px }
-/* 声音的名字就是按钮。放的时候下面走一条金线 */
-.word { max-width: 100%; padding: 4px 0 12px; font-size: clamp(48px, 9vw, 112px); font-weight: 600; line-height: 1.1; letter-spacing: -.02em; text-align: left; overflow-wrap: anywhere; background: linear-gradient(var(--gold), var(--gold)) 0 100% / 0 6px no-repeat }
-fieldset .text { font-size: 24px }
-.editing { flex-direction: column; gap: 0 }
-.editing > div { width: 100%; padding: 8px 0; border-bottom: var(--hair) }
-.editing > div:last-child { border: 0 }
-.editing .word { flex: 1 1 280px; font-size: 48px }
+/* 音效板。键在 ../style/parts.css 的 .pad，版式在 ../wide.css。 */
+#heard { display: flex; flex-direction: column; gap: 20px; padding: 24px 0 32px; }
+#heard canvas { width: min(480px, 100%); height: 56px; }
+#room { min-height: 1.6em; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+fieldset { min-width: 0; border: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; transition: opacity var(--ease); }
+fieldset:disabled { opacity: .45; }
+fieldset:disabled .pad { pointer-events: none; }
+.pad { width: 100%; height: 96px; column-gap: 8px; }
+.pad span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 进场时放的那个，右上角有个小图标 */
+.pad .join { grid-column: auto; position: absolute; top: 14px; right: 14px; width: 14px; height: 14px; }
+/* 空位：虚线，点了加声音 */
+.pad.free { border-style: dashed; border-color: rgba(255, 255, 255, .12); background: none; color: var(--text-secondary); }
+.pad.free:hover { background: var(--bg-surface-2); color: var(--text-primary); }
+#acts { display: flex; align-items: center; margin: 16px 0 0 -12px; }
+#acts .gold { margin-left: 12px; }
 
-ul { margin: 0; padding: 0; list-style: none }
-#more li { display: flex; justify-content: space-between; align-items: baseline; border-bottom: var(--hair) }
-#more li .word { font-size: 32px; padding: 12px 0 }
-#more .text { font-size: 24px }
-#more footer { display: flex; justify-content: space-between; margin-top: 16px }
-#cut { width: 100% }
-#cut label { font-size: 20px; font-weight: 400; color: var(--sub) }
-[type=range] { min-height: 48px; border: 0; accent-color: var(--gold) }
-@media (prefers-reduced-motion: no-preference) { .word:active:not(:disabled) { transform: translateY(2px) } }
-@media (max-width: 700px) { fieldset { flex-direction: column; gap: 8px } .editing .word { flex-basis: 100% } }
+/* 整理：一行一个声音 */
+.editing { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.editing > div { display: flex; align-items: center; gap: 4px; min-height: 56px; border-bottom: 1px solid var(--border-hairline); }
+.line { display: flex; flex: 1; border-radius: var(--radius-control); align-items: center; gap: 14px; min-width: 0; height: 56px; font-weight: 500; text-align: left; color: var(--text-primary); }
+.line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line .ico { flex: none; width: 18px; height: 18px; color: var(--icon-idle); transition: color var(--ease); }
+.line:hover .ico { color: var(--text-primary); }
+.word.on { color: var(--accent-titanium); }
+.word.sure { color: var(--status-danger); }
+.word.sure:hover { background: var(--status-danger-glow); }
+
+dialog { width: min(400px, calc(100% - 32px)); margin: auto; padding: 16px; border: 0; color: inherit; }
+dialog::backdrop { background: rgba(9, 10, 12, .6); }
+dialog.specular { position: fixed; }
+#more li { display: flex; align-items: center; height: 48px; }
+#more .line { height: 48px; padding: 0 8px; }
+dialog footer { display: flex; justify-content: flex-end; gap: 4px; margin-top: 16px; }
+#more footer { justify-content: flex-start; padding-top: 12px; border-top: 1px solid var(--border-hairline); }
+#more #close { margin-left: auto; }
+#edit { padding: 20px; }
+#edit label { display: block; font-size: 13px; }
+#name { width: 100%; height: 44px; margin-top: 8px; padding: 0 14px; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); outline: 0; background: var(--bg-canvas); font: inherit; color: var(--text-primary); transition: border-color var(--ease); }
+#name:focus { border-color: rgba(200, 169, 110, .4); }
+#cut { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+#at { width: 6ch; }
+#edit #try { margin: 0 auto 0 -12px; }
+@media (max-width: 760px) {
+  fieldset:not(.editing) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #heard { gap: 16px; padding: 16px 0 24px; }
+  .editing .word { padding: 0 8px; }
+}

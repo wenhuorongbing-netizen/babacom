@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#090A0C">
+<title>打扮</title>
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style/fonts.css">
+<link rel="stylesheet" href="../style/tokens.css">
+<link rel="stylesheet" href="../style/parts.css">
+<link rel="stylesheet" href="../wide.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p id="net" role="status" hidden>网断了，正在重连</p>
+<header>
+  <svg viewBox="0 0 512 512" aria-hidden="true"><path fill-rule="evenodd" d="M104 24a48 48 0 0 1 48 48V213A168 168 0 1 1 288 488H104a48 48 0 0 1-48-48V72a48 48 0 0 1 48-48ZM302 190C308 248 372 276 372 346A82 82 0 0 1 208 346C208 306 232 288 246 260C252 280 264 288 275 286C292 264 284 226 302 190Z"/></svg>
+  <nav class="tabs"><a href="../sounds/">音效板</a><a href="./" aria-current="page">打扮</a></nav>
+</header>
+<main id="look" hidden>
+  <section id="me">
+    <div id="big"></div>
+    <div id="small">
+      <h2>出声时</h2><div id="loud"></div>
+      <h2>在聊天里</h2><div id="chat"></div>
+    </div>
+  </section>
+  <div id="bench"></div>
+  <p id="say">实时声纹起伏在装扮页与语音页生效，聊天列表内为轻量微光版。</p>
+  <section class="choices"><h2>头像框</h2><div id="frame"></div></section>
+  <section class="choices"><h2>铭牌</h2><div id="plate"></div></section>
+  <section class="choices"><h2>徽章</h2><div id="badge"></div></section>
+  <section class="choices"><h2>资料卡</h2><div id="effect"></div></section>
+  <footer id="acts"></footer>
+</main>
+<main id="note" hidden><h1></h1><button class="gold"></button></main>
+<div id="toast" class="specular" role="alert" hidden><span>没成功</span><button>再试</button></div>
+<script src="../fluxer.js" defer></script>
+<script src="../wide.js" defer></script>
+<script src="../style/voice.js" defer></script>
+<script src="../style/parts.js" defer></script>
+<script src="app.js" type="module"></script>
+</body>
+</html>
