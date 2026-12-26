@@ -1,0 +1,30 @@
+# 叠加在官方 compose.yaml 上：只写和官方不同的部分。
+name: fluxer-trial
+services:
+  fluxer:
+    mem_limit: 1400m
+    logging: &log # 日志里有 IP，每个容器最多留 30 MB
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    ports: !override
+      - "172.18.0.1:8763:8080" # 只给本机 nginx 访问
+      - "7881:7881"
+      - "7882:7882/udp"
+
+  # 直连不通时的中继。
+  coturn:
+    image: coturn/coturn:4.19.2-r0
+    restart: unless-stopped
+    network_mode: host # 中继端口多，不逐个映射
+    user: "0:0" # 证书私钥只有 root 可读
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/var/lib/coturn, /var/tmp, /tmp]
+    mem_limit: 96m
+    logging: *log
+    command: ["-c", "/etc/coturn/turnserver.conf"]
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
