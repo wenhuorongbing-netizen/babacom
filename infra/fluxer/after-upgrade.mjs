@@ -37,6 +37,13 @@ for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/
 const release = fs.readFileSync(new URL('easy/windows.txt', import.meta.url), 'utf8')
 say((await get('/easy/windows.txt')).body.toString() === release, '/easy/windows.txt 和仓库里的一样')
 say(createHash('sha256').update((await get('/easy/windows/BabaCom.zip')).body).digest('hex') === release.split('\n')[2], 'Windows 壳的 zip 就是本机构建的那一份')
+// 小程序的文件和 manifest.json 里的哈希对不上就打不开。A Dark Room 的 game/ 不入仓，最容易漏传。
+for (const app of Object.keys(JSON.parse(fs.readFileSync(new URL('easy/apps/list.json', import.meta.url), 'utf8')))) {
+  const manifest = fs.readFileSync(new URL(`easy/apps/${app}/manifest.json`, import.meta.url), 'utf8'), files = Object.entries(JSON.parse(manifest).files), wrong = []
+  if ((await get(`/easy/apps/${app}/manifest.json`)).body.toString() !== manifest) wrong.push('manifest.json')
+  for (const [f, v] of files) if (createHash('sha256').update((await get(`/easy/${f.startsWith('vendor/') ? '' : `apps/${app}/`}${f}`)).body).digest('hex') !== v.split(' ')[0]) wrong.push(f)
+  say(!wrong.length, `小程序 ${app} 的 ${files.length} 个文件${wrong.length ? `，不对的 ${wrong.length} 个：${wrong.slice(0, 5).join(' ')}` : ''}`)
+}
 const relay = await get('/easy/play/')
 say(relay.status === 200 && relay.body.includes('"ok":true'), `小程序的中继 ${relay.status} ${relay.body.toString().slice(0, 80)}`)
 
