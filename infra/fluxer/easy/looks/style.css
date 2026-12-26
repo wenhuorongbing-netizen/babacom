@@ -12,7 +12,7 @@ b { font-weight: 500; }
 #list .talking { height: 64px; }
 .row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 44px; padding: 0 12px 0 8px; border-radius: var(--radius-control); font-size: 13.5px; font-weight: 500; text-align: left; color: var(--text-secondary); cursor: default; }
 .row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mark { margin-left: auto; line-height: 0; color: var(--c, var(--text-secondary)); }
+.mark { margin-left: auto; line-height: 0; color: var(--text-secondary); }
 .pic { position: relative; flex: none; width: var(--s); height: var(--s); }
 .pic > * { width: 100%; height: 100%; border-radius: 50%; }
 .ava .face, .pic > * { display: grid; place-items: center; overflow: hidden; object-fit: cover; font-size: calc(var(--s) * .4); font-weight: 500; color: var(--bg-canvas); }
@@ -25,25 +25,75 @@ b { font-weight: 500; }
 .pick:hover { color: var(--text-primary); background-color: rgba(255, 255, 255, .025); }
 .pick:active > * { scale: .95; transition-duration: 60ms; } /* 只缩里面的东西，底色留给滑动 */
 .pick[aria-pressed=true] { color: var(--accent-titanium); background-color: transparent; }
-.pick small { font: 500 10px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .12em; color: var(--text-secondary); }
+.pick small { font-size: 12px; color: var(--text-secondary); }
+.pick .badge { flex: none; }
+.name { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+.names { display: flex; align-items: center; min-width: 0; }
+/* 名字：每一格用自己的名字写给自己看 */
+#style .pick, #font .pick { flex-direction: column; gap: 2px; padding: 10px 6px 8px; }
+#style .name, #font .name { max-width: 100%; padding: 0 6px; font-size: 18px; line-height: 1.4; font-weight: 600; color: var(--text-primary); }
+.choices > #tag { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+#over .pick { flex-direction: column; gap: 2px; padding: 10px 6px 8px; }
+.choices > #over { grid-template-columns: repeat(2, minmax(0, 180px)); }
+#over .name { padding: 0 6px; font-size: 18px; line-height: 1.4; font-weight: 600; }
+/* 成套的：四样摆成一排。鼠标放上去动一次 */
+#tabs { display: flex; margin-top: 20px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--border-hairline); }
+#tabs .pick { padding: 0 18px; }
+#pack { border-bottom: 1px solid var(--border-hairline); padding: 14px 0 12px; }
+#pack > p { padding: 0 12px 10px; font-size: 13px; }
+#four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#four .pick { flex-direction: column; gap: 4px; padding: 8px 10px 10px; }
+.stand { display: grid; place-items: center; width: 100%; height: 168px; }
+.stand .card { max-width: 204px; margin: 0; }
+.stand .card .pic { --s: 58px; }
+.stand .row { max-width: 230px; background-color: var(--bg-surface-1); }
+.stand .name { padding: 0 4px; font-size: 26px; line-height: 1.5; font-weight: 600; overflow: visible; color: var(--text-primary); }
+/* 颜色 */
+.choices > .inks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+#card .pick { width: 96px; }
+.swatch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13.5px; cursor: pointer; }
+.swatch input { appearance: none; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.swatch input::-webkit-color-swatch-wrapper { padding: 0; }
+.swatch input::-webkit-color-swatch { border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%; }
+.swatch input::-moz-color-swatch { border: 1px solid rgba(255, 255, 255, .16); border-radius: 50%; }
 #frame .pick { flex-direction: column; justify-content: flex-start; gap: 0; padding: 12px 4px 8px; }
 #frame .ava { --s: 40px; margin-bottom: 10px; }
 /* 资料卡：和 Fluxer 里的小卡同样的比例。鼠标放上去，或刚选中时，动一次给人看 */
-#effect .pick { flex-direction: column; justify-content: flex-start; gap: 0; padding: 8px 8px 6px; }
+:is(#effect, #border) .pick { flex-direction: column; justify-content: flex-start; gap: 0; padding: 8px 8px 6px; }
 .card { --background-primary: var(--bg-surface-1); --g: 2.5px !important; position: relative; display: block; overflow: hidden; width: 100%; max-width: 150px; margin-bottom: 6px; aspect-ratio: 3 / 2; border: 1px solid var(--border-hairline); border-top-color: rgba(255, 255, 255, .16); border-radius: 6px; background: var(--background-primary); text-align: left; }
 .card header { display: block; height: auto; padding: 0; border: 0; background: none; }
 .banner { position: relative; display: block; overflow: hidden; aspect-ratio: 20 / 7; background: var(--bg-surface-hover); }
 .banner img { width: 100%; height: 100%; object-fit: cover; }
 .card .pic { position: absolute; z-index: 1; left: 17.7%; top: 49%; width: 28.5%; aspect-ratio: 1; height: auto; --s: 44px; border-radius: 50%; box-shadow: 0 0 0 2px var(--background-primary); transform: translate(-50%, -50%); }
 .card i { position: absolute; left: 5.5%; right: 5.5%; bottom: 5%; overflow: hidden; font-size: 12px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
-#effect .pick:not(:hover, :focus) :is(.card, .banner)::before, #effect .pick:not(:hover, :focus) .banner::after { animation-name: none; }
-#acts { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
-#acts small { font-size: 13px; }
+:is(#effect, #four) .pick:not(:hover, :focus) :is(.card, .banner)::before, :is(#effect, #four) .pick:not(:hover, :focus) .banner::after { animation-name: none; }
+footer { display: flex; align-items: center; gap: 12px; padding: 14px 0; background: var(--bg-canvas); }
+footer small { font-size: 13px; }
+#acts { position: sticky; z-index: 3; bottom: 0; }
+/* 这台设备、社区 */
+#device, #clubs { margin-top: 48px; }
+#look h1 { margin-bottom: 8px; font-size: 15px; }
+.choices > p { grid-column: 2; padding: 6px 0 0 12px; font-size: 12px; }
+#icon .pick { flex-direction: column; padding: 12px 4px 8px; }
+#icon img { border-radius: 11px; }
+#keep { height: 24px; font-size: 12px; color: var(--text-primary); }
+#club { display: flex; flex-wrap: wrap; }
+#club .pick { padding: 0 16px; }
+#mark { display: flex; }
+#mark .pick { width: 40px; }
+.field { display: flex; align-items: center; gap: 12px; }
+.field input { width: 88px; height: 36px; padding: 0 12px; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-surface-1); font: inherit; font-size: 13.5px; color: var(--text-primary); }
+.field small { width: 13em; font-size: 12px; }
+#roles li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 44px; }
+#roles li > span { width: 160px; padding-left: 12px; font-size: 14.5px; } /* 渐变按字的宽度走，所以名字自己不撑开 */
+#roles .pick { display: inline-flex; min-height: 32px; padding: 0 12px; font-size: 13px; }
 @media (max-width: 860px) {
   #me { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 24px 0 28px; }
   #chat { justify-self: center; width: 240px; padding-left: 8px; }
   #list { justify-self: center; }
   .choices { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 0; }
   .choices > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .choices > #effect { grid-template-columns: 1fr 1fr; }
+  .choices > :is(#effect, #border) { grid-template-columns: 1fr 1fr; }
+  #four { grid-template-columns: 1fr 1fr; }
+  .choices > p { grid-column: auto; padding-left: 0; }
 }

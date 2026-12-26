@@ -281,6 +281,8 @@ $('#messages').onscroll = async e => {
 };
 
 // ---------- 一条消息 ----------
+// 名字带上 Fluxer 的记号，looks/all.css 里他自己的名字样式和社区标签就生效
+const signed = (id, words) => { const e = h('span', {}, words); e.dataset.userId = id; e.dataset.flx = 'channel.message-username.easy'; return e; };
 function message(m, before) {
   const out = [], g = open.guild;
   if (!before || new Date(m.timestamp) - new Date(before.timestamp) > 3e5) out.push(h('time', {}, when(m.timestamp, true)));
@@ -292,7 +294,7 @@ function message(m, before) {
   for (const a of m.attachments || []) parts.push(attachment(a, m));
   for (const s of m.stickers || []) parts.push(h('div', { className: 'bubble' }, `[${s.name}]`));
   if (!parts.length) parts.push(h('a', { className: 'bubble', href: `/channels/${g.id}/${m.channel_id}` }, '在完整版里看'));
-  const box = h('article', { className: (mine ? 'mine' : '') + (more ? ' more' : '') }, userFace(m.author.id, g), h('div', {}, !mine && !open.one && h('small', {}, nameOf(m.author.id, g)), ...parts));
+  const box = h('article', { className: (mine ? 'mine' : '') + (more ? ' more' : '') }, userFace(m.author.id, g), h('div', {}, !mine && !open.one && h('small', {}, signed(m.author.id, nameOf(m.author.id, g))), ...parts));
   Object.assign(box.dataset, { messageId: m.id, channelId: m.channel_id }); // 小程序的链接没写房间时，拿这条消息当房间
   return [...out, box];
 }
@@ -594,14 +596,14 @@ function drawCall() {
   $('#people').className = here.size > 6 ? 'many' : '';
   $('#people').replaceChildren(...[...here].map(([id, quiet]) => h('div', {},
     quiet ? marked(faceOf(id), '静音', icon('mic-off')) : loud.has(id) ? marked(faceOf(id), '在说话') : faceOf(id),
-    h('b', {}, id === me.id ? '我' : nameOf(id, g)))));
+    h('b', {}, signed(id, id === me.id ? '我' : nameOf(id, g))))));
   $('#mute').className = muted ? 'on' : '';
   $('#mute').ariaPressed = muted;
   $('#mute use').setAttribute('href', muted ? '#mic-off' : '#mic');
 }
 
 // ---------- 来电 ----------
-let bell, tone;
+let bell, tone, song; // song 是打扮页里选的铃声，放的时候才合成
 const ringer = () => [...rings].find(([, who]) => who.includes(me.id))?.[0];
 function ringing(d) {
   const c = call;
@@ -615,7 +617,7 @@ function ringing(d) {
 }
 function drawRing() {
   const id = !call && ringer(), box = $('#ring'), c = id && privateChat(direct.channels.get(id) || { id });
-  if (!id) { clearInterval(bell); bell = null; return box.close(); }
+  if (!id) { clearInterval(bell); bell = null; song?.stop(); song = null; return box.close(); }
   $('#ring div').replaceChildren(chatFace(c), h('h2', { tabIndex: -1, autofocus: true }, c.name));
   $('#ring .yes').onclick = () => { rings.delete(id); join(direct, id); drawRing(); };
   $('#ring .no').onclick = box.oncancel = () => { rings.delete(id); drawRing(); api('POST', `/channels/${id}/call/stop-ringing`, {}).catch(() => {}); };
@@ -623,8 +625,15 @@ function drawRing() {
   box.showModal();
   player.pause();
   tone ??= new AudioContext();
+  const chosen = localStorage.getItem('ring'), own = Object.hasOwn(tunes, chosen);
+  if (own) tunes[chosen]().then(buffer => {
+    if (!bell || song) return; // 合成好之前已经接了
+    song = new AudioBufferSourceNode(tone, { buffer, loop: true });
+    song.connect(new GainNode(tone, { gain: .5 })).connect(tone.destination);
+    song.start();
+  });
   const once = () => {
-    [660, 880].forEach((frequency, i) => { // 两声短音，三秒一次
+    if (!own) [660, 880].forEach((frequency, i) => { // 两声短音，三秒一次
       const at = tone.currentTime + i * .3, o = new OscillatorNode(tone, { frequency }), v = new GainNode(tone, { gain: 0 });
       v.gain.setTargetAtTime(.25, at, .02); v.gain.setTargetAtTime(0, at + .15, .06);
       o.connect(v).connect(tone.destination); o.start(at); o.stop(at + .6);
@@ -697,9 +706,11 @@ function wear(id, face, person) {
     const kind = getComputedStyle(probe).getPropertyValue('--bb-frame').trim();
     probe.remove();
     worn.set(id, w = {});
-    if (frames[kind]) {
+    if (kind) {
       w.ear = Object.assign(Object.create(voice), { bands: new Float32Array(16), wave: new Float32Array(2048), freq: new Float32Array(1024) });
-      w.face = frame(h('span', { className: 'ava' }, face), kind, 60, w.ear);
+      w.face = h('span', { className: 'ava' }, face);
+      if (frames[kind]) frame(w.face, kind, 60, w.ear);
+      else w.face.dataset.flxUserId = id; // 套系的框画在 all.css 里，认的是用户号，轮到说话时动一次
     }
   }
   if (!w.face) return face;
@@ -718,7 +729,7 @@ function sway(now) {
   if (!call) return;
   const dt = Math.min(.1, (now - last) / 1000);
   last = now;
-  for (const w of worn.values()) w.ear?.read(dt);
+  for (const w of worn.values()) { w.ear?.read(dt); if (w.face?.dataset.flxUserId) w.face.classList.toggle('isSpeaking', w.ear.level > .05); }
   for (const draw of live) draw(dt);
   requestAnimationFrame(sway);
 }

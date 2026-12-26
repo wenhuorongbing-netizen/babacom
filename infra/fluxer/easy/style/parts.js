@@ -63,12 +63,17 @@ function slide(box, on) {
     { duration: 320, easing: 'cubic-bezier(.3, 1.35, .5, 1)', pseudoElement: '::before' });
 }
 
-/* 四款头像框的名字和说明 */
+/* 头像框的名字和说明 */
 const frameNames = {
   pulse: ['声脉冲', 'PULSE', '越响，圈扩得越远'],
   orbit: ['轨微光', 'ORBIT', '越响，光点转得越快'],
   prism: ['棱镜边', 'PRISM', '越响，折射转得越多'],
   dots: ['点阵环', 'DOTS', '越响，亮的点越多'],
+  ticks: ['刻度', 'TICKS', '越响，刻度越长'],
+  gauge: ['仪表', 'GAUGE', '越响，弧走得越高'],
+  eclipse: ['日蚀', 'ECLIPSE', '越响，月牙露得越多'],
+  twin: ['双环', 'TWIN', '越响，外圈散得越开'],
+  gmt: ['昼夜圈', 'GMT', '越响，昼夜转得越多'],
 };
 
 /* 试声台：麦克风、测试声滑块、声纹、分贝。say 是下面写提示的那一行 */
