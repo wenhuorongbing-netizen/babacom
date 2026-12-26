@@ -90,10 +90,14 @@ export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
       let state, now = Infinity, splits = 0, kept, since = 0, checks = 0;
       let past, rules; // 以前各版的规则，第 1 版在 0 号；房间现在用第几版
       const law = () => past[rules - 1] ?? { start, step };
+      function vouch() { // 报上现在的局面
+        kept = { n: view.n, state };
+        port.postMessage({ check: { n: view.n, hash: hash(state) } });
+      }
       function take(m) {
         if (m.room) {
           now = m.now;
-          if (m.from && !('state' in m)) return;
+          if (m.from && !('state' in m)) { if (view.n === now) vouch(); return; } // 中继可能重启过，不记得对过的账
           view.n = m.from;
           rules = m.room.rules;
           state = m.from ? freeze(m.state) : pure(() => law().start({ setup, random: dice(parseInt(m.room.seed.slice(0, 8), 16)) }));
@@ -111,8 +115,7 @@ export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
           if (Date.now() - since > 1000) { since = Date.now(); checks = 0; }
           if (n % (checks < 5 ? 10 : 100) === 0 && n > now - 10 || n === now) {
             checks++;
-            kept = { n, state };
-            port.postMessage({ check: { n, hash: hash(state) } });
+            vouch();
           }
         } else if (m.snap) port.postMessage({ snap: kept }); // 中继要把旧的步压掉，交上刚对过账的局面
         else if (m.here) view.here = m.here;

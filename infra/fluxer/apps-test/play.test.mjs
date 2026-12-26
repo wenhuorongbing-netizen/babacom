@@ -332,10 +332,12 @@ test('写满了的房间：有人进来就压掉，接着能用；对不上的�
   assert.equal(await act(), 409, '两个人说的不一样，不压');
   a.act('还是满的');
   await again(); // 对过的账只在内存里
+  await until(() => a.view.online, '他先连回来'); // 他手里已经是最新的一步，也要再报一次
+  await new Promise(r => setTimeout(r, 700));
   const b = client('alice', 'list', 'main', the, { rest: '/' + id });
   await until(() => fs.statSync(file).size < 1000, '压掉');
   assert.equal(await act(), 200);
-  await until(() => a.view.n > n && b.view.n === a.view.n, '接着用');
+  await until(() => a.view.n > n && b.view?.n === a.view.n, '接着用');
   assert.equal(a.state, b.state);
   a.close(); b.close();
 });
