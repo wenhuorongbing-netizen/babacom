@@ -17,13 +17,15 @@ export const storage = (items, changed) => new Proxy(Object.assign(Object.create
 
 // say 报没存上的原因，不带就是存上了。ask 让人选一份，选了这台的才回来
 export async function saves({ load, save }, say, ask) {
-  let id = crypto.randomUUID(), turn = 0, done = 0, busy, timer;
-  const local = storage((await load()).data?.items, () => { turn++; later(3e3); }); // 攒 3 秒存一次
+  let id = crypto.randomUUID(), turn = 0, done = 0, busy, rush, timer;
+  const calm = () => document.hidden ? 3e4 : 3e3; // 攒多久存一次。藏起来的时候一直在变，也不连着传
+  const local = storage((await load()).data?.items, () => { turn++; later(calm()); });
   const later = ms => { timer ??= setTimeout(go, ms); };
   async function go() {
     timer = clearTimeout(timer);
     if (busy || turn === done) return;
     busy = true;
+    rush = false;
     let wait, now = turn;
     try {
       await save({ id, items: { ...local } });
@@ -41,11 +43,12 @@ export async function saves({ load, save }, say, ask) {
       }
     }
     busy = false;
-    wait ??= document.hidden ? 0 : 3e3;
+    wait ??= rush ? 0 : calm();
     if (turn !== done) wait ? later(wait) : go();
   }
-  document.addEventListener('visibilitychange', () => document.hidden && go());
-  for (const e of ['beforeunload', 'pagehide']) addEventListener(e, go); // 等到 pagehide，外壳已经没了
+  const hurry = () => { rush = busy; go(); }; // 正在存的话，存完马上再存一次
+  document.addEventListener('visibilitychange', hurry);
+  for (const e of ['beforeunload', 'pagehide']) addEventListener(e, hurry); // 等到 pagehide，外壳已经没了
   return local;
 }
 
@@ -58,26 +61,47 @@ export const finder = (urls, home, root) => (url, from = '') => {
 };
 export const restyle = (css, at) => css.replace(/url\(\s*(["']?)(.*?)\1\s*\)/g, (_, q, url) => `url(${q}${at(url)}${q})`);
 
-export async function run(page) {
-  const { urls, port } = boot, root = page.replace(/[^/]*$/, ''), at = finder(urls, new URL('.', location).href, root);
+// note 给存档写一句说明，两台设备接不上时让人看着选
+export async function run(page, { note } = {}) {
+  const { urls, later } = boot, root = page.replace(/[^/]*$/, ''), LATE = 'later:'; // 还没下的，网址先写成 later:名字
+  const all = { ...urls, ...Object.fromEntries(later.map(n => [n, LATE + n])) }, at = finder(all, new URL('.', location).href, root);
+  const late = url => String(url).startsWith(LATE), bring = async url => all[url = url.slice(LATE.length)] = await app.file(url);
   const own = Object.defineProperty, get = fetch, read = async name => (await get(urls[name])).text();
   const sheets = {}, fresh = [], mark = new Comment();
-  let chosen, state = 'loading';
-  port.addEventListener('message', ({ data }) => data.picked && chosen());
-  own(self, 'localStorage', { value: await saves(app, unsaved => port.postMessage({ unsaved }), ({ data, at }, local) => new Promise(ok => {
-    chosen = ok;
-    port.postMessage({ pick: [local, data.items].map(i => new Blob([JSON.stringify(i)]).size), at });
-  })) });
+  const side = items => {
+    let said;
+    try { said = note?.({ ...items }); } catch {} // 说不出就只写大小
+    return { size: new Blob([JSON.stringify(items)]).size, note: typeof said === 'string' ? said : undefined };
+  };
+  let state = 'loading';
+  own(self, 'localStorage', { value: await saves(app, app.unsaved, ({ data, at }, local) => app.pick(side(local), side(data.items), at)) });
   document.querySelector('style').remove(); // 我们的样式不能碰游戏
-  port.postMessage({ reopen: true }); // 游戏会重新加载自己，外壳就重开一次
+  app.reopen(); // 游戏会重新加载自己
   for (const name in urls) if (name.endsWith('.css')) sheets[urls[name]] = restyle(await read(name), url => at(url, name.slice(root.length)));
 
   // 谁要文件，都换成包里的
-  const { setAttribute } = Element.prototype, Sound = Audio;
-  Element.prototype.setAttribute = function (k, v) { setAttribute.call(this, k, k === 'src' ? at(v) : v); };
+  const { setAttribute } = Element.prototype, Sound = Audio, waits = new WeakMap(); // 谁在等哪个文件
+  async function src(e, v) {
+    let url = at(v);
+    waits.set(e, url);
+    if (late(url)) {
+      if (e.play || !e.src.startsWith('blob:')) e.removeAttribute('src'); // 图片换图时，新的没到先留着旧的
+      e.load?.();
+      const got = await bring(url).catch(() => v);
+      if (waits.get(e) !== url) return; // 等的时候又换了
+      url = got;
+    }
+    waits.delete(e);
+    setAttribute.call(e, 'src', url);
+    const p = e.parentNode;
+    if (e.matches('source') && p?.networkState === 3) { const { paused } = p; p.load(); paused || p.play(); }
+  }
+  Element.prototype.setAttribute = function (k, v) { k === 'src' ? src(this, v) : setAttribute.call(this, k, v); };
+  const done = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete').get;
+  own(HTMLImageElement.prototype, 'complete', { get() { return !waits.has(this) && done.call(this); } });
   for (const n of ['Image', 'Script', 'Media', 'Source']) own(self[`HTML${n}Element`].prototype, 'src', { set(v) { this.setAttribute('src', v); } });
-  self.Audio = function (...a) { return new Sound(...a.map(url => at(url))); };
-  self.fetch = (what, how) => get(at(what.url ?? what), how);
+  self.Audio = function (...a) { const e = new Sound(); if (a.length) e.src = a[0]; return e; };
+  self.fetch = async (what, how) => { const url = at(what.url ?? what); return get(late(url) ? await bring(url) : url, how); };
   const give = (e, old) => { for (const a of old.attributes) e.setAttribute(a.name, a.value); return e; };
   const tidy = top => {
     for (const e of top.querySelectorAll('[src], link')) {

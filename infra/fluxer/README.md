@@ -187,7 +187,7 @@ Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的
 
 点消息里的链接，就在当前网页上打开，不跳走。每个人各跑一份同样的代码，只同步操作：中继给每一步编号，大家按号重放。看的人和玩的人收到的一样，但只有坐下的人能动。
 
-**写一个。** 在 `easy/apps/<名字>/` 里放文件和 `manifest.json`（照着 `chess/` 抄），改完跑 `node apps-pack.mjs`，它填 `files` 里的哈希和 `list.json`。
+**写一个。** 在 `easy/apps/<名字>/` 里放文件和 `manifest.json`（照着 `chess/` 抄），改完跑 `node apps-pack.mjs`，它填 `list.json` 和 `files` 里每个文件的哈希、字节数。
 
 | 清单里 | 意思 |
 |---|---|
@@ -195,6 +195,7 @@ Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的
 | `kind` | `room` 多人；`solo` 单人，没有房间；`panel` 面板，现在和 `room` 一样，还没有自己的版式 |
 | `entry`、`style` | 入口的 JS；样式，可以不写 |
 | `choices` | 玩法 → 显示的名字，每个是一个入口 |
+| `later` | 只有 `solo` 能用。文件名的几个开头，如 `["game/img/", "game/sound/"]`：这些文件打开以后才下。代码、字体、样式和样式里用到的图不受影响，总是先下 |
 | `rules` | 规则的版本，`solo` 不用写。**同样的操作会算出不同局面，或者局面的样子变了，就必须加 1**，并写 `old` |
 | `old` | 以前各版的规则，如 `["old/1.js"]`，第 1 版在最前面，少一份 `apps-pack.mjs` 会报错。旧房间靠它接着用 |
 | `seats` | 有几个座位，从 0 号数起。写了以后，没坐下的人发的操作中继不收。不写就是谁都能动 |
@@ -207,6 +208,7 @@ Fluxer 每次打私聊电话都弹窗问要不要用 P2P，没有记住选择的
 import app from 'sdk'                         // 自己的文件写 'app/rules.js'，共用的库写 'app/vendor/chess.js'
 app.me; app.kind; app.setup                   // 我 {id, name}；样子；哪个玩法
 app.url('piece.svg')                          // 包里一个文件的网址
+await app.file('img/map.png')                 // 清单里写了 later 的，下好了给网址
 const { data, at, now } = await app.load()    // 存档，每人每个小程序一份，各玩法共用。at 是上次存的时间，now 是现在，都是服务器的钟
 await app.save(data)                          // 存不上会抛错；status 是 409 表示另一台设备先存了，要重新 load
 const act = app.room({
@@ -215,6 +217,14 @@ const act = app.room({
 }, (局面, { n, here, online, waiting }) => {})  // 局面变了就画。here 是在场的人，waiting 是我发了还没记下的
 act({ from: 'e2', to: 'e4' })                 // 走一步。中继只管坐没坐下，轮到谁、能不能走，由 step 按 by 判断
 act.sit(0); act.stand()                       // 坐下、起身。成了就是一步，step 收到 sit 是座位号或 null，没有 do；这时座位已经定了，不能不认
+```
+
+**单人的还有三句，** `webgame.js` 已经替游戏说了。参数不对，`sdk.js` 抛 `TypeError`；外壳会再查一遍，内容不对、或者说话的不是单人小程序，就当没听见，`pick` 会抛错：
+
+```js
+app.unsaved(status)                           // 没存上，status 是 save 抛的那个。外壳一直写着原因；不带参数是存上了，收起来
+await app.pick({ size, note }, { size, note }, at)  // 两台设备都存了，弹框让人选：这台的，另一台的。size 是字节数，note 是一句说明，可以不写，只显示一行 40 个字；at 是另一台存的时间。选了这台的才回来，选另一台的会重新打开
+app.reopen()                                  // 说一声自己会重新加载。没说过就加载第二次，外壳当成它想跳走，会关掉它
 ```
 
 **规则要守的：** `step` 是纯函数，局面能转成 JSON，转一圈回来还是一样。随机用 `random()`，时间用 `at`；里面调 `Date.now()`、`Math.random()` 会抛错。不要改传进来的局面，它是冻住的。`Math.sin` 这类函数和按语言排序，各浏览器结果可能不同，也别用。每 10 步对一次局面的哈希（走得飞快时每 100 步），玩的人之间对不上，先都从头重算，还不对就告诉大家；看的人和玩的人对不上，只有他自己重算。操作对房间里的人都是公开的，所以暂时做不了要藏牌的游戏。
@@ -226,11 +236,17 @@ import { run } from 'app/vendor/webgame.js'
 await run('game/index.html')
 ```
 
-再跑 `node apps-pack.mjs`。照着 `apps-test/idle/` 抄。脚本按网页里的顺序执行，图片、样式、声音和 `fetch` 都换成包里的文件，外面的网址加载不到，会跳过。游戏写进 `localStorage` 的东西攒 3 秒存到服务器，隐藏或关掉时马上存；没存上、或者另一台设备也在玩，外壳会说。
+再跑 `node apps-pack.mjs`。照着 `apps-test/idle/` 抄。脚本按网页里的顺序执行，图片、样式、声音和 `fetch` 都换成包里的文件，外面的网址加载不到，会跳过。游戏写进 `localStorage` 的东西攒 3 秒存到服务器，隐藏或关掉的那一下马上存，隐藏着的时候 30 秒存一次；没存上、或者另一台设备也在玩，外壳会说。
+
+两台设备的进度接不上时，框里写着两份各多大、什么时候存的。想让人看得懂，就给一句说明，`items` 是那一份 `localStorage` 的内容；出错或不是字符串就当没写：
+
+```js
+await run('game/index.html', { note: items => `第 ${JSON.parse(items.save).day} 天` })
+```
+
+**包大的话写 `later`。** 不写就是全部下完才开始。写了的文件游戏要到哪个先下哪个，其余的在后台接着下，下次就都在浏览器里；开了省流量的只下要到的。没下到之前图是空的，声音等到了再响。直接写 `"later": ["game/"]` 就行，拿不准的只有一种：游戏等图全部到了才开始，那写不写一样慢。打开时 20 秒没有一点进展才算失败，慢不算。改了一个文件，下次只重新下那一个。
 
 不管的有：`XMLHttpRequest`、Web Worker、`sessionStorage`、样式里的 `@import`、写在 `style="…"` 里的 `url()`、文件名里的 `#`、`?`、`%`。`eval` 和 `new Function` 被沙箱拦着，不能放开。
-
-适配层还直接对外壳说三句话，走的是 `boot.port`，不在上面的接口里，别的小程序先不要用：`{ unsaved }` 是没存上的原因，`{ pick, at }` 让人在两份进度里选一份（外壳回 `{ picked }`），`{ reopen }` 是说它会自己重新加载。
 
 **座位：** 先到先得，一人一个，记的是人，掉线、关掉、中继重启后回来都还坐着。不收的操作不进房间，也不占大小，只有发的人看到原因：没坐下是 428，座位坐不了是 423。
 

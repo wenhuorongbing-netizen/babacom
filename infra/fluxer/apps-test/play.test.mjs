@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-const { join, serve } = await import('../easy/apps/link.js');
+const { serve } = await import('../easy/apps/link.js'), { join } = await import('../easy/apps/room.js');
 const { connect, hash } = await import('sdk');
 const rules = await import('../easy/apps/chess/rules.js');
 
