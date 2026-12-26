@@ -563,6 +563,20 @@ test('硬盘满了，换过规则的房间也打得开', async () => {
     assert.equal(r.status, 200);
   } finally { fs.writeFileSync(file, was); await again(); }
 });
+test('写不进、清单坏了，日志里有原因', async () => {
+  const room = 'room/list/main/100000000000000001-dir', file = path.join(box, 'data', 'rooms', 'list~main~100000000000000001-dir'), said = logs.length;
+  const step = async what => (await call(what, 'token-of-user33', 'POST', { id: crypto.randomUUID(), do: 1 })).status;
+  assert.equal(await step(room), 200);
+  fs.rmSync(file);
+  fs.mkdirSync(file);
+  assert.equal(await step(room), 507);
+  fs.rmdirSync(file);
+  const manifest = path.join(box, 'apps', 'list', 'manifest.json'), was = fs.readFileSync(manifest, 'utf8');
+  fs.writeFileSync(manifest, '{');
+  try { assert.equal(await step('room/list/main/100000000000000001-bad'), 500); } finally { fs.writeFileSync(manifest, was); }
+  await until(() => /EISDIR[^]*JSON/.test(logs.slice(said)), '日志');
+  await again();
+});
 test('删房间：只有开的人能删，在里面的人马上知道，地方还给他，旧链接不会再长出一间', async t => {
   const at = '100000000000000001-gone', what = 'room/table/main/' + at, rest = '/' + at, file = path.join(box, 'data', 'rooms', 'table~main~' + at);
   const del = async (who, where = what) => (await call(where, who && 'token-of-' + who, 'DELETE')).status, own = async who => JSON.parse((await call('rooms', 'token-of-' + who)).value);

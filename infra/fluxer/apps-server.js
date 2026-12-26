@@ -101,7 +101,7 @@ for (const d of [ROOMS, SAVES]) for (const f of fs.readdirSync(d)) {
 }
 
 function manifest(app) {
-  try { return JSON.parse(fs.readFileSync(path.join(APPS, app, 'manifest.json'), 'utf8')); } catch { throw new No(404); }
+  try { return JSON.parse(fs.readFileSync(path.join(APPS, app, 'manifest.json'), 'utf8')); } catch (e) { throw e.code === 'ENOENT' ? new No(404) : e; }
 }
 const rooms = new Map();
 function room(app, setup, id) {
@@ -171,6 +171,7 @@ function put(r, what) {
   tell(r, line);
   return o.n;
 }
+const unwritten = e => { console.error('写不进', e.message); return new No(507); }; // 不一定是满了，原因看日志
 // 加到文件后面，头一次带上房间那一行。写一半失败就退回原样
 function write(r, line, by, unchecked) {
   const first = !r.size, text = first ? r.head + '\n' + line : line, size = Buffer.byteLength(text), more = first ? size + BLOCK : size;
@@ -178,7 +179,7 @@ function write(r, line, by, unchecked) {
     if (r.size + size > LOG) throw new No(409);
     fits(by === r.by && r.by, more); // 开房间的人占满了，只拦他，别人在这里照常
   }
-  try { fs.appendFileSync(r.file, text); } catch { try { fs.truncateSync(r.file, r.size); } catch {} throw new No(507); }
+  try { fs.appendFileSync(r.file, text); } catch (e) { try { fs.truncateSync(r.file, r.size); } catch {} throw unwritten(e); }
   r.size += size;
   grow(r.by, more, first && r.key);
 }
@@ -237,7 +238,7 @@ function shrink(r, { n, state }) {
   const whole = [JSON.stringify({ ...JSON.parse(r.head), rules: old.rules }), JSON.stringify({ snap }), JSON.stringify(state), ...text.split('\n').slice(r.skip + n - r.base)].join('\n');
   const size = Buffer.byteLength(whole);
   if (size >= r.size) throw new No(413); // 局面比那些步还大，压了也没用
-  try { fs.writeFileSync(r.file + '.new', whole); fs.renameSync(r.file + '.new', r.file); } catch { throw new No(507); }
+  try { fs.writeFileSync(r.file + '.new', whole); fs.renameSync(r.file + '.new', r.file); } catch (e) { throw unwritten(e); }
   grow(r.by, size - r.size);
   Object.assign(r, read(whole));
 }

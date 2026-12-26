@@ -9,7 +9,7 @@ import * as names from './easy/looks/names.js'
 
 const disk = new Map()
 globalThis.fakeFs = {
-  readFileSync(path) { if (path.endsWith('looks.css')) return '/* looks.css */'; if (!disk.has(path)) throw new Error('没有 ' + path); return disk.get(path) },
+  readFileSync(path) { if (path.endsWith('looks.css')) return '/* looks.css */'; if (!disk.has(path)) throw Object.assign(new Error('没有 ' + path), { code: 'ENOENT' }); return disk.get(path) },
   writeFileSync: (path, text) => disk.set(path, text),
   renameSync(a, b) { disk.set(b, disk.get(a)); disk.delete(a) },
   readdirSync: dir => [...disk.keys()].filter(p => p.startsWith(dir)).map(p => p.slice(dir.length)),
@@ -38,7 +38,7 @@ async function send(who, handler, { method = 'GET', body, args = {}, custom = '@
       if (!who) return { status: 401, responseText: '', headersOut: {} }
       return answer(path === '/easy/looks/me' ? { id: who } : joined[who])
     },
-    return(status, text) { Object.assign(out, { status, text }) },
+    return(status, text) { Object.assign(out, { status, text }) }, error() {},
   })
   return out
 }
@@ -112,6 +112,17 @@ test('就算坏数据已经在磁盘上，样式里也不出现', async () => {
   for (const name of ['EVIL.json', '1"]{EVIL}.json', 'gEVIL.json', `${JIA}.json.new`]) disk.set('/looks/' + name, JSON.stringify(full(1)))
   disk.set(`/looks/${YI}.json`, '不是 JSON EVIL')
   assert.equal((await send(null, 'all')).text, '@import "looks.css";\n')
+})
+
+test('读不出来的文件不当成没有，不然一存就把原来的盖掉', async () => {
+  disk.clear()
+  assert.deepEqual(await send(JIA, 'mine'), { status: 200, text: '{}' })
+  for (const [name, handler] of [[`${JIA}.json`, 'mine'], [`g${GUILD}.json`, 'guilds']]) {
+    disk.set('/looks/' + name, '{"tag":')
+    await assert.rejects(send(JIA, handler), SyntaxError)
+  }
+  await assert.rejects(putGuild(JIA, fullGuild), SyntaxError)
+  assert.equal(disk.get(`/looks/g${GUILD}.json`), '{"tag":')
 })
 
 test('多出来的字段不存，原型上的名字不算选项', async () => {

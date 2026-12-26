@@ -9,7 +9,10 @@ import neon from 'sets/neon.js';
 import dossier from 'sets/dossier.js';
 Object.entries({ sakura, astral, neon, dossier }).forEach(([k, make]) => add(k, make));
 const dir = '/looks/';
-const read = (name, sift = clean) => { try { return sift(JSON.parse(fs.readFileSync(dir + name, 'utf8'))); } catch { return {}; } };
+// 只有还没存过才算空的。读不出来就报错，不然他一存，原来的就盖掉了
+function read(name, sift = clean) {
+  try { return sift(JSON.parse(fs.readFileSync(dir + name, 'utf8'))); } catch (e) { if (e.code !== 'ENOENT') throw e; return {}; }
+}
 const files = shape => fs.readdirSync(dir).filter(name => shape.test(name));
 
 // 读旧文件时，不认识的选项跳过；有人交上来时，直接拒绝
@@ -68,11 +71,19 @@ async function guilds(r) {
   r.return(204);
 }
 
-const everyone = () => css(files(/^\d+\.json$/).map(name => [name.slice(0, -5), read(name)]), files(/^g\d+\.json$/).map(name => [name.slice(1, -5), read(name, cleanGuild)]));
+// 一个人的文件坏了，不能让大家都没有样式
+function everyone(r) {
+  const each = (shape, from, sift) => files(shape).map(name => {
+    let look = {};
+    try { look = read(name, sift); } catch (e) { r.error(`${name} 读不出来：${e.message}`); }
+    return [name.slice(from, -5), look];
+  });
+  return css(each(/^\d+\.json$/, 0, clean), each(/^g\d+\.json$/, 1, cleanGuild));
+}
 
 function all(r) {
   r.headersOut['Cache-Control'] = 'no-cache';
-  r.return(200, `@import "looks.css";\n${everyone()}`);
+  r.return(200, `@import "looks.css";\n${everyone(r)}`);
 }
 
 // Windows 应用会删掉样式里的 @import。所以在 Fluxer 的公开信息里，把那一行换成样式本身。
@@ -85,7 +96,7 @@ async function discovery(r) {
     // Host 是请求方写的，只认像域名的；别的就留着相对网址
     const host = r.headersIn.Host || '', site = /^[\w.-]+(:\d+)?$/.test(host) ? `https://${host}` : '';
     brand.custom_css = brand.custom_css.replace('@import url("/easy/looks/all.css");', () =>
-      `${fs.readFileSync('/usr/share/nginx/html/easy/looks/looks.css', 'utf8')}\n${everyone().replaceAll('url("/easy/', `url("${site}/easy/`)}`);
+      `${fs.readFileSync('/usr/share/nginx/html/easy/looks/looks.css', 'utf8')}\n${everyone(r).replaceAll('url("/easy/', `url("${site}/easy/`)}`);
     body = JSON.stringify(info);
   } catch {}
   // 内容变了，Fluxer 给的 ETag 和日期就不能再用

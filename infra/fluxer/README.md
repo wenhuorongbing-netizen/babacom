@@ -227,7 +227,7 @@ cp -a looks /opt/nch/Web/deploy/nginx.conf $B/
    docker compose -f compose.yaml -f compose.override.yaml restart easy
    ```
 
-3. 旧版还没有小程序或 Discord 登录的，删掉它们的容器：`docker compose -f compose.yaml -f compose.override.yaml rm -sf apps login`，存档不会动。只停不删，`check.sh` 会一直报。旧版也有的不要停，把 `apps-server.js`、`login.conf`、`login-server.js` 也解出来，再重启这两个容器。
+3. 旧版还没有小程序或 Discord 登录的，删掉它们的容器：`docker compose -f compose.yaml -f compose.override.yaml rm -sf apps login`，存档不会动。退回期间 `check.sh` 会一直报它们没有运行，升回来就好。旧版也有的不要停，把 `apps-server.js`、`login.conf`、`login-server.js` 也解出来，再重启这两个容器。
 4. 在旧版那个提交上执行 `node after-upgrade.mjs https://app.beidi.games`，再登录发一条消息。到这里就退完了。
 5. 问题出在 `compose.override.yaml` 才做这一步：`tar -xf $B/files.tar compose.override.yaml`，再 `up -d`。Fluxer 会重启，网站断十几秒。
 

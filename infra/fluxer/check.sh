@@ -63,7 +63,6 @@ for name in coturn easy apps login; do
     [ "$name" != login ] || grep -q '^FLUXER_SSO_ENABLED=true' "$DIR/login.env" 2>/dev/null || continue
     state=$(dock inspect -f '{{.State.Status}}' "fluxer-trial-$name-1")
     if [ "$state" = running ]; then ok "$name 容器在运行"
-    elif [ -z "$state" ] && [ "$name" != coturn ]; then ok "没有 $name 容器，不查" # 旧版没有我们自己的这三个
     else warn "$name 容器没有运行：${state:-查不到}"; fi
 done
 
