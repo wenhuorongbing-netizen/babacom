@@ -1,0 +1,22 @@
+/* 音效板。颜色和字号在 ../base.css，版式在 ../wide.css。 */
+#room { color: var(--sub); min-height: 1.45em }
+fieldset { min-width: 0; margin: 40px 0 24px; padding: 0; border: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 24px 56px }
+fieldset > div { max-width: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 24px }
+/* 声音的名字就是按钮。放的时候下面走一条金线 */
+.word { max-width: 100%; padding: 4px 0 12px; font-size: clamp(48px, 9vw, 112px); font-weight: 600; line-height: 1.1; letter-spacing: -.02em; text-align: left; overflow-wrap: anywhere; background: linear-gradient(var(--gold), var(--gold)) 0 100% / 0 6px no-repeat }
+fieldset .text { font-size: 24px }
+.editing { flex-direction: column; gap: 0 }
+.editing > div { width: 100%; padding: 8px 0; border-bottom: var(--hair) }
+.editing > div:last-child { border: 0 }
+.editing .word { flex: 1 1 280px; font-size: 48px }
+
+ul { margin: 0; padding: 0; list-style: none }
+#more li { display: flex; justify-content: space-between; align-items: baseline; border-bottom: var(--hair) }
+#more li .word { font-size: 32px; padding: 12px 0 }
+#more .text { font-size: 24px }
+#more footer { display: flex; justify-content: space-between; margin-top: 16px }
+#cut { width: 100% }
+#cut label { font-size: 20px; font-weight: 400; color: var(--sub) }
+[type=range] { min-height: 48px; border: 0; accent-color: var(--gold) }
+@media (prefers-reduced-motion: no-preference) { .word:active:not(:disabled) { transform: translateY(2px) } }
+@media (max-width: 700px) { fieldset { flex-direction: column; gap: 8px } .editing .word { flex-basis: 100% } }
