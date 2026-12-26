@@ -1,7 +1,7 @@
 # BabaCom：我们自己的 Discord
 
-BabaCom 是给分布在中国大陆和欧洲的一群朋友用的 Discord 式聊天和语音应用：网页或 Windows 应用，朋友用链接注册，自己建服务器，用身份组管权限，文字聊天、语音开黑、共享游戏画面。
-本仓库放产品要求、决策、协作规则和服务器部署文件。客户端代码在 [Element fork 的 `babacom/main`](https://github.com/wenhuorongbing-netizen/babacom-element-web/tree/babacom/main)。
+BabaCom 是给分布在中国大陆和欧洲的一群朋友用的 Discord 式聊天和语音应用：网页或 Windows 应用，朋友用链接注册，自己建社区，用身份组管权限，文字聊天、语音开黑、共享游戏画面。
+本仓库放产品要求、决策、协作规则和服务器部署文件。聊天软件用官方 [Fluxer](https://github.com/fluxerapp/fluxer)，不改源码；我们自己做的几个网页在 `infra/fluxer/easy/`。
 
 ## 从这里读
 
@@ -10,9 +10,9 @@ BabaCom 是给分布在中国大陆和欧洲的一群朋友用的 Discord 式聊
 | 产品做什么、先后顺序、怎样算做好（含验收标准） | [PRD](docs/PRD.md) |
 | 已经定了什么，什么时候定的 | [DECISIONS](docs/DECISIONS.md) |
 | 还没决定做的点子 | [IDEAS](docs/IDEAS.md) |
-| 部署、升级、备份、恢复、回滚服务器 | [部署说明](infra/alpha/README.md) |
+| 部署、升级、备份、恢复、回滚服务器 | [部署说明](infra/fluxer/README.md) |
 | 怎么改这个仓库 | [AGENTS.md](AGENTS.md) |
-| 客户端的主题和设计规则 | fork 的 `CLAUDE.md` 和 `docs/babacom-themes/` |
+| 旧版（Element 和 Matrix，已停用）的服务器 | [旧版部署说明](infra/alpha/README.md) |
 | 实时进度 | [Issues](https://github.com/wenhuorongbing-netizen/babacom/issues) 和[里程碑](https://github.com/wenhuorongbing-netizen/babacom/milestones) |
 
 旧的范围文档、迁移规格、门禁、旧原型规格和 24 个模块清单已归档，用 git 标签 `archive/2026-12-docs` 查看。
