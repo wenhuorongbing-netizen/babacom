@@ -1,13 +1,21 @@
 // 用 Discord 登录，由 login 容器里的 nginx 运行（见 login.conf）。
-// Fluxer 见到新的人就建账号，不管注册开没开，所以“谁能进”只在这里把关：
-// 必须在 DISCORD_GUILD_ID 这个 Discord 服务器里、通过了那里的入群验证，并且 Discord 邮箱验证过。
-// 邮箱和 Discord 的令牌用完就丢，不传给 Fluxer，也不写日志。
+// 这里只回答“这是哪个 Discord 账号”，不管谁能进：没关联过的由 Fluxer 拒绝，靠 compose.override.yaml 里的 FLUXER_SSO_AUTO_PROVISION=false。
+// 只向 Discord 要用户号。Discord 的令牌用完就丢，不传给 Fluxer，也不写日志。
 import qs from 'querystring';
 
 const env = process.env;
 const issuer = env.FLUXER_SSO_ISSUER, client = env.FLUXER_SSO_CLIENT_ID, secret = env.FLUXER_SSO_CLIENT_SECRET;
-const guild = env.DISCORD_GUILD_ID;
-const ready = /^https:\/\/[^/]+\/oidc$/.test(issuer) && client && secret && env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET && /^\d{17,20}$/.test(guild);
+// login.env 里每一项该长什么样。不对的只往外报名字，不报值：after-upgrade.mjs 靠它说清是哪一项。
+const filled = /^(?!CHANGE_ME$)./;
+const rules = {
+  DISCORD_CLIENT_ID: /^\d{17,20}$/, DISCORD_CLIENT_SECRET: filled,
+  FLUXER_SSO_ENABLED: /^(true|false)$/, FLUXER_SSO_ISSUER: /^https:\/\/[^/]+\/oidc$/,
+  FLUXER_SSO_CLIENT_ID: filled, FLUXER_SSO_CLIENT_SECRET: filled, FLUXER_SSO_ALLOW_PRIVATE_ADDRESSES: /^true$/,
+};
+const names = Object.keys(rules);
+const wrong = names.filter(name => !rules[name].test(env[name] || ''));
+const off = env.FLUXER_SSO_ENABLED === 'false' || names.every(name => !env[name]); // 关掉了，或者没有 login.env
+const ready = !off && !wrong.length;
 const site = ready && issuer.slice(0, -'/oidc'.length);
 const back = `${site}/auth/sso/callback`; // Fluxer 固定的回调地址
 
@@ -69,7 +77,7 @@ function discovery(r) {
     id_token_signing_alg_values_supported: ['ES256'],
     token_endpoint_auth_methods_supported: ['client_secret_post'],
     code_challenge_methods_supported: ['S256'],
-    scopes_supported: ['openid', 'profile'],
+    scopes_supported: ['openid'],
   });
 }
 
@@ -93,7 +101,7 @@ function authorize(r) {
     client_id: env.DISCORD_CLIENT_ID,
     redirect_uri: `${issuer}/discord`,
     response_type: 'code',
-    scope: 'identify email guilds.members.read', // Discord 只在有 email 时才说邮箱验证过没有
+    scope: 'identify',
     state: id,
     prompt: 'none', // 同意过一次，以后不再问
   });
@@ -101,10 +109,12 @@ function authorize(r) {
 
 async function ask(path, options) {
   const answer = await ngx.fetch(`https://discord.com/api/v10${path}`, options);
-  return { status: answer.status, body: answer.status === 200 ? await answer.json() : null };
+  const body = await answer.json().catch(() => ({}));
+  if (answer.status !== 200) throw { status: answer.status, error: body.error };
+  return body;
 }
 
-// 第二步：Discord 把人送回来，查清楚是谁、能不能进，再送回 Fluxer。
+// 第二步：Discord 把人送回来，查清楚是谁，再送回 Fluxer。
 async function discord(r) {
   const { state: id, code } = r.args;
   const cookies = (r.headersIn.Cookie || '').split(/;\s*/);
@@ -112,7 +122,7 @@ async function discord(r) {
   if (!login) return page(r, 400, '登录过期了', '请从登录页重新点一次。');
   if (typeof code !== 'string') return go(r, back, { error: 'access_denied', state: login.state }); // 在 Discord 点了取消
 
-  let me, member;
+  let me;
   try {
     const token = await ask('/oauth2/token', {
       method: 'POST',
@@ -125,22 +135,19 @@ async function discord(r) {
         redirect_uri: `${issuer}/discord`,
       }),
     });
-    const headers = { Authorization: `Bearer ${token.body.access_token}` };
-    me = (await ask('/users/@me', { headers })).body;
+    me = await ask('/users/@me', { headers: { Authorization: `Bearer ${token.access_token}` } });
     if (!/^\d{17,20}$/.test(me.id)) throw new Error('no user');
-    member = await ask(`/users/@me/guilds/${guild}/member`, { headers });
-    if (member.status !== 200 && member.status !== 404) throw new Error('no answer');
-  } catch {
+  } catch (e) {
+    if (e.error === 'invalid_grant') return page(r, 400, '登录码过期了', '请从登录页重新点一次。');
+    // Discord 不认我们的应用或密钥，等多久都没用，所以不说“等一会儿”。
+    if (e.status === 400 || e.status === 401) return page(r, 500, 'Discord 登录没有设好', '不是你的问题。请先用用户名和密码登录，再告诉管理员。');
     return page(r, 502, '暂时连不上 Discord', '等一会儿再试，或者用用户名和密码登录。');
   }
-  // pending：进了服务器，但还没通过入群验证
-  if (member.status !== 200 || member.body.pending) return page(r, 403, '这个 Discord 账号还没被邀请', '先加入我们的 Discord 服务器，并通过那里的入群验证，再回来登录。');
-  if (me.verified !== true) return page(r, 403, '先验证 Discord 邮箱', '在 Discord 的设置里验证邮箱，再回来登录。');
 
   const pass = random();
   logins.set(`out:${pass}`, JSON.stringify({
     code_challenge: login.code_challenge,
-    claims: { sub: `discord:${me.id}`, nonce: login.nonce, name: me.global_name || me.username, preferred_username: me.username },
+    claims: { sub: `discord:${me.id}`, nonce: login.nonce },
   }), 60000);
   go(r, back, { code: pass, state: login.state });
 }
@@ -165,6 +172,6 @@ async function token(r) {
   json(r, 200, { access_token: random(), token_type: 'Bearer', expires_in: 300, id_token: `${text}.${b64(signature)}` });
 }
 
-// 没配好就当这个服务不存在。
-const only = run => r => ready ? run(r) : r.return(404);
+// 没配好或关掉了就不提供登录，只说哪几项不对。
+const only = run => r => ready ? run(r) : json(r, 404, { off, wrong });
 export default { discovery: only(discovery), jwks: only(jwks), authorize: only(authorize), discord: only(discord), token: only(token) };

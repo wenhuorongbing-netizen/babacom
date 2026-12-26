@@ -1,0 +1,355 @@
+@import url("/easy/looks/all.css");
+/* BabaCom: sign-in pages, then the main interface. Admin panel > Public App Identity > Custom CSS.
+   The colours are those of ../easy/style/tokens.css. */
+
+/* ---- Sign-in pages ---- */
+/* The dark colours of /easy/ on one flat sheet. Fluxer draws these pages dark for everyone. */
+html.auth-page {
+	--background-secondary: #090a0c;
+	--form-surface-background: #17191e;
+	--background-modifier-accent: #1e2128;
+	--text-primary: #f3f4f6;
+	--text-secondary: #e5e7eb;
+	--text-tertiary: #8b909a;
+	--text-link: #f3f4f6;
+	--focus-primary: #c8a96e;
+}
+/* The placeholder before the app has loaded: the same plain sheet */
+html #fluxer-boot-shell.fluxer-boot-auth[data-mobile] {
+	background: #090a0c;
+}
+.fluxer-boot-auth :is(.fluxer-boot-auth-card, .fluxer-boot-auth-mmain) {
+	visibility: hidden;
+}
+/* No starry sky */
+html.auth-page,
+html.auth-page body,
+.auth-page [class*="AuthLayout.module__"]:is([class*="scrollerWrapper"], [class*="__container"], [class*="characterBackground"], [class*="mobileContainer"], [class*="formSide"]) {
+	background: var(--background-secondary);
+}
+.auth-page [class*="AuthLayout.module__"]::before,
+.auth-page [class*="AuthLayout.module__"]::after {
+	content: none;
+}
+/* One quiet card: a hairline, and a slightly lighter edge on top */
+.auth-page flx-auth-card-surface {
+	border: 1px solid rgb(255 255 255 / 0.06);
+	border-top-color: rgb(255 255 255 / 0.16);
+	border-radius: 0.75rem;
+	background: #101114;
+	box-shadow: none;
+}
+.auth-page flx-auth-card-surface [class*="AuthLayout.module__"][class] {
+	background: transparent;
+}
+/* Everything starts at the left edge */
+.auth-page [class*="AuthBrandPanel.module__brand"],
+.auth-page [class*="AuthBrandPanel.module__identity"] {
+	align-items: flex-start;
+	text-align: start;
+}
+.auth-page [class*="AuthBrandPanel.module__card"] {
+	padding-inline: var(--auth-card-padding);
+}
+.auth-page :is([data-flx="auth.components.auth-brand-panel.wordmark"], [class*="LoginPage.module__title"], [class*="AuthPageStyles.module__title"]) {
+	font-size: 2rem;
+	line-height: 1.25;
+	letter-spacing: 0;
+	text-align: start;
+}
+/* The name is the title. The address, the greeting and "create account" above a button that says it again go.
+   Screen readers still get the headings. */
+.auth-page :is([data-flx="auth.components.auth-brand-panel.host"], [data-flx="auth.flow.auth-bottom-link.bottom-link-text"], [data-flx$="auth-login-method-picker.button.passkey"], [data-flx$="auth-login-method-picker.button.email"] svg, [class*="methodChoiceLink"] svg) {
+	display: none;
+}
+.auth-page :is([data-flx$="auth-login-method-step.h1"], [data-flx$="auth-login-credential-step-panel.h1"], [data-flx="auth.register-page.register-page-content.h1"]) {
+	position: absolute;
+	clip-path: inset(50%);
+}
+/* One reading size: 20px (Fluxer: 12px to 14px) */
+.auth-page :is([class*="FormInput.module__"]:is([class*="label_"], [class*="errorText"], input), [class*="module__link_"], [class*="bottomLink"], [class*="usernameHint"], [class*="usernameError"], [class*="suggestionLink"], [class*="legalNotice"], [class*="registrationNotice"]) {
+	font-size: 1.25rem;
+	line-height: 1.5;
+}
+/* A field is a dark well with a hairline that turns titanium while you type */
+.auth-page input[class*="FormInput.module__minHeight"]:where([type="text"], [type="password"], [type="email"]) {
+	min-height: 3.5rem;
+	padding-inline-start: 0.875rem;
+	border-width: 1px;
+	border-radius: 0.5rem;
+	background: #090a0c;
+}
+.auth-page input:where([type="text"], [type="password"], [type="email"]) {
+	border-color: rgb(255 255 255 / 0.14);
+}
+.auth-page input:is([type="text"], [type="password"], [type="email"]):not([class*="module__error"]):focus {
+	border-color: #c8a96e;
+}
+/* At 20px the start of the recovery key scrolls out of view */
+.auth-page input[name="recovery_key"][class] {
+	font-size: 1rem;
+	letter-spacing: 0;
+}
+/* Not the browser's own fill colour */
+.auth-page input:autofill {
+	box-shadow: inset 0 0 0 9rem #090a0c;
+	-webkit-text-fill-color: var(--text-primary);
+}
+/* 44px buttons (Fluxer: 36px). The first choice on the page: 56px, 20px text */
+.auth-page :is([class*="Button.module__button"], [class*="methodChoiceLink"]) {
+	min-height: 2.75rem;
+}
+.auth-page :is([data-flx$="auth-login-method-picker.button.email"], [class*="methodChoiceLink"]) {
+	min-height: 3.5rem;
+	border-radius: 0.5rem;
+	font-size: 1.25rem;
+	line-height: 1.5;
+}
+.auth-page [class*="methodChoiceLink"] {
+	border-color: transparent;
+	background: transparent;
+}
+/* Registration is closed, so the plain register link leads nowhere. Delete this rule if it opens again.
+   Links from the admin panel open the register page directly */
+.auth-page [class*="methodChoiceLink"][href*="/register?"] {
+	display: none;
+}
+.auth-page [data-flx$="auth-register-form-core.closed-notice"] {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	text-align: start;
+}
+/* The one main button: 56px, full width */
+.auth-page [class*="Button.module__button"][type="submit"] {
+	flex: 1;
+	min-height: 3.5rem;
+	border-radius: 0.5rem;
+	font-size: 1.25rem;
+	line-height: 1.5;
+}
+.auth-page [data-flx$="auth-login-email-password-form.footer"] {
+	border: 0;
+}
+/* 56px show-password button (Fluxer: 30px) */
+.auth-page [data-flx$="password-toggle.button"] {
+	display: grid;
+	place-items: center;
+	width: 3.5rem;
+	height: 3.5rem;
+	inset-inline-end: 0;
+}
+.auth-page input[class*="module__hasRightElement"] {
+	padding-inline-end: 3.5rem;
+}
+/* 56px text links with an underline, also on touch screens (Fluxer: 19px, colour only) */
+.auth-page a:is([class*="bottomLinkAnchor"], [class*="module__link"]) {
+	padding: 1rem 0.5rem;
+	margin: -1rem -0.5rem;
+	text-decoration: underline 2px var(--focus-primary) !important;
+	text-underline-offset: 0.4em;
+}
+/* The back arrow stands in front of the name, 44px. The name moves over for it */
+.auth-page [data-flx="auth.flow.auth-floating-back-button.button.back"] {
+	top: 2.25rem;
+	inset-inline-start: 1.625rem;
+	width: 2.75rem;
+	height: 2.75rem;
+	border-color: transparent;
+	background: transparent;
+}
+.auth-page.mobile-layout [data-flx="auth.flow.auth-floating-back-button.button.back"] {
+	top: -3.6rem;
+	inset-inline-start: -0.75rem;
+}
+.auth-page:has([data-flx="auth.flow.auth-floating-back-button.button.back"]) [data-flx="auth.components.auth-brand-panel.wordmark"] {
+	margin-inline-start: 2rem;
+}
+/* Round the square app icon beside the form */
+.auth-page [data-flx="auth.components.auth-brand-panel.logo"] {
+	border-radius: 22%;
+}
+
+/* Main buttons, here and in the app: a titanium line on dark, never a solid block. It lights up only while pressed */
+html:is(.theme-dark, .auth-page) [class*="Button.module__button"][class*="module__primary"] {
+	border: 1px solid rgb(200 169 110 / 0.5) !important;
+	background: linear-gradient(rgb(200 169 110 / 0.14) 0 0) #17191e !important;
+	color: #c8a96e !important;
+	transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+html:is(.theme-dark, .auth-page) [class*="Button.module__button"][class*="module__primary"]:hover {
+	border-color: #c8a96e !important;
+}
+html:is(.theme-dark, .auth-page) [class*="Button.module__button"][class*="module__primary"]:active {
+	box-shadow: 0 0 16px rgb(200 169 110 / 0.24);
+}
+
+/* ---- Main interface ---- */
+/* Four steps of dark, told apart by brightness alone. A person's own theme still wins. */
+html.theme-dark:not(.auth-page) {
+	--background-primary: #090a0c;
+	--background-secondary: #101114;
+	--background-secondary-lighter: #090a0c;
+	--background-secondary-alt: #17191e;
+	--background-tertiary: #17191e;
+	--background-channel-header: #090a0c;
+	--background-header-primary: #17191e;
+	--background-header-secondary: #17191e;
+	--background-header-primary-hover: #1e2128;
+	--background-textarea: #17191e;
+	--background-modifier-hover: #1e2128;
+	--background-modifier-selected: #1e2128;
+	--composer-surface-color: #090a0c;
+	--form-surface-background: #17191e;
+	--guild-list-foreground: #17191e;
+	--guilds-layout-item-bg: #17191e;
+	--guild-badge-surface: #101114;
+	--border-color: rgb(255 255 255 / 0.06);
+	--text-primary: #f3f4f6;
+	--text-secondary: #e5e7eb;
+	--text-chat: #e5e7eb;
+	--text-primary-muted: #8b909a;
+	--text-chat-muted: #8b909a;
+	--text-tertiary: #8b909a;
+	--text-tertiary-muted: #8b909a;
+	--text-tertiary-secondary: #8b909a;
+	--status-online: #34d399;
+	--scrollbar-thumb-bg: rgb(255 255 255 / 0.12);
+	--scrollbar-thumb-bg-hover: rgb(255 255 255 / 0.24);
+	--voice-status-success: #c8a96e;
+	--stage-speaking: #c8a96e;
+}
+/* Scroll bars float over the page, 4px wide */
+html.theme-dark [class*="ScrollerTrack.module__vertical"] [class*="ScrollerTrack.module__thumb"] {
+	width: 4px;
+}
+/* The arrow in front of "welcome" is not a status, so it is not green */
+html.theme-dark [class*="GuildJoinMessage.module__icon"] {
+	color: #8b909a;
+}
+/* The people on the right sit on the same step as the channels on the left */
+html.theme-dark [class*="MemberListContainer.module__"] {
+	--background-secondary-lighter: #101114;
+}
+/* The message box: a glass edge, lit from above. No blur, because Fluxer never puts messages behind the box */
+html.theme-dark [class*="module__textareaOuterRow"]::after {
+	padding: 1px;
+	background: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.02));
+	box-shadow: none;
+	mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* The button on a person's card: the same edge lit from above, titanium only in the words and under the pointer */
+html.theme-dark :is([data-flx^="user.user-profile-popout.button"], [data-flx^="user.user-profile-modal.render-action-buttons"])[class*="module__primary"] {
+	border-color: transparent !important;
+	background: linear-gradient(#17191e 0 0) padding-box, linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.05)) border-box, #17191e !important;
+}
+/* A person's card: one dark plate, a hairline, a lighter edge on top */
+html.theme-dark :is([data-flx$=".profile-card-layout.profile-card"], [data-flx="user.user-profile-modal.div"]) {
+	--background-primary: #101114;
+	--profile-card-border-width: 1px;
+	border-width: 1px !important;
+	border-color: rgb(255 255 255 / 0.16) rgb(255 255 255 / 0.06) rgb(255 255 255 / 0.06) !important;
+}
+/* Times and people who are away stay dim until the pointer is on them */
+html.theme-dark [class*="Message.module__"]:is([class*="messageTimestamp"], [class*="systemMessageTimestamp"], [class*="editedTimestamp"]) {
+	color: #636a76;
+	transition: color 150ms ease-out;
+}
+html.theme-dark [class*="Message.module__message"]:hover [class*="Message.module__"]:is([class*="messageTimestamp"], [class*="systemMessageTimestamp"], [class*="editedTimestamp"]) {
+	color: #8b909a;
+}
+html.theme-dark [class*="MemberListItem.module__buttonOffline"]:not([aria-expanded="true"]) {
+	color: #636a76;
+	opacity: 1;
+	transition: color 150ms ease-out, background-color 150ms ease-out;
+}
+html.theme-dark [class*="MemberListItem.module__buttonOffline"]:not([aria-expanded="true"]) img {
+	opacity: 0.4;
+}
+html.theme-dark [class*="MemberListItem.module__buttonOffline"]:hover {
+	color: #8b909a;
+}
+/* Whoever is speaking: Fluxer sets these classes from the real sound. A titanium ring and a still glow, no loop */
+[class*="AvatarWithPresence.module__container"],
+[class*="VoiceParticipantAvatarList.module__stackAvatar"],
+[class*="VoiceParticipantTile.module__avatarRing"] {
+	transition: box-shadow 150ms ease-out;
+}
+[class*="module__containerSpeaking"],
+[class*="module__stackAvatarSpeaking"],
+[class*="module__avatarRingSpeaking"] {
+	border-radius: 50%;
+	outline: 0;
+	box-shadow: 0 0 0 2px #c8a96e, 0 0 12px 4px rgb(200 169 110 / 0.16);
+}
+/* In a call every tile is the same dark. Fluxer paints it in the person's own colour, which outshines whoever is speaking */
+html.theme-dark [class*="VoiceCallView.module__lkParticipantPlaceholder"] {
+	background-color: #17191e !important;
+}
+/* The store advert for the Fluxer app. Every other bar at the top stays */
+[style*="--brand-primary"]:has([data-flx^="app.nagbar-button"] ~ [data-flx^="app.nagbar-button"]) {
+	display: none;
+}
+/* Shown twice, or never needed among friends */
+:is(
+	[data-flx="app.guilds-layout.render-guild-navigation-list-item.listitem"]:has([data-flx="app.sidebar-nav.favorites-button.relative"]),
+	[data-flx="app.sidebar-nav.download-button.div"],
+	[data-flx="channel.direct-message.dm-list.dm-list-header-shortcut"],
+	[data-flx="channel.active-now.active-now-sidebar.sidebar"]:has([data-flx="channel.active-now.active-now-sidebar.empty-state"]),
+	[data-flx="channel.friends.empty-state-view.subtitle"],
+	[data-flx="channel.direct-message.dm-friends-view.title-section"],
+	[data-flx="channel.direct-message.dm-friends-view.divider"],
+	[data-flx="voice.voice-connection-status.voice-connection-status-inner.connection-id-row"],
+	[data-flx="channel.channel-header.overflow-slot.favorites"],
+	[data-flx="channel.channel-header.icon-button-mobile.toggle-favorite"],
+	[data-flx="app.user-area.user-area-inner.user-status"]:has([data-flx="app.user-area.user-area-inner.user-status-label"]),
+	[data-flx="channel.friends.empty-state-view.title"],
+	[data-flx="channel.channel-welcome-section.pointer-events-none"],
+	[data-flx="channel.channel-welcome-section.description"],
+	[data-flx$="textarea-button.expression-picker-toggle--2"],
+	[data-flx$="textarea-button.expression-picker-toggle--3"],
+	[data-flx$="voice-channel-join-empty-state.voice-join-empty-mark"],
+	[data-flx$="voice-channel-join-empty-state.voice-join-empty-title"]
+) {
+	display: none;
+}
+/* No boxes: the search field, the friends filter, the round + button and the user area lie on the sheet.
+   "html.theme-dark" is there to win over Fluxer's own rules. */
+html.theme-dark [data-flx="channel.message-search-bar.message-search-bar.input-container"],
+html.theme-dark input[data-flx="channel.direct-message.dm-friends-view.input.set-search-query"] {
+	border-color: transparent;
+	background: transparent;
+}
+html.theme-dark [data-flx="app.sidebar-nav.add-guild-button.div--2"] {
+	border-color: transparent;
+}
+html.theme-dark [data-flx="app.user-area.user-area-inner.section"] {
+	border-color: transparent;
+	background: var(--background-secondary);
+	box-shadow: none;
+}
+/* A voice channel nobody opened yet is a sheet with one button. A running call keeps its own black */
+html.theme-dark [data-flx$="voice-active-header-wrapper"]:has([data-flx$="voice-join-empty-state"]),
+html.theme-dark [data-flx$="voice-channel-join-empty-state.voice-join-empty-state"] {
+	background: var(--background-secondary);
+}
+html.theme-dark [data-flx$="voice-active-header-wrapper"]:has([data-flx$="voice-join-empty-state"]) [data-flx$="native-drag-region-inner.native-drag-region"]::before {
+	content: none;
+}
+[data-flx$="voice-channel-join-empty-state.button.join"] {
+	min-height: 3.5rem;
+	border-radius: 0.5rem;
+	font-size: 1.25rem;
+}
+
+/* 没传横幅的人，名片顶上只留一点自己的颜色，不是整块亮色 */
+[class*="ProfileCardBanner.module__banner___"]:not([style*="url("]) {
+	background-image: linear-gradient(rgb(16 17 20 / 0.78) 0 0) !important;
+}
+/* 没传头像的人：六种默认亮色都压暗，加一道细边。自己传的头像不变 */
+html.theme-dark img[data-flx*="avatar"][src^="/assets/"] {
+	border-radius: 50%;
+	outline: 1px solid rgb(255 255 255 / 0.08);
+	outline-offset: -1px;
+	filter: saturate(0.38) brightness(0.78);
+}
