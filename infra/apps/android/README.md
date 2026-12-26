@@ -13,7 +13,7 @@
 ./build.sh debug    # 调试包：能换网址、能连调试口
 ```
 
-只用 Android SDK（`build-tools` 36.0.0、`platforms/android-35`）和 JDK 17 自带的工具，不用 Gradle，也不下载东西。能换的环境变量写在 [`build.sh`](build.sh) 开头。安装包在 `infra/fluxer/.local/apk/`，不入仓。
+只用 Android SDK 和 JDK 17 自带的工具，不用 Gradle，构建时也不下载东西。先用 Android Studio 的 SDK Manager 装好 `build-tools` 36.0.0 和 `platforms/android-35`。SDK 或 JDK 不在默认位置时，用 `ANDROID_SDK_ROOT` 和 `JAVA17` 指过去。别的环境变量写在 [`build.sh`](build.sh) 开头。安装包在 `infra/fluxer/.local/apk/`，不入仓。
 
 不给正式密钥时，正式包用本机的调试密钥签名，文件名是 `babacom-release-testkey.apk`，只能自己试，别发给人。
 
@@ -52,7 +52,7 @@ KEY=~/babacom.jks ./build.sh release
 
 通知栏里会一直有一条“在等新消息”。它就是锁屏时收得到消息的原因，别关。通话时这一条变成“通话中”，上面有“挂断”。
 
-按返回键是退到桌面，通话和消息都不断。从最近任务里划掉就是真的退出，不再收消息。
+按返回键先关掉开着的小程序，再退回上一页，最后退到桌面。退到桌面后通话和消息都不断。从最近任务里划掉就是真的退出，不再收消息。
 
 ## 换新版
 
@@ -78,8 +78,9 @@ KEY=~/babacom.jks ./build.sh release
 **通话**
 
 - 一对一通话只剩自己满 3 分钟，壳会自动挂断。你打出去没人接、多人私信通话里别人都走了，也一样算。社区的语音频道不算。
-- 挂断、数人、认来电卡片和藏掉下载横幅，靠的是 Fluxer 网页里的几个内部名字。升级 Fluxer 后跑一次 [`after-upgrade.mjs`](../../fluxer/after-upgrade.mjs) 查它们还在不在，再试一次来电、挂断和对方先走。
+- 接听、挂断、数人、认来电卡片和藏掉下载横幅，靠的是 Fluxer 网页里的几个内部名字。升级 Fluxer 后跑一次 [`after-upgrade.mjs`](../../fluxer/after-upgrade.mjs) 查它们还在不在，再试一次来电、响铃停了才输完密码的接听、挂断和对方先走。
 - 手机设了锁屏密码时，按“接听”要先输密码才接通。“拒接”和“挂断”不用。
+- 电话响 30 秒就停。停之前按了“接听”、停了以后才输完密码，只要对方还在通话里，照样接通。
 - 锁屏上的来电通知是收起的，先点右边的箭头，才看得到“接听”和“拒接”。
 
 **打开和通知**
@@ -87,7 +88,7 @@ KEY=~/babacom.jks ./build.sh release
 - 没连上时，手机有了网或换了网，壳自己重试一次。网一直好着、是服务器断了，要自己点一下重试。
 - 应用没开着就收不到。我们没有接 Google 的推送。
 - 系统为了省电可能把应用关掉，有些品牌的手机管得更严。只在模拟器上试过，没有上真手机。
-- 锁屏后，壳每 4 分钟让网页醒一下，不然满 5 分钟系统的 WebView 会把它暂停，就收不到消息了。模拟器上（WebView 124）连续试过 15 分钟，更久的没试。强制让模拟器睡得很深时也收得到，有一条晚了 2.4 秒。
+- 锁屏后，壳每 4 分钟让网页醒一下，不然满 5 分钟系统的 WebView 会把它暂停，就收不到消息了。模拟器上（WebView 124）连续试过 15 分钟，更久的没试。锁屏后系统把网页的定时器攒成一秒一批，所以消息通知比亮着屏时慢，一般在 1.5 秒内。强制让模拟器睡得很深时也收得到，有一条晚了 2.4 秒。
 - 待命也用电：模拟器上锁屏 30 分钟用了约 7 秒处理器时间。真手机掉多少电没量过。
 - 响铃时系统把应用关掉，来电通知还会响到满一分钟。按“拒接”马上收起。
 - 没接到的来电不另外留通知，打开应用在私信里能看到。
@@ -107,10 +108,11 @@ KEY=~/babacom.jks ./build.sh release
 URL=https://<测试站>.localhost:<端口>/ CA=<证书>.pem ./build.sh debug
 adb -s emulator-<端口> reverse tcp:<测试站端口> tcp:<测试站端口>
 adb -s emulator-<端口> reverse tcp:<通话的 TCP 端口> tcp:<通话的 TCP 端口>
-adb -s emulator-<端口> install -r babacom-debug.apk
+adb -s emulator-<端口> install -r ../../fluxer/.local/apk/babacom-debug.apk
 ```
 
 - 模拟器每次重开都要重新 `reverse`。漏了通话那一个，电话会响，但接不通。
+- 这样接通的通话走 TCP，丢包永远是 0。要量丢包就让它走 UDP：`adb -s … shell su 0 iptables -t nat -A OUTPUT -p udp -d 127.0.0.1 --dport <通话的 UDP 端口> -j DNAT --to-destination 10.0.2.2:<通话的 UDP 端口>`。要用能 `su` 的系统镜像（不带 Google Play 的）。
 - 开模拟器时加 `-no-audio`，不会用到电脑的麦克风。
 - 调试包的网页可以从电脑的 `chrome://inspect` 看。
 - 试锁屏要先设密码：`adb -s … shell locksettings set-pin 1234`。没有密码时锁屏不算真的锁，结果会偏好。
