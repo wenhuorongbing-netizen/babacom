@@ -8,10 +8,11 @@ BabaCom 是给分布在中国大陆和欧洲的一群朋友用的 Discord 式聊
 | 要做什么 | 读哪份 |
 |---|---|
 | 产品做什么、先后顺序、怎样算做好（含验收标准） | [PRD](docs/PRD.md) |
+| 开发模型和架构，为什么这么选，好处和代价 | [架构](docs/ARCHITECTURE.md) |
 | 已经定了什么，什么时候定的 | [DECISIONS](docs/DECISIONS.md) |
 | 还没决定做的点子 | [IDEAS](docs/IDEAS.md) |
 | 部署、升级、备份、恢复、回滚服务器 | [部署说明](infra/fluxer/README.md) |
-| 怎么改这个仓库 | [AGENTS.md](AGENTS.md) |
+| 活怎么干：步骤、任务书、规矩 | [AGENTS.md](AGENTS.md) |
 | 旧版（Element 和 Matrix，已停用）的服务器 | [旧版部署说明](infra/alpha/README.md) |
 | 实时进度 | [Issues](https://github.com/wenhuorongbing-netizen/babacom/issues) 和[里程碑](https://github.com/wenhuorongbing-netizen/babacom/milestones) |
 

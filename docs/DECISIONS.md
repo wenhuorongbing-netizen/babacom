@@ -135,6 +135,9 @@
   - “所有操作”Claude 理解为平时要做的：注册链接、成员、举报、语音服务器、操作记录。很少用的留在官方后台，页面里有入口。
 - **2026-12-26**　把做完的 PR 都合并进 `main`，由 Claude 合。来源：Jack“1. 合并”。当天合了 45 个。农场美术 [#209](https://github.com/wenhuorongbing-netizen/babacom/pull/209) 由 Jack 自己管，安卓 [#218](https://github.com/wenhuorongbing-netizen/babacom/pull/218) 还没做完，两个都没合。
 - **2026-12-26**　管理页上线，社区里加一个只有管理员看得到的“管理”频道。来源：Jack“2.上”。
-- **2026-12-26**　Claude 负责安排：自己找需求，写下一轮 PRD，给每个分支派活，做完就合并。来源：Jack“你作为orchestration layer 继续寻找需求,优化 规划下一轮prd,每一个分支都安排继续开发 打磨, 优化, cleancode的任务,没有任务或者开发完毕的就合并”。这一轮的内容是 Claude 选的，见 [PRD](PRD.md#这一轮做什么)。
+- **2026-12-26**　Claude 负责安排：自己找需求，写下一轮 PRD，给每个分支派活，做完就合并。来源：Jack“你作为orchestration layer 继续寻找需求,优化 规划下一轮prd,每一个分支都安排继续开发 打磨, 优化, cleancode的任务,没有任务或者开发完毕的就合并”。这一轮的内容是 Claude 选的，见 [PRD](PRD.md#下一轮做什么)。
+- **2026-12-27**　先补齐参考、开发模型、需求表、架构和任务书，再开始开发（[AGENTS.md](../AGENTS.md)）。来源：Jack“先确定PRD……画表格画完了之后，架构啊什么的都定好了。然后基于此，你再去准备 Problem Engineering……然后才是开”。
+  - “Problem Engineering”Claude 理解为给 Agent 写任务书（prompt engineering）。
+  - 选哪种开发模型、[架构](ARCHITECTURE.md)里每一条的理由，是 Claude 写的，Jack 还没确认。
 
 旧裁决、签认和证据出处（含 G0–G6 门禁、迁移规格、旧原型规格）已归档，用 git 标签 `archive/2026-12-docs` 查：`git show archive/2026-12-docs:docs/archive/04-open-decisions.md`。
