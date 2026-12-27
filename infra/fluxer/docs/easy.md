@@ -47,4 +47,4 @@
 | `base.css` | 只给老人版：大字和版式 |
 | `wide.js`、`wide.css` | 老人版以外的网页的版式、提示和出错重试 |
 
-零件样板和聊天主界面样板在 `samples/`，只给验收看，不传到服务器。声音是真的，人和消息是假的。在 `infra/fluxer/` 里执行 `python -m http.server`，再打开 `http://localhost:8000/samples/`。这样看的是系统字体，因为 Fluxer 的字体文件不在仓库里。
+零件样板和聊天主界面样板在 `samples/`，只给验收看，不传到服务器。只有样板用的零件写在 `samples/demo.css` 和 `demo.js`，不要写进 `style/`。声音是真的，人和消息是假的。在 `infra/fluxer/` 里执行 `python -m http.server`，再打开 `http://localhost:8000/samples/`。这样看的是系统字体，因为 Fluxer 的字体文件不在仓库里。
