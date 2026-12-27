@@ -127,9 +127,9 @@ async function copy(words) {
   try { await navigator.clipboard.writeText(words); say('复制好了'); } catch { say('没能自动复制，长按链接自己复制', true); }
 }
 // 刚建好的链接单独弹出来，一拿到就显示。有的只给一次，不能跟着后面的页面一起换掉
-function fresh(url, title, words) {
+function fresh(url, title, words, whole) {
   const text = h('input', { value: url, readOnly: true, ariaLabel: '链接', onfocus: () => text.select() });
-  const kids = [h('b', {}, title), h('div', { className: 'fresh' }, text, h('button', { type: 'button', className: 'main', onclick: () => copy(url) }, '复制')), h('p', { className: 'cap' }, words)];
+  const kids = [h('b', {}, title), h('div', { className: 'fresh' }, text, h('button', { type: 'button', className: 'main', onclick: () => copy(whole || url) }, whole ? '连说明一起复制' : '复制')), h('p', { className: 'cap' }, words)];
   if (made.open) return made.querySelector('footer').before(...kids); // 前一条可能还没复制，新的排在它下面
   made.replaceChildren(...kids, h('footer', {}, word('关掉', () => made.close())));
   made.ariaLabel = title;
@@ -172,6 +172,12 @@ async function home() {
 
 // ---------- 邀请 ----------
 const linkOf = u => `${location.origin}/register?registration_url=${encodeURIComponent(u.id)}`;
+// 复制出去就能直接发给朋友的一段话
+const letter = u => [
+  '来 BabaCom 玩，以后聊天开黑都在这。用电脑的 Chrome 或 Edge 打开，别在微信里直接点：', linkOf(u),
+  [u.max_uses === 1 && '只能用一次', u.expires_at && `${new Date(u.expires_at).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}到期`, '别转给别人。'].filter(Boolean).join('，'),
+  `用户名和密码自己起，不用手机号和邮箱。${u.approval_required ? '注册完要等我同意才能进来。' : ''}弹出“恢复工具包”就下载存好，忘了密码要靠它。`,
+  `以后登录打开 ${location.origin}`].join('\n');
 const used = u => u.max_uses && u.use_count >= u.max_uses;
 const late = u => u.expires_at && new Date(u.expires_at) < Date.now();
 const uses = [[1, '一个人用'], [5, '5 个人用'], [25, '25 个人用'], [0, '不限人数']];
@@ -213,7 +219,7 @@ async function invite() {
     ...list('等你同意', waiting, u => row(named(u), facts(named(u) !== u.username && u.username, from(u) && `用的是给 ${from(u)} 的链接`, when(u.requested_at) + ' 申请'),
       change('拒绝', `${named(u)} 进不来，这个账号会删掉。`, '拒绝了', answer(u, 'rejected', '拒绝了')), change('同意', `${named(u)} 马上就能登录。`, '同意了', answer(u, 'approved', '同意了')))),
     ...linkForm(mine), ...await accountForm(),
-    ...list('还能用的链接', open, u => row(u.label || '没写名字', facts(u.expires_at ? `${when(u.expires_at)} 前有效` : '一直有效', u.max_uses !== 1 && `${u.use_count} 人用过${u.max_uses ? `，最多 ${u.max_uses} 人` : ''}`, u.approval_required && '要管理员同意'), word('复制', () => copy(linkOf(u))),
+    ...list('还能用的链接', open, u => row(u.label || '没写名字', facts(u.expires_at ? `${when(u.expires_at)} 前有效` : '一直有效', u.max_uses !== 1 && `${u.use_count} 人用过${u.max_uses ? `，最多 ${u.max_uses} 人` : ''}`, u.approval_required && '要管理员同意'), word('复制', () => copy(letter(u))),
       change('作废', ending(u, `${u.label || '这个人'} 点开也注册不了了。要再邀请就重新建一条。`), '作废了', revoke(u)))),
     ...list('以前的', done.filter((u, i) => i < 30 || left(u)), u => row(u.label || '没写名字', used(u) || u.last_used_at ? joined(u) : u.revoked_at ? '作废了' : '过期了，没人用', left(u) && change('作废', ending(u, '这条链接本来就不能注册了，这次把它带的社区邀请也删掉。'), '作废了', revoke(u)))),
     h('h2', {}, '怎么注册'), form(change('改', () => how.value !== mode && modes[how.value][1], '改好了', () => setUp({ registration: { mode: how.value } })), how),
@@ -235,7 +241,7 @@ function linkForm(mine) {
         label: name.value.trim(), approval_required: !!ask.value, ...(days && { expires_at: new Date(Date.now() + days * DAY).toISOString() }), ...(+many.value && { max_uses: +many.value }), ...(code && { invite_code: code }),
       });
       if (home()) localStorage.setItem('admin-into', into.value);
-      fresh(linkOf(u), `给 ${u.label} 的注册链接`, '私下发给本人。用户名自己起，密码至少 8 位。');
+      fresh(linkOf(u), `给 ${u.label} 的注册链接`, '私下发给本人。复制的是一段能直接发的话，链接在里面。', letter(u));
     } catch (e) { if (code) await unseat(code).catch(() => {}); throw e; }
   });
   make.className = 'main';
