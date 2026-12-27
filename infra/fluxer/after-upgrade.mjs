@@ -1,6 +1,6 @@
-// 例外：Discord 登录开着时，trySso() 会发几个 POST，拿假的登录码试密钥，不改东西。其余照下面说的。
 // 升级 Fluxer 后跑一次：node after-upgrade.mjs https://app.beidi.games
 // 只发公开的 GET，不登录。
+// 例外：Discord 登录开着时，trySso() 会发几个 POST，拿假的登录码试密钥，不改东西。
 import { createHash } from 'node:crypto'
 import dns from 'node:dns'
 import fs from 'node:fs'
