@@ -28,8 +28,12 @@ button.row { transition: background-color var(--ease); }
 button.row:hover b { color: var(--accent-titanium); }
 .gone b { color: var(--text-muted); }
 .face { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; font-size: 15px; font-weight: 500; color: var(--bg-canvas); }
-.find { display: flex; gap: 8px; margin-bottom: 8px; }
-#find { flex: 1; min-width: 0; }
+.badge { flex: none; width: 28px; height: 28px; object-fit: contain; }
+/* 多选时点中的人 */
+.row[aria-pressed="true"] { background: var(--bg-surface-1); box-shadow: inset 2px 0 var(--accent-titanium); padding-left: 12px; }
+.find { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+#find { flex: 1; min-width: 160px; }
+input[type="file"] { padding: 10px 14px; font-size: 13px; }
 .bad, .row small.bad { color: var(--status-danger); }
 .empty { padding: 24px 0; color: var(--text-secondary); }
 
@@ -50,11 +54,12 @@ dialog select { flex: 1 1 40%; min-width: 0; } /* 两个占一行，下一行是
 @media (max-width: 760px) {
   header { flex-wrap: wrap; gap: 0 20px; height: auto; }
   .brand, header > .link { line-height: 48px; }
-  .tabs { order: 1; justify-content: space-between; gap: 0; width: 100%; }
+  .tabs { order: 1; justify-content: space-between; gap: 0; width: 100%; overflow-x: auto; scrollbar-width: none; }
   .tabs a { padding: 0 6px; line-height: 44px; }
   main { padding-top: 24px; }
   .row { flex-wrap: wrap; }
   .row > div { flex-basis: 200px; }
+  .row > div:has(+ select) { flex-basis: 110px; }
   /* 按钮多的一行，字占满，按钮排到下面 */
   .row > div:has(~ .word ~ .word ~ .word) { flex-basis: 100%; }
   .row > div:has(~ .word ~ .word ~ .word) + .word { margin-left: -12px; }
