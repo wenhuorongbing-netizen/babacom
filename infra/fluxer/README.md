@@ -119,7 +119,7 @@ docker exec web-web-1 nginx -t && docker exec web-web-1 nginx -s reload
 
 ## 检查
 
-[`check.sh`](check.sh) 每小时检查一次，查什么、到多少算不正常都写在脚本里。结果写到 <https://app.beidi.games/easy/status.txt>，谁都能打开，所以只写 ok 或 bad、时间和管理页要显示的几个数。硬盘剩余低于 4 GB 就先清理，再继续用。
+[`check.sh`](check.sh) 每小时检查一次，查什么、到多少算不正常都写在脚本里。结果写到 <https://app.beidi.games/easy/status.txt>，谁都能打开，所以只写 ok 或 bad、时间和管理页要显示的几个数。硬盘剩余低于 10 GB 就报警，这时还够升级 Fluxer，尽快清理。
 
 立即检查：`/opt/fluxer-trial/check.sh`，有 WARN 时退出码是 1。看上次结果：`journalctl -u fluxer-check -n 20`。
 
