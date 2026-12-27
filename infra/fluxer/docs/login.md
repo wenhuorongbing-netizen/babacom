@@ -8,6 +8,8 @@ Fluxer 只能接一个 OpenID Connect 登录服务，不能直接接 Discord。`
 
 **谁能进：** 只有关联过的。没关联过的 Discord 账号会回到登录页，看到一句说明，不会多出账号。把关的是 `compose.override.yaml` 里的 `FLUXER_SSO_AUTO_PROVISION: "false"`，**只有这一处**：删掉它，有 Discord 账号的人都能进来，注册关着也一样。那句说明由 `easy/login.js` 显示，它坏了也没人能多进来。
 
+**没有账号的人：** 登录页下面一直有一句灰字，告诉人要找邀请的人拿注册链接。从社区邀请链接进来的登录页也有。它也在 `easy/login.js` 里，和 Discord 登录开没开无关。
+
 **前提：** 后台的登录方式是“用户名”（现在就是）。改成邮箱登录的话，Fluxer 会向登录服务要邮箱，这里不给，就登录不了。
 
 ## 打开
@@ -56,7 +58,7 @@ docker restart fluxer-trial-fluxer-1
 ## 关掉和撤掉
 
 - **关掉：** 把 `login.env` 里的 `FLUXER_SSO_ENABLED` 改成 `false`，再 `up -d`。登录页的按钮会消失，用户名和密码照常能用，已经登录的人不会掉线。登录服务也看这一项：就算后台存过“开”，也没人能用 Discord 进来。改回 `true` 再 `up -d`，原来的关联都还在。
-- **撤掉：** 删掉 `login.env`、nginx 里 `/oidc/` 那一段和 `sub_filter` 里的 `login.js`，以及 `compose.override.yaml` 里的 `login` 服务和 `fluxer` 的 `env_file`、`environment`、`extra_hosts`，再执行 `up -d --remove-orphans`。最后在 Discord 后台删掉那个应用。
+- **撤掉：** 删掉 `login.env`、nginx 里 `/oidc/` 那一段，以及 `compose.override.yaml` 里的 `login` 服务和 `fluxer` 的 `env_file`、`environment`、`extra_hosts`，再执行 `up -d --remove-orphans`。最后在 Discord 后台删掉那个应用。`sub_filter` 里的 `login.js` 留着，登录页那句灰字靠它。
 
 ## 已知限制
 
