@@ -344,7 +344,7 @@ async function person(u) {
   if (!u) throw Object.assign(new Error('gone'), { words: '这个账号已经没有了' });
   const lost = [], turn = ++opened, path = '/users/' + u.id, off = state(u), mine = u.id === me.id;
   const [{ guilds: homes }, { sessions }, all, keys, tied, { custom_status: mood }, { decisions }, { badges }, { applications: bots }, { entries: past }, folk] = await load(named(u), [admin('GET', path + '/guilds?with_counts=false'), admin('GET', path + '/sessions'), pages('guilds'),
-    soft(lost, '通行密钥', [], admin('GET', path + '/webauthn-credentials')), soft(lost, '好友', {}, admin('GET', path + '/relationships')), soft(lost, '状态', {}, admin('GET', path + '/custom-status')), soft(lost, '处理记录', { decisions: [] }, admin('GET', `/enforcement-decisions?review_queue=false&subject_type=user&subject_id=${u.id}`)), soft(lost, '徽章', { badges: [] }, admin('GET', '/badges?type=user')),
+    soft(lost, '通行密钥', [], admin('GET', path + '/webauthn-credentials')), soft(lost, '好友', {}, admin('GET', path + '/relationships')), soft(lost, '状态', {}, admin('GET', path + '/custom-status')), soft(lost, '处理记录', { decisions: null }, admin('GET', `/enforcement-decisions?review_queue=false&subject_type=user&subject_id=${u.id}`)), soft(lost, '徽章', { badges: [] }, admin('GET', '/badges?type=user')),
     soft(lost, '机器人', { applications: [] }, admin('GET', path + '/applications')), soft(lost, '改名记录', { entries: [] }, admin('GET', path + '/change-log?limit=20')), everyone()]);
   if (turn !== opened) return; // 等的时候又点了别人
   again = async () => { const now = await one(u.id); if (turn !== opened) return; now ? await person(now) : who.close(); };
@@ -368,25 +368,25 @@ async function person(u) {
     fold('社区',
       homes.map(g => row(g.name, g.owner_id === u.id ? '社区主人' : '', g.owner_id !== u.id && change('移出', `${named(u)} 看不到“${g.name}”了，以后有邀请还能再进。`, '移出了', () => admin('DELETE', `/guilds/${g.id}/members/${u.id}`)))),
       others.length > 0 && form(change('加进社区', () => `${named(u)} 马上进“${chosen(into)}”，不用邀请。在那里被封禁过的要先解封。`, '加进去了', () => join(into.value, u.id)), into)),
-    fold('资料', profile(u, path, mood)),
-    fold('徽章', badgesOf(badges, u.badge_ids, ids => admin('PATCH', path + '/badges', { badge_ids: ids }), named(u))),
+    fold('资料', profile(u, path, mood, lost.includes('状态'))),
+    !lost.includes('徽章') && fold('徽章', badgesOf(badges, u.badge_ids, ids => admin('PATCH', path + '/badges', { badge_ids: ids }), named(u))),
     fold('好友', Object.entries(bonds).flatMap(([k, [category, label]]) => (tied[k] || []).map(t => {
       const their = call(t.target_user_id) || t.target && named(t.target) || '已删除的账号';
       return row(their, facts(label, when(t.since)), change('删掉', category === 'friend' ? `${named(u)} 和 ${their} 不再是好友。` : `${named(u)} 和 ${their} 之间的好友申请收回。`, '删掉了', () => admin('DELETE', `${path}/relationships/${t.target_user_id}?category=${category}`)));
     }))),
     bots.length > 0 && fold('机器人', bots.map(b => row(b.name, b.id))),
     past.length > 0 && fold('改名记录', past.map(p => row(looks[p.field] || { username: '用户名', fluxer_tag: '用户名' }[p.field] || p.field, facts(`${p.old_value || '空'} 改成 ${p.new_value || '空'}`, when(p.event_at))))),
-    decisions.length > 0 && fold('处理记录', decisions.map(d => ruled(d, u, call))),
+    decisions?.length > 0 && fold('处理记录', decisions.map(d => ruled(d, u, call))),
     plain(u) && !u.pending_deletion_at && fold('违规', ...penalties(u, path, off, decisions)),
     !mine && u.acls.length > 0 && fold('管理权限', row('取消管理权限', `${named(u)} 现在能管这个站。`, change('取消', `${named(u)} 不再是管理员，账号照常用。`, '取消了', () => admin('PUT', path + '/acls', { acls: [] })))),
     plain(u) && fold('删除', ...removal(u, path, owned)),
   );
 }
 // 不合适的头像、名字、简介：清掉以后变回默认的
-function profile(u, path, mood) {
+function profile(u, path, mood, unread) {
   const set = Object.entries(looks).filter(([k]) => u[k]), text = typeof mood === 'string' ? mood : mood?.text || mood?.emoji_name, has = [...set, ...mood ? [['status', '状态']] : []];
   const about = facts(u.pronouns, u.bio, text && `状态：${text}`);
-  if (!has.length) return [h('p', { className: 'empty' }, '没填资料，用的是默认头像')];
+  if (!has.length) return [h('p', { className: 'empty' }, unread ? '没读到状态，别的都没填' : '没填资料，用的是默认头像')];
   const which = pick('清掉哪一样', has), cause = pick('原因', causes);
   return [about && row('写了什么', about), form(change('清掉', () => `${named(u)} 的${chosen(which)}变回空的，找不回来，本人能再设。`, '清掉了',
     () => which.value === 'status' ? admin('DELETE', path + '/custom-status', { basis: basis(cause.value) }, chosen(cause)) : admin('DELETE', path + '/profile-fields', { fields: [which.value], basis: basis(cause.value) }, chosen(cause))), which, cause)];
@@ -417,6 +417,7 @@ function penalties(u, path, off, decisions) {
   f.append(warn);
   // 账号照常用，只关掉一样功能。Fluxer 只让刷屏和诈骗的人停私信
   const limit = (key, about, effect, options) => {
+    if (!decisions) return row(limited[key], '没读到现在有没有限制，等一下再打开看');
     const on = decisions.find(d => d.limit === key && d.status === 'active' && !d.expired && !d.replaced);
     if (on) return row(limited[key], small(facts(when(on.created_at) + ' 开始', on.ends_at && `到 ${when(on.ends_at)}`), true), change('解除', `${named(u)} 又能正常用了。`, '解除了', () => admin('POST', `/enforcement-decisions/${on.decision_id}/end`, { outcome: 'lifted' }, `解除 ${named(u)} 的限制`)));
     const cause = pick('原因', options);
@@ -472,7 +473,7 @@ async function community(id, title) {
   const real = u => all.find(a => a.id === u.id) || u, call = id => { const u = all.find(u => u.id === id) || members.find(m => m.user.id === id)?.user; return u && named(u); };
   const everybody = members.map(m => ({ ...real(m.user), m })), inside = everybody.filter(u => u.id !== g.owner_id), outside = all.filter(u => !members.some(m => m.user.id === u.id) && !bans?.some(b => b.user.id === u.id) && !state(u));
   everybody.forEach(keepUser);
-  const name = field('社区名', { value: g.name, maxLength: 100 }), member = pick('成员', inside.map(u => [u.id, named(u) + (u.m.nick ? `（${u.m.nick}）` : '')])), freed = pick('解封谁', outside.map(u => [u.id, named(u)])), guest = pick('加谁', outside.map(u => [u.id, named(u)])), cause = pick('原因', causes.filter(([v]) => v !== 'housekeeping'));
+  const name = field('社区名', { value: g.name, maxLength: 100 }), member = pick('成员', inside.map(u => [u.id, named(u) + (u.m.nick ? `（${u.m.nick}）` : '')])), strangers = all.filter(u => !members.some(m => m.user.id === u.id)), freed = pick('解封谁', strangers.map(u => [u.id, named(u)])), guest = pick('加谁', outside.map(u => [u.id, named(u)])), cause = pick('原因', causes.filter(([v]) => v !== 'housekeeping'));
   const to = (kind, id = member.value) => `${path}/${kind}/${id}`, picked = () => inside.find(u => u.id === member.value);
   const pause = (label, days) => change(label, days ? `${days} 天内谁都不能用邀请进来，注册链接带的邀请也不行。已经停得更久的不会变短。` : '在这里停的邀请又能用了。', '', async () => {
     const { status, invites_paused_until: end } = await admin('POST', path + '/invite-pause', { until: days ? new Date(Date.now() + days * DAY).toISOString() : null });
@@ -497,7 +498,7 @@ async function community(id, title) {
       outside.length > 0 && form(change('加进来', () => `${chosen(guest)} 马上进这个社区，不用邀请。${bans ? '' : '封禁过的人要先解封。'}`, '加进来了', () => join(id, guest.value)), guest),
       outside.length > 1 && row('把所有人都加进来', `还有 ${outside.length} 个人不在里面。`, change('全加进来', `${outside.map(named).join('、')} 马上进这个社区。`, '', () => each(outside, u => join(id, u.id))))),
     fold('封禁名单', bans ? bans.length ? bans.map(b => row(named(real(b.user)), b.reason, change('解封', `${named(real(b.user))} 有邀请就能再进来。`, '解封了', () => admin('DELETE', to('bans', b.user.id))))) : empty('没有封禁的人')
-      : [empty('你在这个社区里没有封禁权限，看不到名单，但能解封。'), form(change('解封', () => `${chosen(freed)} 要是在这里被封禁了，有邀请就能再进来。`, '解封了', () => admin('DELETE', to('bans', freed.value))), freed)]),
+      : [empty('你在这个社区里没有封禁权限，看不到名单，但能解封。'), strangers.length > 0 && form(change('解封', () => `${chosen(freed)} 要是在这里被封禁了，有邀请就能再进来。`, '解封了', () => admin('DELETE', to('bans', freed.value))), freed)]),
     fold('邀请', invites ? invites.length ? invites.map(v => row(v.code, facts(v.inviter && `${named(real(v.inviter))} 建的`, v.channel?.name && `进 #${v.channel.name}`, `${v.uses || 0} 人用过${v.max_uses ? `，最多 ${v.max_uses} 人` : ''}`, v.expires_at ? `${when(v.expires_at)} 前有效` : '一直有效'),
       change('删掉', '点开这条邀请的人进不来了。有注册链接带着它的话，用那条链接注册的人也进不了这个社区。', '删掉了', () => unseat(v.code)))) : empty('没有还能用的邀请')
       : empty('你在这个社区里没有管理邀请的权限，看不到。')),
