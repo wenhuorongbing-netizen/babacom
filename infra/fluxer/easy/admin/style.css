@@ -48,6 +48,8 @@ summary:hover { color: var(--accent-titanium); }
 dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 dialog .form select { flex-basis: 100%; }
 dialog select { flex: 1 1 40%; min-width: 0; } /* 两个占一行，下一行是说明和按钮，键盘弹出来也挨着 */
+dialog .row:has(> select) { flex-wrap: wrap; }
+dialog .row > div:has(+ select) { flex-basis: 100%; }
 #ask p { overflow-wrap: anywhere; color: var(--text-chat); }
 .word { min-height: 44px; }
 #toast { padding: 12px 20px; }
