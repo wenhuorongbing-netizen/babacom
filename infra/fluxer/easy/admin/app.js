@@ -111,7 +111,7 @@ async function copy(words) {
 function fresh(url, title, words) {
   const text = h('input', { value: url, readOnly: true, ariaLabel: '链接', onfocus: () => text.select() });
   const kids = [h('b', {}, title), h('div', { className: 'fresh' }, text, h('button', { type: 'button', className: 'main', onclick: () => copy(url) }, '复制')), h('p', { className: 'cap' }, words)];
-  if (made.open) return made.lastChild.before(...kids); // 前一条可能还没复制，新的排在它下面
+  if (made.open) return made.querySelector('footer').before(...kids); // 前一条可能还没复制，新的排在它下面
   made.replaceChildren(...kids, h('footer', {}, word('关掉', () => made.close())));
   made.ariaLabel = title;
   made.showModal();
