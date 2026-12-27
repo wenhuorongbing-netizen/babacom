@@ -110,9 +110,11 @@ async function copy(words) {
 // 刚建好的链接单独弹出来，一拿到就显示。有的只给一次，不能跟着后面的页面一起换掉
 function fresh(url, title, words) {
   const text = h('input', { value: url, readOnly: true, ariaLabel: '链接', onfocus: () => text.select() });
-  made.replaceChildren(h('b', {}, title), h('div', { className: 'fresh' }, text, h('button', { type: 'button', className: 'main', onclick: () => copy(url) }, '复制')), h('p', { className: 'cap' }, words), h('footer', {}, word('关掉', () => made.close())));
+  const kids = [h('b', {}, title), h('div', { className: 'fresh' }, text, h('button', { type: 'button', className: 'main', onclick: () => copy(url) }, '复制')), h('p', { className: 'cap' }, words)];
+  if (made.open) return made.prepend(...kids); // 前一条可能还没复制
+  made.replaceChildren(...kids, h('footer', {}, word('关掉', () => made.close())));
   made.ariaLabel = title;
-  made.open || made.showModal();
+  made.showModal();
 }
 
 // ---------- 邀请 ----------
@@ -130,26 +132,34 @@ async function invite() {
   const [config, mine, all, { pending_registrations: waiting }] = await Promise.all([read('instance:config:view', '/instance/config'), api('GET', '/users/@me/guilds'), can('user:lookup') ? everyone() : [], read('registration:review', '/instance/pending-registrations', { pending_registrations: [] })]);
   const { urls, mode, admin_registration_urls_enabled: works } = config?.registration || { urls: [] };
   count('invite', waiting.length);
-  const answer = (u, status) => () => admin('PATCH', '/instance/pending-registrations/' + u.user_id, { status });
+  const asking = (l, but) => waiting.some(w => w !== but && w.registration_url_id === l.id);
+  const answer = (u, status, done) => async () => {
+    await admin('PATCH', '/instance/pending-registrations/' + u.user_id, { status });
+    // 链接用不了了，也没有别人在等，它带的社区邀请就该收走
+    const l = urls.find(l => l.id === u.registration_url_id);
+    if (l?.invite_code && (used(l) || late(l) || l.revoked_at) && !asking(l, u)) return unseat(l.invite_code).then(() => done, () => done + '，但链接带的社区邀请没删掉');
+  };
   const from = u => urls.find(l => l.id === u.registration_url_id)?.label;
   const open = urls.filter(u => !u.revoked_at && !used(u) && !late(u)), done = urls.filter(u => !open.includes(u)).sort(by(u => -new Date(u.created_at)));
   // 等同意的和超过 7 天的链接，配的社区邀请不限时，链接过期了邀请还在
   const left = u => late(u) && !u.revoked_at && !used(u) && u.invite_code && (u.approval_required || new Date(u.expires_at) - new Date(u.created_at) > 7.1 * DAY);
   const revoke = u => async () => {
+    if (u.invite_code) await unseat(u.invite_code); // 先删邀请：没删成的话链接还在，能再点一次
     await admin('DELETE', '/instance/registration-urls/' + u.id);
-    if (u.invite_code) await unseat(u.invite_code).catch(() => { throw Object.assign(new Error('invite'), { words: '注册链接作废了，但里面的社区邀请没删掉，已有账号的人还能用它进社区' }); });
   };
+  // 同意的时候要靠链接带的邀请把人加进社区
+  const ending = (u, words) => () => asking(u) ? say('有人用这条链接申请了，先在上面同意或拒绝', true) : words;
   const joined = u => { const p = all.find(p => p.id === u.last_used_by_user_id); return `${p ? named(p) + ' ' : '已有人'}注册了，${when(u.last_used_at)}`; };
   const edit = can('instance:config:view', 'instance:config:update');
   const how = pick('怎么注册', Object.entries(modes).map(([k, [name]]) => [k, name]));
   if (mode) how.value = mode;
   return [
     ...list('等你同意', waiting, u => row(named(u), facts(named(u) !== u.username && u.username, from(u) && `用的是给 ${from(u)} 的链接`, when(u.requested_at) + ' 申请'),
-      change('拒绝', `${named(u)} 进不来，这个账号会删掉。`, '拒绝了', answer(u, 'rejected')), change('同意', `${named(u)} 马上就能登录。`, '同意了', answer(u, 'approved')))),
+      change('拒绝', `${named(u)} 进不来，这个账号会删掉。`, '拒绝了', answer(u, 'rejected', '拒绝了')), change('同意', `${named(u)} 马上就能登录。`, '同意了', answer(u, 'approved', '同意了')))),
     ...edit ? linkForm(mine) : [], ...can('*') ? await accountForm() : [],
     ...list('还能用的链接', open, u => row(u.label || '没写名字', facts(u.expires_at ? `${when(u.expires_at)} 前有效` : '一直有效', u.max_uses !== 1 && `${u.use_count} 人用过${u.max_uses ? `，最多 ${u.max_uses} 人` : ''}`, u.approval_required && '要管理员同意'), word('复制', () => copy(linkOf(u))),
-      edit && change('作废', `${u.label || '这个人'} 点开也注册不了了。要再邀请就重新建一条。`, '作废了', revoke(u)))),
-    ...list('以前的', done.slice(0, 30), u => row(u.label || '没写名字', used(u) || u.last_used_at ? joined(u) : u.revoked_at ? '作废了' : '过期了，没人用', edit && left(u) && change('作废', '注册早就过期了，这次把它带的社区邀请也删掉。', '作废了', revoke(u)))),
+      edit && change('作废', ending(u, `${u.label || '这个人'} 点开也注册不了了。要再邀请就重新建一条。`), '作废了', revoke(u)))),
+    ...list('以前的', done.filter((u, i) => i < 30 || left(u)), u => row(u.label || '没写名字', used(u) || u.last_used_at ? joined(u) : u.revoked_at ? '作废了' : '过期了，没人用', edit && left(u) && change('作废', ending(u, '注册早就过期了，这次把它带的社区邀请也删掉。'), '作废了', revoke(u)))),
     ...edit ? [h('h2', {}, '怎么注册'), form(change('改', () => how.value !== mode && modes[how.value][1], '改好了', () => setUp({ registration: { mode: how.value } })), how),
       row('所有注册链接', small(works ? '能用' : '都停了，谁点开都注册不了', !works), works ? change('全部停用', '还没用的链接都注册不了，随时能再打开。', '都停了', () => setUp({ registration: { admin_registration_urls_enabled: false } }))
         : change('打开', '没作废、没过期的链接又能注册了。', '打开了', () => setUp({ registration: { admin_registration_urls_enabled: true } })))] : [],
@@ -193,6 +203,12 @@ async function accountForm() {
   });
   return [h('h2', {}, '替别人建账号'), form(make, name, into)];
 }
+
+// 拉已有的人进社区，封禁和人数上限照样算
+const join = (g, id) => admin('PUT', `/guilds/${g}/members/${id}?respect_bans=true`).catch(e => {
+  if (e.status === 400 || e.status === 403) e.words = '没加进去。可能是在那里被封禁了、社区满了，或者对方进的社区太多了';
+  throw e;
+});
 
 // ---------- 成员 ----------
 const stopped = (u, days = 0) => new Date(u.temp_banned_until) - Date.now() > days * DAY;
@@ -250,7 +266,7 @@ async function person(u) {
   const turn = ++opened, path = '/users/' + u.id, off = state(u), mine = u.id === me.id;
   const [{ guilds: homes }, { sessions }, all] = await Promise.all([read('user:list:guilds', path + '/guilds?with_counts=false', { guilds: [] }), read('user:list:sessions', path + '/sessions', { sessions: [] }), can('guild:lookup') ? pages('guilds') : []]);
   if (turn !== opened) return; // 等的时候又点了别人
-  again = async () => { const now = await one(u.id); now ? await person(now) : who.close(); };
+  again = async () => { const now = await one(u.id); if (turn !== opened) return; now ? await person(now) : who.close(); };
   keepUser(u);
   const owned = homes.filter(g => g.owner_id === u.id), others = all.filter(g => !homes.some(x => x.id === g.id)), devices = sessions.filter(s => !s.deleted_at).sort(by(s => -new Date(s.approx_last_used_at)));
   const name = field('用户名', { value: u.username, maxLength: 32 }), into = pick('加进哪个社区', others.map(g => [g.id, g.name]));
@@ -269,7 +285,7 @@ async function person(u) {
       can('user:update:username') && over(u) && form(change('改用户名', () => name.value.trim() !== u.username && `以后要用 ${name.value.trim()} 登录，${u.username} 登不进去了。改好告诉本人。`, '改好了', () => admin('PATCH', path + '/username', { username: name.value.trim() })), name)),
     fold('社区',
       homes.map(g => row(g.name, g.owner_id === u.id ? '社区主人' : '', g.owner_id !== u.id && can('guild:kick_member') && change('移出', `${named(u)} 看不到“${g.name}”了，以后有邀请还能再进。`, '移出了', () => admin('DELETE', `/guilds/${g.id}/members/${u.id}`)))),
-      others.length > 0 && can('guild:force_add_member', 'user:list:guilds') && form(change('加进社区', () => `${named(u)} 马上进“${chosen(into)}”，不用邀请。在那里被封禁过的要先解封。`, '加进去了', () => admin('PUT', `/guilds/${into.value}/members/${u.id}?respect_bans=true`)), into)),
+      others.length > 0 && can('guild:force_add_member', 'user:list:guilds') && form(change('加进社区', () => `${named(u)} 马上进“${chosen(into)}”，不用邀请。在那里被封禁过的要先解封。`, '加进去了', () => join(into.value, u.id)), into)),
     can('acl:set:user') && !mine && over(u) && fold('管理权限', form(change('改权限', () => role.value !== (rank ?? 'custom') && effects[role.value], '改好了', () => admin('PUT', path + '/acls', { acls: ranks[role.value][1] })), role)),
     plain(u) && !u.pending_deletion_at && fold('违规', ...penalties(u, path, off)),
     plain(u) && fold('删除', ...removal(u, path, owned)),
@@ -327,7 +343,8 @@ async function community(id) {
   const pause = (label, days) => change(label, days ? `${days} 天内谁都不能用邀请进来，注册链接带的邀请也不行。已经停得更久的不会变短。` : '在这里停的邀请又能用了。', '', async () => {
     const { status, invites_paused_until: end } = await admin('POST', path + '/invite-pause', { until: days ? new Date(Date.now() + days * DAY).toISOString() : null });
     if (status === 'ineligible') throw Object.assign(new Error(status), { words: '这个社区不能暂停邀请' });
-    return end ? `邀请停到 ${when(end)}` : '邀请能用';
+    if (end) return `邀请停到 ${when(end)}`;
+    return (await admin('GET', path)).guild?.features.includes('INVITES_DISABLED') ? '这个社区自己的设置里关着邀请，要在聊天的社区设置里打开' : '邀请能用';
   });
   dialog(g.name,
     h('div', { className: 'row' }, face(g.id, g.name, g.icon && `icons/${g.id}/${g.icon}`), lines(g.name, facts(`${g.member_count} 人`, `${g.channels.length} 个频道`, `主人是 ${g.owner_global_name || g.owner_username || '（没有主人）'}`))),
@@ -336,7 +353,7 @@ async function community(id) {
         can('guild:kick_member') && change('移出', () => `${named(picked())} 看不到这个社区了，以后有邀请还能再进。`, '移出了', () => admin('DELETE', to('members'))),
         can('guild:ban_member') && change('封禁', () => `${named(picked())} 移出社区，有邀请也进不来。以前的消息留着，别的社区不受影响。`, '封禁了', () => admin('PUT', to('bans'), { delete_message_days: 0 })),
         can('guild:transfer_ownership') && change('设为主人', () => picked().bot ? say('机器人不能当主人', true) : `“${g.name}”以后归 ${named(picked())} 管，原来的主人只剩自己的身份组。`, '换好了', () => admin('PATCH', path, { new_owner_id: member.value }))),
-      outside.length > 0 && can('guild:list:members') && form(change('加进来', () => `${chosen(guest)} 马上进这个社区，不用邀请。${bans ? '' : '封禁过的人要先解封。'}`, '加进来了', () => admin('PUT', to('members', guest.value) + '?respect_bans=true')), guest)),
+      outside.length > 0 && can('guild:list:members') && form(change('加进来', () => `${chosen(guest)} 马上进这个社区，不用邀请。${bans ? '' : '封禁过的人要先解封。'}`, '加进来了', () => join(id, guest.value)), guest)),
     can('guild:ban_member') && fold('封禁名单', bans ? bans.length ? bans.map(b => row(named(b.user), b.reason, change('解封', `${named(b.user)} 有邀请就能再进来。`, '解封了', () => admin('DELETE', to('bans', b.user.id))))) : h('p', { className: 'empty' }, '没有封禁的人')
       : h('p', { className: 'empty' }, '你在这个社区里没有封禁权限，看不到名单。')),
     fold('设置',
