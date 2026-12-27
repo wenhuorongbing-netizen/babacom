@@ -1,4 +1,6 @@
-// 没关联过的 Discord 账号登录不了，Fluxer 只说“请向管理员申请”。这里改成回到登录页，说清楚该怎么做。
+// 登录页上我们自己加的两句话。
+// 一、没有账号的人要用注册链接。拿社区邀请链接来的人看到的也是登录页，会一直试密码，所以写明。
+// 二、没关联过的 Discord 账号登录不了，Fluxer 只说“请向管理员申请”。这里改成回到登录页，说清楚该怎么做。
 // nginx 把这个文件加进 Fluxer 的每个网页。它没加载时，还是进不来，只是停在 Fluxer 自己的提示上。
 (() => {
   const find = name => document.querySelector(`[data-flx="auth.${name}"]`)
@@ -6,8 +8,15 @@
   note.setAttribute('role', 'alert')
   note.style.cssText = 'margin:0 0 20px;text-align:center;text-wrap:balance;line-height:1.6;color:var(--text-primary)'
   let failed = false
+  const hint = document.createElement('p')
+  hint.style.cssText = 'margin:20px 0 0;text-align:center;text-wrap:balance;font-size:14px;line-height:1.6;color:var(--text-tertiary)'
+  hint.textContent = '没有账号？社区邀请链接不能用来注册，请找邀请你的人要一条注册链接。'
 
   const check = () => {
+    // 从社区邀请链接进来时，登录页是另一个名字。
+    const login = find('login-page.container-carousel') || document.querySelector('[data-flx="invite.invite-login-page.container-carousel"]')
+    if (!login) hint.remove()
+    else if (login.nextSibling !== hint) login.after(hint)
     // 关联失败是另一张卡片，名字不同，不动它。网址里没有 code 是在 Discord 点了取消，也不动。
     if (!failed && new URLSearchParams(location.search).has('code') && find('sso-callback-page.login-notice')) {
       failed = true
