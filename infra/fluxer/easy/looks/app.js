@@ -116,11 +116,11 @@ function draw() {
   for (const box of document.querySelectorAll('#look .picks[id]')) slide(box, b => !!b.is?.());
   if (sets[tab]) {
     const all = kinds.every(kind => wearing(tab, kind));
-    $('#whole').textContent = all ? '整套脱下' : '整套穿上';
+    $('#whole').textContent = all ? '整套脱下' : '整套试穿';
     $('#whole').onclick = () => { for (const kind of kinds) put(tab, kind, !all); draw(); };
   }
   $('#acts').replaceChildren(
-    h('button', { className: 'main', disabled: !!busy || same(), onclick: save }, same() && worn() ? '穿着呢' : '换上'),
+    h('button', { className: 'main', disabled: !!busy || same(), onclick: save }, same() && worn() ? '已保存' : '保存'),
     ...(same() ? [worn() && h('small', {}, '别人五分钟内看到')].filter(Boolean) : [text('不换了', () => { look = { ...saved }; choices(); draw(); })]));
   drawClub();
 }
@@ -269,4 +269,5 @@ async function start(rejected) {
   connect();
 }
 bench($('#bench'), $('#say'));
+$('#try').ontoggle = e => { if (!e.target.open && voice.mic) $('#mic').click(); }; // 收起来看不到“断开麦克风”，就替他断开
 start();
