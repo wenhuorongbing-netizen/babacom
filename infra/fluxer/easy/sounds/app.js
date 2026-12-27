@@ -75,6 +75,7 @@ const scope = () => [...[...guilds.keys()].map(id => 'guild:' + id), 'guilds', '
 let last;
 function draw() {
   if (!loaded) return;
+  if (!sounds.length) editing = undefined; // 删光了就没有可整理的
   const at = room(), wait = rest();
   $('#left').textContent = !at?.others.length ? '' : wait ? `歇 ${wait} 秒` : `还能放 ${TIMES - sent.length} 次`;
   $('#left').classList.toggle('wait', !!wait);
@@ -83,9 +84,9 @@ function draw() {
   const join = joins[scope()], state = JSON.stringify([sounds, join, editing, sure, busy]);
   if (state === last) return; // 没有变化就不重画，免得按钮丢掉焦点
   last = state;
-  $('#board').className = editing ? 'editing' : '';
+  $('#board').className = editing ? 'editing' : sounds.length ? '' : 'editing first';
   const full = sounds.length >= MOST, glyph = s => icon(starters[s.name] ? s.name : '声音');
-  $('#board').replaceChildren(...sounds.map((s, i) => {
+  $('#board').replaceChildren(...(sounds.length ? [] : [h('p', {}, '先挑一个现成的。点名字试听，点“放进来”就能放给大家听。'), ...ready('div')]), ...sounds.map((s, i) => {
     if (!editing) {
       const pad = h('button', { className: 'pad' });
       pad.innerHTML = glyph(s);
@@ -113,16 +114,16 @@ function tidy() {
   return b;
 }
 // 一行：图标和名字，点了就听
-function line(glyph, name, onclick) {
+function line(glyph, name, onclick, more) {
   const b = h('button', { type: 'button', className: 'line', onclick });
   b.innerHTML = glyph;
-  b.append(h('span', {}, name));
+  b.append(h('span', {}, name), ...(more ? [h('small', {}, more)] : []));
   return b;
 }
 function free() {
   const b = h('button', { className: 'pad free', disabled: !!busy, onclick: more });
   b.innerHTML = icon('加');
-  b.append(h('span', {}, '加声音'), h('small', {}, `${sounds.length} / ${MOST}`));
+  b.append(h('span', {}, sounds.length ? '加声音' : '选自己的文件，或者录一句'), ...(sounds.length ? [h('small', {}, `${sounds.length} / ${MOST}`)] : []));
   return b;
 }
 setInterval(draw, 1000);
@@ -154,10 +155,12 @@ async function rename(s) {
 }
 
 // ---------- 加声音 ----------
+// 现成的，还没放进来的那几个。一个都没有时直接列在页面上，有了以后在“加声音”里
+const ready = tag => Object.keys(starters).filter(n => !sounds.some(s => s.name === n)).map(name => h(tag, {},
+  line(icon(name), name, async () => hear(await starters[name]()), '试听'),
+  text('放进来', async () => { $('#more').close(); add(name, await starters[name]()); })));
 function more() {
-  $('#ready').replaceChildren(...Object.keys(starters).filter(n => !sounds.some(s => s.name === n)).map(name => h('li', {},
-    line(icon(name), name, async () => hear(await starters[name]())),
-    text('放进来', async () => { $('#more').close(); add(name, await starters[name]()); }))));
+  $('#ready').replaceChildren(...(sounds.length ? ready('li') : []));
   $('#more').showModal();
 }
 $('#close').onclick = () => $('#more').close();
