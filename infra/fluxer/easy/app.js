@@ -824,7 +824,7 @@ async function playNew(app, setup, name, kind) {
     settle();
     send(to, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
   }
-  (await shell).open(app, setup, room);
+  (await shell).open(app, setup, room, true);
 }
 
 // 聊天里的卡片：名字由 loader.js 写在上面，下面是谁和谁、轮到谁。只看屏幕上有的，每 10 秒看一次

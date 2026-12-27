@@ -28,7 +28,7 @@ $('#begin').onclick = () => {
   act(async () => {
     await openRoom(`${app}/${setup}/${room}`);
     await api('POST', `/channels/${channel}/messages`, { content: `来玩${list[app].choices[setup]}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
-    await play(app, setup, room);
+    await play(app, setup, room, true);
   });
 };
 function follow() {
@@ -39,14 +39,16 @@ function follow() {
 }
 addEventListener('hashchange', () => { follow(); draw(); });
 
-// 我开的房间，大的在前。删之前在那一行里再问一次。小程序关掉后重新读，刚开的也就在里面
-let mine, asking;
+// 我开的房间，新的在前，先列 3 间。带着 #rooms 来的是存满了要腾地方，全列出来，大的在前。
+// 删之前在那一行里再问一次。小程序关掉后重新读，刚开的也就在里面
+const FEW = 3, tight = location.hash === '#rooms';
+let mine, asking, full = tight;
 const where = at => [list[at[0]]?.choices[at[1]] ?? at[0], $('#where').querySelector(`[value="${at[2].split('-')[0]}"]`)?.text].filter(Boolean).join('，');
 async function rooms() {
   const [r, { size }] = await Promise.all([fetch('/easy/play/rooms', { headers: { Authorization: token }, cache: 'no-store' }), import('./shell.js')]);
   if (!r.ok) throw Error(r.status);
   mine = { size, ...await r.json() };
-  mine.rooms.sort((a, b) => b.size - a.size);
+  mine.rooms.sort((a, b) => (tight ? b.size - a.size : b.moved - a.moved));
   drawRooms();
 }
 const key = (at, className, label, onclick, more) => { const e = h('button', { type: 'button', className, onclick, ...more }, label); e.dataset.at = at; return e; };
@@ -60,17 +62,24 @@ function line({ at, size, moved }) {
   if (at === asking) return h('li', { className: 'ask' }, h('p', {}, `删掉“${name}”？删了找不回来，在玩的人也会退出。备份只有管理员能用。`),
     key('no ' + at, 'word', '留着', () => ask(at)), key('yes ' + at, 'main', '删掉', () => remove(at)));
   const when = new Date(moved).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
-  return h('li', {}, key('open ' + at, 'word', h('span', {}, name, h('small', {}, `${big}，上次有人动 ${when}`)), () => play(...at.split('/')), { title: '打开看看' }),
+  return h('li', {}, key('open ' + at, 'word', h('span', {}, name, h('small', {}, `${full ? big + '，' : ''}上次有人动 ${when}`)), () => play(...at.split('/')), { title: '打开看看' }),
     key('del ' + at, 'word', '删除', () => ask(at, true), { ariaLabel: `删除${name}，${big}` }));
 }
 function drawRooms() {
   const { size, used, most, rooms: all } = mine, saves = used - all.reduce((n, r) => n + r.size, 0);
   const had = document.activeElement.dataset.at; // 重画会丢焦点，画完还给它
   $('#used').textContent = `已用 ${size(used)}，最多 ${size(most)}${saves ? `。其中存档 ${size(saves)}，不能在这里删` : ''}`;
-  const more = all.length ? all.length > 100 && `还有 ${all.length - 100} 间小的，删掉上面的就会列出来` : '还没有。谁点“开一盘”，房间就算谁的。';
-  $('#rooms ul').replaceChildren(...all.slice(0, 100).map(line), ...more ? [h('li', {}, more)] : []);
+  $('#used').hidden = !full;
+  const shown = full ? 100 : FEW, rest = all.length - shown;
+  const more = !all.length ? '还没有。谁点“开一盘”，房间就算谁的。' : rest > 0 && (full ? `还有 ${rest} 间，删掉上面的就会列出来` : key('all', 'word', `全部 ${all.length} 间`, unfold));
+  $('#rooms ul').replaceChildren(...all.slice(0, shown).map(line), ...more ? [h('li', {}, more)] : []);
   $('#rooms').hidden = false;
   if (had) $(`[data-at="${had}"]`)?.focus();
+}
+function unfold() {
+  full = true;
+  drawRooms();
+  $(`#rooms li:nth-child(${FEW + 1}) button`).focus();
 }
 const remove = at => act(async () => {
   const r = await fetch('/easy/play/room/' + at, { method: 'DELETE', headers: { Authorization: token } });
@@ -88,6 +97,7 @@ Object.assign(page, { signedOut: start, GUILD_CREATE: draw, CHANNEL_CREATE: draw
   const first = !chosen;
   if (first) {
     try { list = await (await fetch('list.json', { cache: 'no-cache' })).json(); } catch { return broken(); }
+    list = Object.fromEntries(Object.entries(list).sort(by(([app]) => alone(app)))); // 这一页叫“一起玩”，单人的放最后
     chosen = Object.entries(list).map(([app, { choices }]) => `${app}/${Object.keys(choices)[0]}`)[0];
     follow();
   }

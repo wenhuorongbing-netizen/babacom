@@ -33,6 +33,16 @@ const narrow = `@media (max-width: 719px) {
 }
 :root:has(.noMask) { touch-action: none; }`; // noMask 是它在太空时给 body 加的
 
+const mine = {
+  'Sound Available!': '有声音了',
+  'ears flooded with new sensations.': '耳边涌来从没听过的动静。',
+  'perhaps silence is safer?': '也许安静更安全？',
+  'enable audio': '打开声音',
+  'disable audio': '不要声音',
+  'sound on.': '打开声音',
+  'sound off.': '关掉声音',
+};
+
 // 脚本都跑完了，游戏还没开始。比游戏先登记，所以先轮到
 document.addEventListener('DOMContentLoaded', () => {
   // 原来用 eval 存取，沙箱不让。别的行为照旧
@@ -55,6 +65,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const style = document.head.appendChild(document.createElement('style'));
   style.textContent = narrow;
+  // 新开的一局先关灯，和别的页面一样是黑的。它自己的“开灯”照样能换回来
+  const { loadGame } = Engine;
+  Engine.loadGame = () => {
+    const fresh = !localStorage.gameState;
+    loadGame.call(Engine);
+    if (fresh) $SM.set('config.lightsOff', true, true);
+  };
+  // 它的中文里缺这几句
+  if (localStorage.lang === 'zh_cn') _.setDynamicTranslator(words => mine[words] ?? words);
   // “出发”在长长的行李下面，不滚回去看不到地图
   const { onArrival } = World;
   World.onArrival = () => { scrollTo(0, 0); onArrival.call(World); };

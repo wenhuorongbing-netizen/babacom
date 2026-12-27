@@ -40,7 +40,7 @@ const WHY = { 400: '外壳不认这句话', 0: '网不通，没存上', 402: '�
 const whole = n => Number.isInteger(n) && n >= 0;
 const need = (ok, words) => { if (!ok) throw TypeError(words); };
 
-export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
+export function connect(port, { me, kind, setup, opener = false, urls = {}, old = [] }) {
   const asks = new Map(), coming = {};
   let count = 0, version = 0, saving = Promise.resolve(), hear = () => {};
   const ask = m => new Promise((ok, bad) => { asks.set(++count, { ok, bad }); port.postMessage({ k: count, ...m }); });
@@ -54,7 +54,7 @@ export function connect(port, { me, kind, setup, urls = {}, old = [] }) {
   port.start?.();
 
   return {
-    me, kind, setup,
+    me, kind, setup, opener,
     url: file => urls[file],
     // 清单里写了 later 的文件：要的时候才下，下好了给网址
     async file(name) {
