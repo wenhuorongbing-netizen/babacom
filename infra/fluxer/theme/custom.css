@@ -165,6 +165,13 @@ html.auth-page body,
 .auth-page:has([data-flx="auth.flow.auth-floating-back-button.button.back"]) [data-flx="auth.components.auth-brand-panel.wordmark"] {
 	margin-inline-start: 2rem;
 }
+/* Sign-up: say the rules before the form is sent, not after it is refused */
+.auth-page:lang(zh) [data-flx="auth.flow.auth-register-form-core.username-sign-in-hint"]::after {
+	content: "只能用英文字母、数字和下划线。";
+}
+.auth-page:lang(zh) fieldset:has(input[data-flx$="auth-register-form-core.form-field.set-drafted-form-value.password"]) label::after {
+	content: "（至少 8 位）";
+}
 /* Round the square app icon beside the form */
 .auth-page [data-flx="auth.components.auth-brand-panel.logo"] {
 	border-radius: 22%;
@@ -300,6 +307,7 @@ html.theme-dark [class*="VoiceCallView.module__lkParticipantPlaceholder"] {
 	[data-flx="channel.direct-message.dm-friends-view.title-section"],
 	[data-flx="channel.direct-message.dm-friends-view.divider"],
 	[data-flx="voice.voice-connection-status.voice-connection-status-inner.connection-id-row"],
+	[data-flx="voice.voice-participant-tile.voice-participant-tile-inner.participant-connection-text"],
 	[data-flx="channel.channel-header.overflow-slot.favorites"],
 	[data-flx="channel.channel-header.icon-button-mobile.toggle-favorite"],
 	[data-flx="app.user-area.user-area-inner.user-status"]:has([data-flx="app.user-area.user-area-inner.user-status-label"]),
@@ -327,6 +335,16 @@ html.theme-dark [data-flx="app.user-area.user-area-inner.section"] {
 	border-color: transparent;
 	background: var(--background-secondary);
 	box-shadow: none;
+}
+/* On a phone the arrow in a channel says what it does. Private chats keep the bare arrow */
+html:lang(zh) [data-flx="channel.channel-header.header-left-section"]:has([data-flx="channel.channel-header.channel-icon"]) [data-flx="channel.channel-header.back-button.back-click"] {
+	width: auto;
+	white-space: nowrap;
+}
+html:lang(zh) [data-flx="channel.channel-header.header-left-section"]:has([data-flx="channel.channel-header.channel-icon"]) [data-flx="channel.channel-header.back-button.back-click"]::after {
+	content: "返回";
+	margin-inline-start: 0.25rem;
+	font-size: 1rem;
 }
 /* A voice channel nobody opened yet is a sheet with one button. A running call keeps its own black */
 html.theme-dark [data-flx$="voice-active-header-wrapper"]:has([data-flx$="voice-join-empty-state"]),
