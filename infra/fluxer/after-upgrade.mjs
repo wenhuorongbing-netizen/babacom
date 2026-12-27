@@ -147,7 +147,12 @@ official.hear()
 say(official.used.length > 0, `网页版随时听得到音效板：官方登记进场的代码${official.used.length > 0 ? '认得出' : `认不出了，现在的指纹是 ${official.marks.join('、') || '没有'}。进语音约 30 秒后又听不到，见 easy/sounds/web.js`}`)
 for (const [name, ok] of [['_mediaEngineFacade', js.includes('window._mediaEngineFacade=')], ['getAllVoiceStatesInChannel', js.includes('getAllVoiceStatesInChannel(')], ['在网页里用 JSON.parse 读消息', /JSON\.parse\(\w+\);[^;]{0,200}Gateway payload missing/.test(js)]]) say(ok, `sounds/web.js 用到的 ${name}`)
 // 小程序用消息上的这两个记号定房间，从这个库里读登录
-for (const name of ['data-message-id', 'data-channel-id', 'FluxerAccounts']) say(js.includes(name), `小程序用到的 ${name}`)
+for (const name of ['data-message-id', 'data-channel-id', 'FluxerAccounts', 'getAllVoiceStatesInGuild']) say(new RegExp(`\\b${name}\\b`).test(js), `小程序用到的 ${name}`)
+// 我们的网页和小程序挑登录时看这三项。isValid 在别的库里有几百处，所以前两项只认账号记录里的
+for (const name of ['isValid', 'lastActive']) say(new RegExp(`userData:[^{}]*\\b${name}:`).test(js), `登录用到的 ${name}`)
+say(/\bapiEndpoint\b/.test(js), '登录用到的 apiEndpoint')
+// 前四个换来电铃声，后三个认头像是谁的、在哪个社区、多大
+for (const name of ['FluxerCustomSounds', 'customSounds', 'entranceSound', 'incoming-ring', 'data-flx-user-id', 'data-flx-guild-id', 'data-flx-size']) say(js.includes(`"${name}"`), `打扮用到的 ${name}`)
 // 安卓壳靠这几个认来电、接听、挂断、看通话里还有谁
 for (const name of ['data-incoming-call', '_mediaEngineFacade', 'getAllVoiceStatesInChannel', 'connectToVoiceChannel', 'disconnectFromVoiceChannel']) say(js.includes(name), `安卓壳用到的 ${name}`)
 say(used.size > 0 && !lost.length, `data-flx ${used.size - lost.length}/${used.size}`)
