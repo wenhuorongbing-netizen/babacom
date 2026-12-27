@@ -9,7 +9,7 @@
   note.style.cssText = 'margin:0 0 20px;text-align:center;text-wrap:balance;line-height:1.6;color:var(--text-primary)'
   let failed = false
   const hint = document.createElement('p')
-  hint.style.cssText = 'margin:20px 0 0;text-align:center;text-wrap:balance;line-height:1.6;color:var(--text-secondary)'
+  hint.style.cssText = 'margin:20px 0 0;text-align:center;text-wrap:balance;font-size:14px;line-height:1.6;color:var(--text-tertiary)'
   hint.textContent = '没有账号？社区邀请链接不能用来注册，请找邀请你的人要一条注册链接。'
 
   const check = () => {
