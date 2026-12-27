@@ -100,7 +100,7 @@
 - **2026-12-24**　自选的名字样式和身份组颜色谁盖过谁，由每个社区的管理员设定（[PRD](PRD.md#打扮)）。来源：Claude 问“自选的名字样式会盖过身份组颜色，和 Discord 相反，可以吗”，2026-12-24 Jack“让服务器管理员来决定 每个社区单独设定”。
 - **2026-12-24**　农场的美术由 Jack 自己设计，他直接和做农场美术的 Agent 谈。来源：2026-12-24 Jack“农场美术我回头来设计,但是主要是得我来设计,我去和农场美术自己聊”。
 - **2026-12-24**　Discord 登录开工，QQ 和微信登录先不做。#192 到 #208 现在合并。可以在 Jack 的电脑上装 Fluxer 的 Windows 应用来试。来源：Claude 依次问了这四件事，2026-12-24 Jack“开工 qq微信先不做 现在合并 可以”。
-- **2026-12-25**　每个分支都要有任务在做；没有任务的，或者已经做完的，就合并。来源：2026-12-25 Jack“每个branch都安排任务,没有任务或者开发完毕的就合并”。
+- **2026-12-25**　每个分支都要有任务在做；没有任务的，或者已经做完的，就合并。来源：2026-12-25 Jack“每个branch都安排任务,没有任务或者开发完毕的就合并”。**“每个分支都要有任务”已被 2026-12-27“同时最多做 3 件”取代。**
   - 做完的除了 #192 到 #208，还有 [#210](https://github.com/wenhuorongbing-netizen/babacom/pull/210)、[#211](https://github.com/wenhuorongbing-netizen/babacom/pull/211)、[#212](https://github.com/wenhuorongbing-netizen/babacom/pull/212)、[#213](https://github.com/wenhuorongbing-netizen/babacom/pull/213)。合并不等于上线：四套打扮、Discord 登录和小程序上不上线，仍然各自等 Jack 定。这是 Claude 的理解，Jack 还没确认。
   - 农场美术（[#209](https://github.com/wenhuorongbing-netizen/babacom/pull/209)）按 2026-12-24“农场的美术由 Jack 自己设计”留给 Jack，不在这次合并里。这是 Claude 的理解，Jack 还没确认。
 - **2026-12-25**　Jack 逐条回答了 Claude 列的 11 个问题。来源：2026-12-25 Jack“1.不行 2.行 3.ux是第一要务 4.可以 5.都要改除了樱花,太丑太土了 6.只给已有帐号的用 7.什么是薄壳,可以下载,可以放 8.什么是薄壳,可以,可以,可以,我报关 9.可以 10.可以,可以,可以 11.先不着急”。下面每条先写问的是什么，再写他的回答。
@@ -135,6 +135,12 @@
   - “所有操作”Claude 理解为平时要做的：注册链接、成员、举报、语音服务器、操作记录。很少用的留在官方后台，页面里有入口。
 - **2026-12-26**　把做完的 PR 都合并进 `main`，由 Claude 合。来源：Jack“1. 合并”。当天合了 45 个。农场美术 [#209](https://github.com/wenhuorongbing-netizen/babacom/pull/209) 由 Jack 自己管，安卓 [#218](https://github.com/wenhuorongbing-netizen/babacom/pull/218) 还没做完，两个都没合。
 - **2026-12-26**　管理页上线，社区里加一个只有管理员看得到的“管理”频道。来源：Jack“2.上”。
-- **2026-12-26**　Claude 负责安排：自己找需求，写下一轮 PRD，给每个分支派活，做完就合并。来源：Jack“你作为orchestration layer 继续寻找需求,优化 规划下一轮prd,每一个分支都安排继续开发 打磨, 优化, cleancode的任务,没有任务或者开发完毕的就合并”。这一轮的内容是 Claude 选的，见 [PRD](PRD.md#这一轮做什么)。
+- **2026-12-26**　Claude 负责安排：自己找需求，写下一轮 PRD，给每个分支派活，做完就合并。来源：Jack“你作为orchestration layer 继续寻找需求,优化 规划下一轮prd,每一个分支都安排继续开发 打磨, 优化, cleancode的任务,没有任务或者开发完毕的就合并”。那一轮的内容是 Claude 选的，见[当时的 PRD](https://github.com/wenhuorongbing-netizen/babacom/blob/879d8ed/docs/PRD.md#这一轮做什么)。**“自己找需求、直接派活”已被 2026-12-27“先定 PRD、架构和任务书，再开发”取代一部分：需求和架构先给 Jack 看。**
+- **2026-12-27**　先补齐参考、开发模型、需求表、架构和任务书，再开始开发（[AGENTS.md](../AGENTS.md)）。来源：Jack“先确定PRD……画表格画完了之后，架构啊什么的都定好了。然后基于此，你再去准备 Problem Engineering……然后才是开”。
+  - “Problem Engineering”Claude 理解为给 Agent 写任务书（prompt engineering）。
+  - 选哪种开发模型、[架构](ARCHITECTURE.md)里每一条的理由，是 Claude 写的。
+- **2026-12-27**　PRD 的下一轮和架构就这样定；同时最多做 3 件，没有该做的事就让分支空着。来源：Claude 问这两条可不可以，Jack“可以可以，这几个都要做的”。
+- **2026-12-27**　可以在线上建测试账号，用完删掉。安卓用 Jack 接上 ADB 的手机测。来源：Jack“我给你ADB连一个手机，然后你拿手机测……我也同意你在线上建测试账号，回头你删掉就行了”。
+- **2026-12-27**　农场（F6）不在这里做了，[#209](https://github.com/wenhuorongbing-netizen/babacom/pull/209) 关掉，不合并。取代 2026-12-24 起关于农场的几条。来源：Jack“你直接关掉那条线，也不要合并。……因为我已经做好，在别地方开发了”。
 
 旧裁决、签认和证据出处（含 G0–G6 门禁、迁移规格、旧原型规格）已归档，用 git 标签 `archive/2026-12-docs` 查：`git show archive/2026-12-docs:docs/archive/04-open-decisions.md`。
