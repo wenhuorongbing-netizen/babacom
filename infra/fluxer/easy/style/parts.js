@@ -83,6 +83,7 @@ function bench(box, say) {
     try { await voice.listen(on); tell(on ? '麦克风已接入。声音只在这个页面里算音量，不外放，不上传。' : hint); }
     catch (err) { tell(err.name === 'NotAllowedError' ? '浏览器没有允许使用麦克风。点地址栏左边的图标可以打开。' : '没有找到能用的麦克风。', true); }
     b.disabled = false; b.setAttribute('aria-pressed', !!voice.mic); b.textContent = voice.mic ? '断开麦克风' : '接入麦克风';
+    if (voice.mic && box.closest('details:not([open])')) b.click(); // 还在问权限时就收起来了，接上了马上断开
   };
   live.push(() => { drawWave(q('#wave'), 25); q('#db').textContent = voice.muted ? '已闭麦' : voice.level ? Math.round(voice.db) + ' dB' : '静音'; });
 }
