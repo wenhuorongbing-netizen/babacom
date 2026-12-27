@@ -107,6 +107,9 @@ async function load(title, asks) {
   if (waiting) dialog(title, cap('正在读…'));
   try { return await Promise.all(asks); } catch (e) { if (waiting) who.close(); throw e; }
 }
+// 不是非有不可的，读不到就先空着，记下名字给 gaps 说清楚
+const soft = (lost, name, empty, ask) => ask.catch(e => { if (e.status === 401) throw e; lost.push(name); return empty; });
+const gaps = lost => lost.length > 0 && h('p', { className: 'cap bad' }, `没读到${lost.join('、')}。不是没有，等一下再打开看。`);
 function fold(title, ...kids) {
   kids = kids.flat().filter(Boolean);
   if (!kids.length) return false;
@@ -143,9 +146,9 @@ async function health() {
 }
 const busyNow = (now, calls) => `${now.sessions} 台设备连着，${calls.total_voice_states} 人在语音里，已经运行 ${span(now.uptime_seconds)}`;
 async function home() {
-  const [{ pending_registrations: waiting }, { reports: told }, folk, all, calls, now, { jobs: failed }, keys, check, { regions }] = await Promise.all([
-    admin('GET', '/instance/pending-registrations'), admin('GET', '/reports?status=pending&limit=50'), everyone(), pages('guilds'), admin('GET', '/gateway/voice-state-counts'), admin('GET', '/gateway/stats'),
-    admin('GET', '/jobs?status=deadletter&max_lookback_days=7&limit=10'), admin('GET', '/api-keys'), health(), admin('GET', '/voice/regions?include_servers=true')]);
+  const lost = [], [{ pending_registrations: waiting }, { reports: told }, folk, all, calls, now, { jobs: failed }, keys, check, { regions }] = await Promise.all([
+    admin('GET', '/instance/pending-registrations'), admin('GET', '/reports?status=pending&limit=50'), everyone(), pages('guilds'), soft(lost, '通话人数', null, admin('GET', '/gateway/voice-state-counts')), soft(lost, '在线情况', null, admin('GET', '/gateway/stats')),
+    soft(lost, '后台任务', { jobs: [] }, admin('GET', '/jobs?status=deadletter&max_lookback_days=7&limit=10')), soft(lost, '接口密钥', [], admin('GET', '/api-keys')), health(), soft(lost, '语音服务器', { regions: [] }, admin('GET', '/voice/regions?include_servers=true'))]);
   count('invite', waiting.length);
   count('reports', told.length);
   const others = folk.filter(u => u.acls.length && u.id !== me.id), down = regions.flatMap(r => r.servers).filter(s => s.is_active && s.health.status === 'down');
@@ -157,14 +160,14 @@ async function home() {
     check.fault && to('server', '自动检查', check.fault, true),
     down.length > 0 && to('server', `${down.map(place).join('、')}的语音服务器连不上`, '通话会去别的服务器', true),
     failed.length && to('server', `${failed.length} 个后台任务失败了`, '最近 7 天', true),
-    ...others.map(u => row(`${named(u)} 也有管理权限`, small('这里应该只有你。点开取消，不认识就先停用。', true), word('看这个人', () => person(u)))),
+    ...others.map(u => row(`${named(u)} 也有管理权限`, small('这里应该只有你。点开收回他的权限，不认识的话再停用。', true), word('看这个人', () => person(u)))),
     keys.length && to('server', `有 ${keys.length} 个接口密钥`, '拿到密钥就能不登录改这个站。不是你建的就撤掉。', true),
   ].filter(Boolean);
-  return [...list('要你处理的', todo, x => x, '没有要处理的'),
+  return [gaps(lost), ...list('要你处理的', todo, x => x, lost.length ? '读到的里面没有要处理的' : '没有要处理的'),
     h('h2', {}, '现在'),
     to('people', `${folk.length} 个成员`, facts(`最近 7 天来过 ${folk.filter(lately(7)).length} 个`, `今天来过 ${folk.filter(lately(1)).length} 个`, `还没来过 ${folk.filter(u => !came(u)).length} 个`)),
     to('guilds', `${all.length} 个社区`, all.map(g => g.name).slice(0, 5).join('、')),
-    to('server', '服务器', facts(busyNow(now, calls), `硬盘${check.disk}`, `上次备份 ${check.backup}`))];
+    to('server', '服务器', facts(now && calls && busyNow(now, calls), `硬盘${check.disk}`, `上次备份 ${check.backup}`))];
 }
 
 // ---------- 邀请 ----------
@@ -338,17 +341,18 @@ const rulings = { warning: '警告', suspension: '停用', temporary_suspension:
 const limited = { direct_messages: '不能私信和加好友', reports: '不能举报', purchases: '不能购买' };
 const outcomes = { lifted: '解除了', reversed: '撤销了，判错了', expired: '到期了', superseded: '换成了新的处理' };
 async function person(u) {
-  const turn = ++opened, path = '/users/' + u.id, off = state(u), mine = u.id === me.id;
+  if (!u) throw Object.assign(new Error('gone'), { words: '这个账号已经没有了' });
+  const lost = [], turn = ++opened, path = '/users/' + u.id, off = state(u), mine = u.id === me.id;
   const [{ guilds: homes }, { sessions }, all, keys, tied, { custom_status: mood }, { decisions }, { badges }, { applications: bots }, { entries: past }, folk] = await load(named(u), [admin('GET', path + '/guilds?with_counts=false'), admin('GET', path + '/sessions'), pages('guilds'),
-    admin('GET', path + '/webauthn-credentials'), admin('GET', path + '/relationships'), admin('GET', path + '/custom-status'), admin('GET', `/enforcement-decisions?review_queue=false&subject_type=user&subject_id=${u.id}`), admin('GET', '/badges?type=user'),
-    admin('GET', path + '/applications'), admin('GET', path + '/change-log?limit=20'), everyone()]);
+    soft(lost, '通行密钥', [], admin('GET', path + '/webauthn-credentials')), soft(lost, '好友', {}, admin('GET', path + '/relationships')), soft(lost, '状态', {}, admin('GET', path + '/custom-status')), soft(lost, '处理记录', { decisions: [] }, admin('GET', `/enforcement-decisions?review_queue=false&subject_type=user&subject_id=${u.id}`)), soft(lost, '徽章', { badges: [] }, admin('GET', '/badges?type=user')),
+    soft(lost, '机器人', { applications: [] }, admin('GET', path + '/applications')), soft(lost, '改名记录', { entries: [] }, admin('GET', path + '/change-log?limit=20')), everyone()]);
   if (turn !== opened) return; // 等的时候又点了别人
   again = async () => { const now = await one(u.id); if (turn !== opened) return; now ? await person(now) : who.close(); };
   keepUser(u);
   const owned = homes.filter(g => g.owner_id === u.id), others = all.filter(g => !homes.some(x => x.id === g.id)), devices = sessions.filter(s => !s.deleted_at).sort(by(s => -new Date(s.approx_last_used_at)));
   const name = field('用户名', { value: u.username, maxLength: 32 }), into = pick('加进哪个社区', others.map(g => [g.id, g.name])), words = field('消息内容', { placeholder: '对方会收到一条系统私信', maxLength: 4000 });
   const call = id => { const f = folk.find(f => f.id === id); return f && named(f); };
-  dialog(named(u),
+  dialog(named(u), gaps(lost),
     h('div', { className: 'row' }, userFace(u.id), lines(named(u), facts(`用户名 ${u.username}`, `${when(born(u.id))} 注册`, came(u) ? `${when(u.last_active_at)} 来过` : '还没来过'), u.acls.length && small('管理员', !mine), off && small(off, true))),
     fold('登录',
       row('忘了密码', '建一条重设密码的链接，私下发给本人。', change('建链接', '谁拿到链接都能给这个账号设新密码，1 小时内有效。以前建的重设链接和本人存的恢复码马上作废。设好以后，已经登录的设备都要重新登录。', '建好了', async () => {
@@ -366,7 +370,7 @@ async function person(u) {
       others.length > 0 && form(change('加进社区', () => `${named(u)} 马上进“${chosen(into)}”，不用邀请。在那里被封禁过的要先解封。`, '加进去了', () => join(into.value, u.id)), into)),
     fold('资料', profile(u, path, mood)),
     fold('徽章', badgesOf(badges, u.badge_ids, ids => admin('PATCH', path + '/badges', { badge_ids: ids }), named(u))),
-    fold('好友', Object.entries(bonds).flatMap(([k, [category, label]]) => tied[k].map(t => {
+    fold('好友', Object.entries(bonds).flatMap(([k, [category, label]]) => (tied[k] || []).map(t => {
       const their = call(t.target_user_id) || t.target && named(t.target) || '已删除的账号';
       return row(their, facts(label, when(t.since)), change('删掉', category === 'friend' ? `${named(u)} 和 ${their} 不再是好友。` : `${named(u)} 和 ${their} 之间的好友申请收回。`, '删掉了', () => admin('DELETE', `${path}/relationships/${t.target_user_id}?category=${category}`)));
     }))),
@@ -434,7 +438,7 @@ function removal(u, path, owned) {
     () => u.enforcement_decision_id ? lift(u) : admin('DELETE', path + '/deletion', { expected_pending_deletion_at: u.pending_deletion_at }, `取消删除 ${named(u)}`))), messages];
   // Fluxer 会照删不误，留下没有主人的社区
   if (owned.length) return [row('删除账号', `${named(u)} 是“${owned.map(g => g.name).join('”“')}”的主人。先去“社区”里换个主人，才能删。`), messages];
-  const remove = change('删除账号', () => `${named(u)} 马上退出，不能登录。${+date.value ? `${date.value} 天后账号彻底删掉，在那之前可以取消。` : '账号马上删掉，找不回来。'}发过的消息会留着，要清掉就先点“清空消息”。`, '等着删了', async () => {
+  const remove = change('删除账号', () => `${named(u)} 马上退出${isNaN(cause.value) && +date.value ? '' : '，不能登录'}。${+date.value ? `${date.value} 天后账号彻底删掉，在那之前可以取消${isNaN(cause.value) ? '，他自己重新登录也会取消' : ''}。` : '账号马上删掉，找不回来。'}发过的消息会留着，要清掉就先点“清空消息”。${isNaN(cause.value) ? '' : '因为违规删的，他的邮箱可能以后不能再注册，针对他的举报也可能一起结掉。'}`, '等着删了', async () => {
     if (u.enforcement_decision_id && isNaN(cause.value)) throw Object.assign(new Error('held'), { words: '这个账号因为违规停用着。先恢复再删，或者选一条违规原因' });
     await admin('PUT', path + '/deletion', { days_until_deletion: +date.value || 14, immediate: !+date.value, basis: basis(cause.value) }, chosen(cause));
     if (+date.value) return;
@@ -457,10 +461,10 @@ async function communities() {
 const acts = { 1: '改了社区设置', 10: '建了频道', 11: '改了频道', 12: '删了频道', 13: '加了频道权限', 14: '改了频道权限', 15: '删了频道权限', 20: '移出了成员', 21: '清理了不活跃的成员', 22: '封禁了成员', 23: '解封了成员', 24: '改了成员', 25: '改了成员的身份组', 26: '把人挪到别的语音', 27: '让人断开了语音', 28: '加了机器人',
   30: '建了身份组', 31: '改了身份组', 32: '删了身份组', 40: '建了邀请', 41: '改了邀请', 42: '删了邀请', 50: '建了网络钩子', 51: '改了网络钩子', 52: '删了网络钩子', 60: '加了表情', 61: '改了表情', 62: '删了表情', 72: '删了消息', 73: '批量删了消息', 74: '置顶了消息', 75: '取消了置顶', 90: '加了贴纸', 91: '改了贴纸', 92: '删了贴纸' };
 async function community(id, title) {
-  const turn = ++opened, path = '/guilds/' + id;
+  const lost = [], turn = ++opened, path = '/guilds/' + id;
   const [{ guild: g }, members, all, bans, invites, { emojis }, { stickers }, { audit_log_entries: past }, { badges }] = await load(title, [admin('GET', path), pages('members', path + '/members'), everyone(),
     api('GET', path + '/bans').catch(() => null), api('GET', path + '/invites').catch(() => null), // 管理接口不给这两份名单，只能用你自己在那个社区里的权限读
-    admin('GET', path + '/emojis'), admin('GET', path + '/stickers'), admin('GET', path + '/audit-logs?limit=50'), admin('GET', '/badges?type=guild')]);
+    soft(lost, '表情', { emojis: [] }, admin('GET', path + '/emojis')), soft(lost, '贴纸', { stickers: [] }, admin('GET', path + '/stickers')), soft(lost, '谁改过什么', { audit_log_entries: [] }, admin('GET', path + '/audit-logs?limit=50')), soft(lost, '徽章', { badges: [] }, admin('GET', '/badges?type=guild'))]);
   if (turn !== opened) return;
   if (!g) return who.close();
   again = () => community(id, title);
@@ -468,7 +472,7 @@ async function community(id, title) {
   const real = u => all.find(a => a.id === u.id) || u, call = id => { const u = all.find(u => u.id === id) || members.find(m => m.user.id === id)?.user; return u && named(u); };
   const everybody = members.map(m => ({ ...real(m.user), m })), inside = everybody.filter(u => u.id !== g.owner_id), outside = all.filter(u => !members.some(m => m.user.id === u.id) && !bans?.some(b => b.user.id === u.id) && !state(u));
   everybody.forEach(keepUser);
-  const name = field('社区名', { value: g.name, maxLength: 100 }), member = pick('成员', inside.map(u => [u.id, named(u) + (u.m.nick ? `（${u.m.nick}）` : '')])), guest = pick('加谁', outside.map(u => [u.id, named(u)])), cause = pick('原因', causes.filter(([v]) => v !== 'housekeeping'));
+  const name = field('社区名', { value: g.name, maxLength: 100 }), member = pick('成员', inside.map(u => [u.id, named(u) + (u.m.nick ? `（${u.m.nick}）` : '')])), freed = pick('解封谁', outside.map(u => [u.id, named(u)])), guest = pick('加谁', outside.map(u => [u.id, named(u)])), cause = pick('原因', causes.filter(([v]) => v !== 'housekeeping'));
   const to = (kind, id = member.value) => `${path}/${kind}/${id}`, picked = () => inside.find(u => u.id === member.value);
   const pause = (label, days) => change(label, days ? `${days} 天内谁都不能用邀请进来，注册链接带的邀请也不行。已经停得更久的不会变短。` : '在这里停的邀请又能用了。', '', async () => {
     const { status, invites_paused_until: end } = await admin('POST', path + '/invite-pause', { until: days ? new Date(Date.now() + days * DAY).toISOString() : null });
@@ -481,19 +485,19 @@ async function community(id, title) {
   calm.value = g.default_message_notifications;
   const art = Object.entries({ icon: '头像', banner: '横幅', splash: '邀请背景' }).filter(([k]) => g[k]), pic = pick('清掉哪张图', art);
   const asset = (a, what) => row(a.name, `${call(a.creator_id) || '不知道谁'} 加的${what}`, h('img', { className: 'badge', src: new URL(a.media_url, location.href).pathname, alt: '' }), change('删掉', `大家都用不了“${a.name}”了，以前发过的也看不到图。`, '删掉了', () => admin('DELETE', path + '/assets', { ids: [a.id] })));
-  dialog(g.name,
+  dialog(g.name, gaps(lost),
     h('div', { className: 'row' }, face(g.id, g.name, g.icon && `icons/${g.id}/${g.icon}`), lines(g.name, facts(`${g.member_count} 人`, `${g.channels.length} 个频道`, `${when(born(g.id))} 建的`, call(g.owner_id) ? `主人是 ${call(g.owner_id)}` : '没有主人'))),
     fold('成员',
       inside.length > 0 && h('div', { className: 'form' }, member,
         word('看这个人', async () => person(await one(member.value))),
-        change('移出', () => `${named(picked())} 看不到这个社区了，以后有邀请还能再进。`, '移出了', () => admin('DELETE', to('members'))),
-        change('封禁', () => `${named(picked())} 移出社区，有邀请也进不来。以前的消息留着，别的社区不受影响。`, '封禁了', () => admin('PUT', to('bans'), { delete_message_days: 0 })),
+        change('移出', () => picked().id === me.id ? say('这是你自己', true) : `${named(picked())} 看不到这个社区了，以后有邀请还能再进。`, '移出了', () => admin('DELETE', to('members'))),
+        change('封禁', () => picked().id === me.id ? say('这是你自己', true) : `${named(picked())} 移出社区，有邀请也进不来。以前的消息留着，别的社区不受影响。`, '封禁了', () => admin('PUT', to('bans'), { delete_message_days: 0 })),
         change('清掉昵称', () => picked().m.nick ? `${named(picked())} 在这个社区里的昵称“${picked().m.nick}”去掉，显示原来的名字。` : say('没有另起昵称', true), '清掉了', () => admin('DELETE', to('members') + '/profile-fields', { fields: ['nick'], basis: { type: 'holder_request' } }, '清掉昵称')),
         change('设为主人', () => picked().bot ? say('机器人不能当主人', true) : `“${g.name}”以后归 ${named(picked())} 管，原来的主人只剩自己的身份组。`, '换好了', () => admin('PATCH', path, { new_owner_id: member.value }))),
       outside.length > 0 && form(change('加进来', () => `${chosen(guest)} 马上进这个社区，不用邀请。${bans ? '' : '封禁过的人要先解封。'}`, '加进来了', () => join(id, guest.value)), guest),
       outside.length > 1 && row('把所有人都加进来', `还有 ${outside.length} 个人不在里面。`, change('全加进来', `${outside.map(named).join('、')} 马上进这个社区。`, '', () => each(outside, u => join(id, u.id))))),
     fold('封禁名单', bans ? bans.length ? bans.map(b => row(named(real(b.user)), b.reason, change('解封', `${named(real(b.user))} 有邀请就能再进来。`, '解封了', () => admin('DELETE', to('bans', b.user.id))))) : empty('没有封禁的人')
-      : empty('你在这个社区里没有封禁权限，看不到名单。')),
+      : [empty('你在这个社区里没有封禁权限，看不到名单，但能解封。'), form(change('解封', () => `${chosen(freed)} 要是在这里被封禁了，有邀请就能再进来。`, '解封了', () => admin('DELETE', to('bans', freed.value))), freed)]),
     fold('邀请', invites ? invites.length ? invites.map(v => row(v.code, facts(v.inviter && `${named(real(v.inviter))} 建的`, v.channel?.name && `进 #${v.channel.name}`, `${v.uses || 0} 人用过${v.max_uses ? `，最多 ${v.max_uses} 人` : ''}`, v.expires_at ? `${when(v.expires_at)} 前有效` : '一直有效'),
       change('删掉', '点开这条邀请的人进不来了。有注册链接带着它的话，用那条链接注册的人也进不了这个社区。', '删掉了', () => unseat(v.code)))) : empty('没有还能用的邀请')
       : empty('你在这个社区里没有管理邀请的权限，看不到。')),
@@ -520,18 +524,18 @@ async function reports() {
   const [{ reports: now }, { reports: old }] = await Promise.all([admin('GET', '/reports?status=pending&limit=50'), admin('GET', '/reports?status=resolved&limit=10')]);
   count('reports', now.length);
   // 被举报的原话只有单条查询才给
-  await Promise.all(now.map(async r => Object.assign(r, await admin('GET', '/reports/' + r.report_id))));
+  await Promise.all(now.map(async r => Object.assign(r, await admin('GET', '/reports/' + r.report_id).catch(e => { if (e.status === 401) throw e; return { unread: true }; }))));
   const target = r => r.reported_user_global_name || r.reported_user_username || r.reported_guild_name || '不知道是谁';
   const said = r => { const m = r.message_context?.find(m => m.id === r.reported_message_id); return m && (m.content || '（图片或文件）'); };
   const end = (r, resolution, outcome) => admin('PATCH', '/reports/' + r.report_id, { status: 'resolved', resolution, outcome });
   const told = words => `${words}，举报的人会收到一条系统消息。改不回来。`;
-  const line = (r, ...acts) => h('div', { className: 'row' }, lines(`${target(r)}（${kinds[r.report_type]}）`, said(r) && h('q', {}, said(r)), r.additional_info && `说明：${r.additional_info}`,
+  const line = (r, ...acts) => h('div', { className: 'row' }, lines(`${target(r)}（${kinds[r.report_type]}）`, said(r) && h('q', {}, said(r)), r.unread && small('原话没读到，等一下再打开看', true), r.additional_info && `说明：${r.additional_info}`,
     facts(grounds[r.category] || r.reason_label || r.category, `${r.reporter_global_name || r.reporter_username || '匿名'} 举报`, when(r.reported_at))), ...acts);
   return [
     ...list('等你处理', now, r => line(r,
       r.reported_user_id && word('看这个人', async () => person(await one(r.reported_user_id))),
-      r.reported_message_id && r.reported_guild_id && change('删消息', told('这条消息删掉，谁都看不到了'), '消息删了', async () => {
-        await api('DELETE', `/channels/${r.reported_channel_id}/messages/${r.reported_message_id}`).catch(e => { if (e.status !== 404) throw e; }); // 已经没了也算删了
+      r.reported_message_id && r.reported_channel_id && change('删消息', told('这条消息删掉，谁都看不到了'), '消息删了', async () => {
+        await admin('DELETE', `/channels/${r.reported_channel_id}/messages/${r.reported_message_id}`, { basis: { type: 'housekeeping' } }, '删被举报的消息'); // 不用在那个社区里，已经没了也算删了
         await end(r, 'actioned', 'removed');
       }),
       change('没问题', told('没有违规'), '记为没问题', () => end(r, 'no_violation')),
@@ -564,7 +568,7 @@ async function server() {
     }),
     ...notices(notice),
     ...list('后台任务', [...busy, ...failed], j => row(tasks[j.task_type] || j.task_type, small(facts(jobs[j.status] || j.status, j.progress_total > 0 && `${j.progress_current}/${j.progress_total}`, j.error_message, when(j.started_at || j.created_at)), j.status === 'deadletter'),
-      j.status !== 'deadletter' && !j.cancel_requested && change('取消', '做了一半的不会退回去。', '取消了', () => admin('PUT', `/jobs/${j.job_id}/cancellation`))), '没有在做的，最近 7 天也没有失败的'),
+      j.status !== 'deadletter' && !j.cancel_requested && change('取消', '做了一半的不会退回去。', '', async () => (await admin('PUT', `/jobs/${j.job_id}/cancellation`)).cancelled ? '让它停了，手上这一步做完就停' : ['没停成，可能已经做完了', true])), '没有在做的，最近 7 天也没有失败的'),
     h('h2', {}, '修东西'),
     row('重新加载所有社区', '好几个人都看到不对的频道或成员时用。', change('重新加载', '所有人会闪一下，消息不受影响。正在打的电话可能要重连。', '', async () => `${(await admin('POST', '/gateway/reloads', { guild_ids: [] })).count} 个社区重新加载了`)),
     row('重建搜索', '消息、成员或社区搜不到时用。', change('重建', '后台慢慢做，做完之前可能搜不全。', '开始重建了，在“后台任务”里看进度', () => admin('POST', '/search/indexes/all/refreshes', {}))),
@@ -606,7 +610,7 @@ async function photo(input) {
 async function settings() {
   const [{ policy, app_public: { branding } }, { limit_config: limits }, { badges }, ...walled] = await Promise.all([admin('GET', '/instance/config'), admin('GET', '/limit-config'), admin('GET', '/badges'), ...Object.keys(walls).map(k => admin('GET', `/blocklists/${k}/entries?limit=100`))]);
   const base = limits.rules.find(r => r.id === 'default').limits;
-  const title = field('站点名字', { value: branding.product_name, maxLength: 64 }), icon = upload('站点图标'), art = upload('徽章图片'), tag = field('徽章名字', { placeholder: '徽章名字，比如：元老', maxLength: 64 }), about = field('徽章说明', { placeholder: '说明，可以不写', maxLength: 200, required: false, pattern: null }), type = pick('给谁用', [['user', '给成员用'], ['guild', '给社区用']]);
+  const title = field('站点名字', { value: branding.product_name, maxLength: 64 }), icon = upload('站点图标'), art = upload('徽章图片'), tag = field('徽章名字', { placeholder: '徽章名字，比如：元老', maxLength: 64 }), about = field('徽章说明', { placeholder: '说明，可以不写', maxLength: 200, required: false, pattern: '.*' }), type = pick('给谁用', [['user', '给成员用'], ['guild', '给社区用']]);
   const wall = pick('拦什么', Object.entries(walls).map(([k, [name]]) => [k, name])), what = field('要拦的内容', { maxLength: 200 }), long = pick('拦多久', [[24, '1 天'], [168, '7 天'], [720, '30 天'], [8760, '一年']]);
   wall.onchange = () => { what.placeholder = walls[wall.value][2]; long.hidden = wall.value !== 'ip'; };
   wall.onchange();
@@ -622,8 +626,8 @@ async function settings() {
     form(change('改名字', () => title.value.trim() !== branding.product_name && `登录页、浏览器标签和系统消息里都显示“${title.value.trim()}”。大家刷新以后才看到。`, '改好了', () => setUp({ app_public: { branding: { product_name: title.value.trim() } } })), title),
     form(change('换图标', '浏览器标签和登录页都换成这张图，最好是正方形。大家刷新以后才看到。', '换好了', async () => admin('POST', '/instance/config/branding-assets', { kind: 'icon', image: await photo(icon) })), icon, branding.icon_url && change('用回原来的', '图标换回 Fluxer 自带的。', '换回来了', () => admin('POST', '/instance/config/branding-assets', { kind: 'icon', image: null }))),
     h('h2', {}, '开关'),
-    // Fluxer 只让私信关一次，重新打开就锁住了
-    policy.direct_messages_locked && !policy.direct_messages_disabled ? row('私信', '开着。以前关过一次又打开了，Fluxer 不许再关。') : flip('私信', !policy.direct_messages_disabled, '大家又能一对一聊天了。打开以后就不能再关，Fluxer 只许关一次。', '大家不能一对一聊天，只能在社区里说话。以前的私信还在。只能关这一次，重新打开以后就不能再关了。', on => ({ direct_messages_disabled: !on, friends_disabled: policy.friends_disabled })),
+    // Fluxer 重新打开私信后会锁住，再关要带上解锁
+    flip('私信', !policy.direct_messages_disabled, '大家又能一对一聊天了。', '大家不能一对一聊天，只能在社区里说话。以前的私信还在。', on => ({ direct_messages_disabled: !on, ...(!on && { direct_messages_locked: false }), friends_disabled: policy.friends_disabled })),
     flip('加好友', !policy.friends_disabled, '大家又能互相加好友了。', '谁都不能再加好友，已经是好友的不变。', on => ({ friends_disabled: !on })),
     flip('谁都能建社区', policy.guild_create_access, '每个人都能自己建社区。', '只有你能建社区，已经有的不变。', on => ({ guild_create_access: on })),
     h('h2', {}, '上限'),
@@ -661,7 +665,7 @@ async function log() {
   let seen = 0;
   const next = async fresh => {
     if (fresh) seen = 0;
-    const id = which.value, { logs } = await admin('GET', `/audit-logs?access=write&limit=100&offset=${seen}${id && `&target_type=user&target_id=${id}`}`);
+    const id = which.value, { logs } = await admin('GET', `/audit-logs?access=write&limit=100&offset=${seen}${id && `&target_id=${id}`}`);
     if (id !== which.value) return; // 等的时候又换了人
     seen += logs.length;
     const rows = logs.map(l => row(did[l.action] || l.action.replaceAll('_', ' '), facts(target(l) && `对 ${named(target(l))}`, where(l), l.metadata?.new_name && `改成“${l.metadata.new_name}”`, l.metadata?.ip || l.metadata?.phrase || l.metadata?.domain, l.audit_log_reason, l.admin_user && `${named(l.admin_user)} 操作`, when(l.created_at))));
