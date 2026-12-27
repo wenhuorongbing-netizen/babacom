@@ -1,5 +1,5 @@
 'use strict';
-/* 公用零件：图标、徽章、按钮状态、试声台、每帧循环。样式在 parts.css，声音在 voice.js。 */
+/* 公用零件：图标、按钮状态、试声台、每帧循环。样式在 parts.css，声音在 voice.js。 */
 const el = (tag, cls = '', html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 
 /* 图标：24 格。duo 是激活时填 15% 的那一块 */
@@ -32,16 +32,6 @@ const icons = {
   语音频道: both('<path d="M3.75 9.25h3.5L12 5v14l-4.75-4.25h-3.5z"/>') + '<path d="M15.5 9.25a4 4 0 0 1 0 5.5M18.25 6.5a7.75 7.75 0 0 1 0 11"/>',
 };
 const icon = name => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
-
-
-/* 徽章：12 格 */
-const badges = {
-  声波: '<path d="M1.5 5v2M4.5 2.75v6.5M7.5 1.25v9.5M10.5 4.25v3.5"/>',
-  星标: '<path d="M6 .5c.5 3.4 2.1 5 5.5 5.5C8.1 6.5 6.5 8.1 6 11.5 5.5 8.1 3.9 6.5.5 6 3.9 5.5 5.5 3.9 6 .5z" fill="currentColor" stroke="none"/>',
-  半圆: '<path d="M6 1.25a4.75 4.75 0 0 1 0 9.5z" fill="currentColor"/><circle cx="6" cy="6" r="4.75"/>',
-  斜线: '<path d="M1.25 10.75l9.5-9.5M1.25 5.25l4-4M6.75 10.75l4-4"/>',
-};
-const badge = name => `<svg class="badge" viewBox="0 0 12 12" aria-hidden="true">${badges[name]}</svg>`;
 
 /* 按钮：开关时换图标和颜色 */
 const key = (name, cls = '') => { const b = el('button', 'ib dock ' + cls, icon(name)); b.type = 'button'; b.setAttribute('aria-label', name); return b; };

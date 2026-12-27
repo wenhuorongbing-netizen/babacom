@@ -3,6 +3,15 @@
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const wrap = x => x - Math.floor(x);
 
+/* 徽章：12 格 */
+const badges = {
+  声波: '<path d="M1.5 5v2M4.5 2.75v6.5M7.5 1.25v9.5M10.5 4.25v3.5"/>',
+  星标: '<path d="M6 .5c.5 3.4 2.1 5 5.5 5.5C8.1 6.5 6.5 8.1 6 11.5 5.5 8.1 3.9 6.5.5 6 3.9 5.5 5.5 3.9 6 .5z" fill="currentColor" stroke="none"/>',
+  半圆: '<path d="M6 1.25a4.75 4.75 0 0 1 0 9.5z" fill="currentColor"/><circle cx="6" cy="6" r="4.75"/>',
+  斜线: '<path d="M1.25 10.75l9.5-9.5M1.25 5.25l4-4M6.75 10.75l4-4"/>',
+};
+const badge = name => `<svg class="badge" viewBox="0 0 12 12" aria-hidden="true">${badges[name]}</svg>`;
+
 /* 头像：灰度图，只用来看框的效果 */
 const hill = (x, k) => .75 - k * .24 + .13 * Math.sin(x * (2.2 + k * .5) + k * 1.9);
 const looks = {

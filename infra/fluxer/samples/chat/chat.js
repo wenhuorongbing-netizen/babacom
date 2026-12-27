@@ -35,7 +35,7 @@ function cover() {
   }
   return c;
 }
-function part(x) {
+function piece(x) {
   if (typeof x === 'string') { const p = el('p'); p.textContent = x; return p; }
   if (x.quote) { const q = el('q'); q.textContent = `${x.quote[0]}：${x.quote[1]}`; return q; }
   const d = el('div', 'shot');
@@ -45,7 +45,7 @@ function part(x) {
 function message([who, ago, ...body], last, fresh) {
   const more = last && last[0] === who && last[1] - ago < 5;
   const li = el('li', 'msg' + (more ? ' more' : '') + (fresh ? ' new-msg' : '')), d = el('div');
-  li.append(avatar(who), d); d.append(el('b', '', who), el('time', '', clock(ago)), ...body.map(part));
+  li.append(avatar(who), d); d.append(el('b', '', who), el('time', '', clock(ago)), ...body.map(piece));
   return li;
 }
 
