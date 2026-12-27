@@ -111,7 +111,7 @@ async function copy(words) {
 function fresh(url, title, words) {
   const text = h('input', { value: url, readOnly: true, ariaLabel: '链接', onfocus: () => text.select() });
   const kids = [h('b', {}, title), h('div', { className: 'fresh' }, text, h('button', { type: 'button', className: 'main', onclick: () => copy(url) }, '复制')), h('p', { className: 'cap' }, words)];
-  if (made.open) return made.prepend(...kids); // 前一条可能还没复制
+  if (made.open) return made.lastChild.before(...kids); // 前一条可能还没复制，新的排在它下面
   made.replaceChildren(...kids, h('footer', {}, word('关掉', () => made.close())));
   made.ariaLabel = title;
   made.showModal();
@@ -142,13 +142,17 @@ async function invite() {
   const from = u => urls.find(l => l.id === u.registration_url_id)?.label;
   const open = urls.filter(u => !u.revoked_at && !used(u) && !late(u)), done = urls.filter(u => !open.includes(u)).sort(by(u => -new Date(u.created_at)));
   // 等同意的和超过 7 天的链接，配的社区邀请不限时，链接过期了邀请还在
-  const left = u => late(u) && !u.revoked_at && !used(u) && u.invite_code && (u.approval_required || new Date(u.expires_at) - new Date(u.created_at) > 7.1 * DAY);
+  const left = u => !u.revoked_at && u.invite_code && (u.approval_required || late(u) && !used(u) && new Date(u.expires_at) - new Date(u.created_at) > 7.1 * DAY);
   const revoke = u => async () => {
-    if (u.invite_code) await unseat(u.invite_code); // 先删邀请：没删成的话链接还在，能再点一次
     await admin('DELETE', '/instance/registration-urls/' + u.id);
+    if (u.invite_code) await unseat(u.invite_code).catch(() => { throw Object.assign(new Error('invite'), { words: '注册链接作废了，但它带的社区邀请没删掉，已有账号的人还能用。去聊天的社区设置里删' }); });
   };
-  // 同意的时候要靠链接带的邀请把人加进社区
-  const ending = (u, words) => () => asking(u) ? say('有人用这条链接申请了，先在上面同意或拒绝', true) : words;
+  // 同意的时候要靠链接带的邀请把人加进社区，点的时候再看一眼有没有人在等
+  const ending = (u, words) => async () => {
+    const { pending_registrations: now } = await read('registration:review', '/instance/pending-registrations', { pending_registrations: [] });
+    const n = u.invite_code ? now.filter(w => w.registration_url_id === u.id).length : 0;
+    return words + (n ? `有 ${n} 个人用它申请了还没处理，最好先同意，不然同意了也要你再把人加进社区。` : '');
+  };
   const joined = u => { const p = all.find(p => p.id === u.last_used_by_user_id); return `${p ? named(p) + ' ' : '已有人'}注册了，${when(u.last_used_at)}`; };
   const edit = can('instance:config:view', 'instance:config:update');
   const how = pick('怎么注册', Object.entries(modes).map(([k, [name]]) => [k, name]));
@@ -159,7 +163,7 @@ async function invite() {
     ...edit ? linkForm(mine) : [], ...can('*') ? await accountForm() : [],
     ...list('还能用的链接', open, u => row(u.label || '没写名字', facts(u.expires_at ? `${when(u.expires_at)} 前有效` : '一直有效', u.max_uses !== 1 && `${u.use_count} 人用过${u.max_uses ? `，最多 ${u.max_uses} 人` : ''}`, u.approval_required && '要管理员同意'), word('复制', () => copy(linkOf(u))),
       edit && change('作废', ending(u, `${u.label || '这个人'} 点开也注册不了了。要再邀请就重新建一条。`), '作废了', revoke(u)))),
-    ...list('以前的', done.filter((u, i) => i < 30 || left(u)), u => row(u.label || '没写名字', used(u) || u.last_used_at ? joined(u) : u.revoked_at ? '作废了' : '过期了，没人用', edit && left(u) && change('作废', ending(u, '注册早就过期了，这次把它带的社区邀请也删掉。'), '作废了', revoke(u)))),
+    ...list('以前的', done.filter((u, i) => i < 30 || left(u)), u => row(u.label || '没写名字', used(u) || u.last_used_at ? joined(u) : u.revoked_at ? '作废了' : '过期了，没人用', edit && left(u) && change('作废', ending(u, '这条链接本来就不能注册了，这次把它带的社区邀请也删掉。'), '作废了', revoke(u)))),
     ...edit ? [h('h2', {}, '怎么注册'), form(change('改', () => how.value !== mode && modes[how.value][1], '改好了', () => setUp({ registration: { mode: how.value } })), how),
       row('所有注册链接', small(works ? '能用' : '都停了，谁点开都注册不了', !works), works ? change('全部停用', '还没用的链接都注册不了，随时能再打开。', '都停了', () => setUp({ registration: { admin_registration_urls_enabled: false } }))
         : change('打开', '没作废、没过期的链接又能注册了。', '打开了', () => setUp({ registration: { admin_registration_urls_enabled: true } })))] : [],
@@ -344,7 +348,8 @@ async function community(id) {
     const { status, invites_paused_until: end } = await admin('POST', path + '/invite-pause', { until: days ? new Date(Date.now() + days * DAY).toISOString() : null });
     if (status === 'ineligible') throw Object.assign(new Error(status), { words: '这个社区不能暂停邀请' });
     if (end) return `邀请停到 ${when(end)}`;
-    return (await admin('GET', path)).guild?.features.includes('INVITES_DISABLED') ? '这个社区自己的设置里关着邀请，要在聊天的社区设置里打开' : '邀请能用';
+    const now = await admin('GET', path).catch(() => null);
+    return !now ? '在这里停的取消了' : now.guild?.features.includes('INVITES_DISABLED') ? '这个社区自己的设置里关着邀请，要在聊天的社区设置里打开' : '邀请能用';
   });
   dialog(g.name,
     h('div', { className: 'row' }, face(g.id, g.name, g.icon && `icons/${g.id}/${g.icon}`), lines(g.name, facts(`${g.member_count} 人`, `${g.channels.length} 个频道`, `主人是 ${g.owner_global_name || g.owner_username || '（没有主人）'}`))),
