@@ -5,17 +5,21 @@ const NO_CARD = 1 << 2; // 这条消息不要网址预览
 const link = () => location.hash.slice(1).split('/');
 const play = async (...at) => (await import('./shell.js')).open(...at);
 
+let picked = ''; // 只有人自己选过的才留着，不然社区一个个到的时候，会停在先到的那个
+$('#where').onchange = e => { picked = e.target.value; };
 function draw() {
   $('#games').replaceChildren(...Object.entries(list).flatMap(([app, { choices }]) => Object.entries(choices).map(([setup, name]) => {
     const it = `${app}/${setup}`;
     return h('button', { type: 'button', ariaPressed: String(it === chosen), onclick() { chosen = it; draw(); } }, name);
   })));
-  const where = $('#where'), was = where.value;
+  const where = $('#where');
   const group = (label, all) => all.length && Object.assign(h('optgroup', { label }, ...all.map(([id, name]) => h('option', { value: id }, name))));
   const place = c => c.position ?? 0;
-  where.replaceChildren(...[...[...guilds.values()].map(g => group(g.name, [...g.channels.values()].filter(c => c.type === 0).sort(by(place)).map(c => [c.id, c.name]))),
+  // 默认发到第一个，所以 BabaCom 排最前，朋友自己开的社区在后面。社区不止一个时，频道前面写上是哪个社区的
+  const all = [...guilds.values()].sort(by(g => g.name !== 'BabaCom'));
+  where.replaceChildren(...[...all.map(g => group(g.name, [...g.channels.values()].filter(c => c.type === 0).sort(by(place)).map(c => [c.id, all.length > 1 ? `${g.name}：${c.name}` : c.name]))),
     group('私聊', [...direct.channels.values()].filter(c => c.type === 1 || c.type === 3).map(c => [c.id, c.name || (c.recipients || []).map(u => nameOf(u.id)).join('、') || '私聊']))].filter(Boolean));
-  if (was) where.value = was;
+  if (picked) where.value = picked;
   const solo = alone(chosen?.split('/')[0]);
   for (const e of document.querySelectorAll('.room')) e.hidden = solo;
   $('#begin').textContent = solo ? '打开' : '开一盘';
