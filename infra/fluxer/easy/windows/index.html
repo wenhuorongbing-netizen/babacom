@@ -21,34 +21,39 @@
 </header>
 <main>
   <h1>Windows 版 BabaCom</h1>
-  <p>和网页版一样，另外切到别的窗口也能按住说话，关掉窗口还在托盘里收消息。</p>
+  <p>切到别的窗口也能按住说话，关掉窗口还能收到消息。</p>
   <div id="other" hidden>
     <p>这是装在 Windows 电脑上的，这台设备装不了。在这里用网页版就行。</p>
     <a class="main" href="/">打开网页版</a>
   </div>
-  <a id="get" class="main" href="BabaCom.zip" download>下载 BabaCom.zip</a>
+  <a id="get" class="main" href="BabaCom.zip" download>下载 Windows 版</a>
   <p id="about" role="status">正在读版本和大小</p>
 
   <h2>怎么装</h2>
   <ol>
-    <li><b>解压。</b>右键点下载好的 BabaCom.zip，选“全部解压缩”，放到一个不会删的文件夹。里面的文件要放在一起。</li>
-    <li><b>打开。</b>双击解压出来的 BabaCom.exe，有的电脑只显示 BabaCom。双击了没反应，多半是还没解压。</li>
-    <li><b>被拦下时。</b>弹出“Windows 已保护你的电脑”，就点“更多信息”，再点“仍要运行”。会拦是因为我们没买代码签名，Windows 不认识这个程序。</li>
+    <li>右键点下载好的文件，选<b>“全部解压缩”</b>。</li>
+    <li>打开解压出来的文件夹，里面的文件要留在一起。</li>
+    <li>双击 <b>BabaCom.exe</b>。有的电脑只显示 BabaCom。</li>
   </ol>
 
-  <h2>换新版</h2>
-  <p>先右键点托盘里的 BabaCom 图标，选“退出”，再用新解压出来的文件盖掉旧的。旧的没退出就打开新的，出来的还是旧版。新版第一次打开会再被拦一次，照上面点。登录和设置都还在。</p>
-
-  <h2>不想用了</h2>
-  <p>先从托盘退出，再删掉解压出来的文件夹。登录和设置另外存着，要一起删，就在文件夹的地址栏里输入 <code>%LOCALAPPDATA%</code>，按回车，删掉里面的 BabaCom 文件夹。</p>
-
-  <h2>装不了</h2>
-  <p>开了“智能应用控制”的电脑可能直接不让打开，也没有“仍要运行”。不用改电脑的设置，用网页版就行。</p>
-  <a class="ghost" href="/">打开网页版</a>
-
-  <h2>核对文件</h2>
-  <p>想确认下载的文件没被换过，在下载文件夹里打开终端，执行 <code>certutil -hashfile BabaCom.zip SHA256</code>，结果要和这一串一样：</p>
-  <code id="hash">正在读</code>
+  <details>
+    <summary>弹出“Windows 已保护你的电脑”</summary>
+    <p>点“更多信息”，再点“仍要运行”。我们没买代码签名，所以 Windows 不认识这个程序。</p>
+    <p>没有“仍要运行”，就是电脑开了“智能应用控制”。不用改设置，<a href="/">用网页版</a>就行。</p>
+  </details>
+  <details>
+    <summary>换新版</summary>
+    <p>右键点右下角的 BabaCom 图标，选“退出”，再用新文件盖掉旧的。登录和设置都还在。</p>
+  </details>
+  <details>
+    <summary>不想用了</summary>
+    <p>先退出，再删掉解压出来的文件夹。登录和设置要一起删，就在文件夹的地址栏里输入 <code>%LOCALAPPDATA%</code>，按回车，删掉里面的 BabaCom 文件夹。</p>
+  </details>
+  <details>
+    <summary>核对下载的文件</summary>
+    <p>在下载文件夹里打开终端，执行 <code>certutil -hashfile BabaCom.zip SHA256</code>，结果要和这一串一样：</p>
+    <code id="hash">正在读</code>
+  </details>
 </main>
 <script src="page.js" defer></script>
 </body>
