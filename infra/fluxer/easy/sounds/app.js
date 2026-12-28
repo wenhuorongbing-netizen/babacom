@@ -26,6 +26,7 @@ live.push(() => {
   drawWave(c, c.clientWidth > 600 ? 127 : 63, t => past[Math.round(t * 31)] * (1 - t));
 });
 async function fetched(s) {
+  if (!s.id) return starters[s.name]();
   if (!heard.has(s.hash)) heard.set(s.hash, await ear().decodeAudioData(await (await fetch(new URL(s.url).pathname)).arrayBuffer()));
   return heard.get(s.hash);
 }
@@ -40,6 +41,14 @@ function room() {
 const rest = () => { sent = sent.filter(t => t > Date.now() - PER); return sent.length < TIMES ? 0 : Math.ceil((sent[0] + PER - Date.now()) / 1000); };
 async function play(s, button) {
   const at = room();
+  // 现成的声音要先存进自己的账号，别人才听得到。只有自己听就不用存
+  if (!s.id && at?.others.length) {
+    ear(); // 手机上要在点下去的这一刻打开声音
+    await add(s.name, await fetched(s));
+    s = sounds.find(x => x.name === s.name);
+    button = document.querySelector(`.pad[data-name="${CSS.escape(s?.name)}"]`);
+    if (!button) return; // 没存成，add 已经说了
+  }
   const send = async () => {
     try { await api('POST', `/voice/channels/${at.id}/entrance-sound`, { sound_id: s.id }); } catch (e) {
       if (e.status === 429) { sent = Array(TIMES).fill(Date.now()); e.words = '放得太勤，别人没听到'; }
@@ -79,21 +88,22 @@ function draw() {
   const at = room(), wait = rest();
   $('#left').textContent = !at?.others.length ? '' : wait ? `歇 ${wait} 秒` : `还能放 ${TIMES - sent.length} 次`;
   $('#left').classList.toggle('wait', !!wait);
-  $('#room').textContent = (editing && hint) || (!at ? '你不在语音里，只有自己听得到' : at.others.length ? `${at.name}：${at.others.join('，')}` : `${at.name}里只有你`);
+  $('#room').textContent = (editing && hint) || (!at ? '你不在语音里，只有自己听得到' : at.others.length ? `${at.others.join('、')}都能听到 · ${at.name}` : `${at.name}里只有你，进来的人才听得到`);
   $('#board').disabled = !!(wait && at?.others.length && !editing);
   const join = joins[scope()], state = JSON.stringify([sounds, join, editing, sure, busy]);
   if (state === last) return; // 没有变化就不重画，免得按钮丢掉焦点
   last = state;
-  $('#board').className = editing ? 'editing' : sounds.length ? '' : 'editing first';
+  $('#board').className = editing ? 'editing' : '';
   const full = sounds.length >= MOST, glyph = s => icon(starters[s.name] ? s.name : '声音');
-  $('#board').replaceChildren(...(sounds.length ? [] : [h('p', {}, '先挑一个现成的。点名字试听，点“放进来”就能放给大家听。'), ...ready('div')]), ...sounds.map((s, i) => {
+  $('#board').replaceChildren(...(editing ? sounds : pads(full)).map((s, i) => {
     if (!editing) {
       const pad = h('button', { className: 'pad' });
       pad.innerHTML = glyph(s);
-      pad.append(h('span', {}, s.name), h('small', {}, (s.duration_ms / 1000).toFixed(1) + ' 秒'));
+      pad.dataset.name = s.name;
+      pad.append(h('span', {}, s.name), h('small', {}, s.id ? (s.duration_ms / 1000).toFixed(1) + ' 秒' : '现成的'));
       const corner = h('span', { className: 'corner' });
-      if (join === s.id) { corner.innerHTML = icon('进场'); corner.firstChild.classList.add('join'); pad.title = '进语音时放这个'; }
-      corner.append(h('kbd', { ariaHidden: 'true' }, i + 1));
+      if (s.id && join === s.id) { corner.innerHTML = icon('进场'); corner.firstChild.classList.add('join'); pad.title = '进语音时放这个'; }
+      if (i < 8) corner.append(h('kbd', { ariaHidden: 'true' }, i + 1));
       pad.append(corner);
       pad.onclick = () => play(s, pad);
       return pad;
@@ -105,7 +115,12 @@ function draw() {
   }), ...(editing || full ? [] : [free()]));
   $('#acts').replaceChildren(...(editing ? [h('button', { className: 'main', onclick() { editing = sure = undefined; draw(); } }, '好了')] : [
     sounds.length > 0 && tidy()].filter(Boolean)));
-  $('#foot').hidden = editing || !sounds.length;
+  $('#foot').hidden = !!editing;
+}
+// 现成的总排在前面，存没存位置都不变，后面是自己加的。存满了就只剩存着的
+function pads(full) {
+  const first = Object.keys(starters).map(name => sounds.find(s => s.name === name) || { name });
+  return [...first.filter(s => s.id || !full), ...sounds.filter(s => !first.includes(s))];
 }
 function tidy() {
   const b = h('button', { className: 'ghost', onclick() { editing = true; draw(); } });
@@ -114,16 +129,16 @@ function tidy() {
   return b;
 }
 // 一行：图标和名字，点了就听
-function line(glyph, name, onclick, more) {
+function line(glyph, name, onclick) {
   const b = h('button', { type: 'button', className: 'line', onclick });
   b.innerHTML = glyph;
-  b.append(h('span', {}, name), ...(more ? [h('small', {}, more)] : []));
+  b.append(h('span', {}, name));
   return b;
 }
 function free() {
-  const b = h('button', { className: 'pad free', disabled: !!busy, onclick: more });
+  const b = h('button', { className: 'pad free', disabled: !!busy, onclick: () => $('#more').showModal() });
   b.innerHTML = icon('加');
-  b.append(h('span', {}, sounds.length ? '加声音' : '选自己的文件，或者录一句'), ...(sounds.length ? [h('small', {}, `${sounds.length} / ${MOST}`)] : []));
+  b.append(h('span', {}, '加自己的声音'), h('small', {}, `存了 ${sounds.length} / ${MOST}`));
   return b;
 }
 setInterval(draw, 1000);
@@ -155,14 +170,6 @@ async function rename(s) {
 }
 
 // ---------- 加声音 ----------
-// 现成的，还没放进来的那几个。一个都没有时直接列在页面上，有了以后在“加声音”里
-const ready = tag => Object.keys(starters).filter(n => !sounds.some(s => s.name === n)).map(name => h(tag, {},
-  line(icon(name), name, async () => hear(await starters[name]()), '试听'),
-  text('放进来', async () => { $('#more').close(); add(name, await starters[name]()); })));
-function more() {
-  $('#ready').replaceChildren(...(sounds.length ? ready('li') : []));
-  $('#more').showModal();
-}
 $('#close').onclick = () => $('#more').close();
 $('#file').onclick = () => $('#pick').click();
 $('#pick').onchange = async () => {

@@ -36,14 +36,6 @@ kbd { min-width: 18px; border: 1px solid var(--border-hairline); border-radius: 
 .line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line .ico { flex: none; width: 18px; height: 18px; color: var(--icon-idle); transition: color var(--ease); }
 .line:hover .ico { color: var(--text-primary); }
-.line small { font-size: 13px; font-weight: 400; color: var(--text-secondary); }
-/* 一个声音都没有时，现成的直接列出来 */
-.first > p { padding-bottom: 12px; font-size: 16px; color: var(--text-primary); }
-.first .pad.free { display: flex; align-items: center; height: 56px; margin-top: 16px; }
-@media (min-width: 761px) {
-  .first { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
-  .first > :is(p, .free) { grid-column: 1 / -1; }
-}
 .word.on { color: var(--accent-titanium); }
 .word.sure { color: var(--status-danger); }
 .word.sure:hover { background: var(--status-danger-glow); }
@@ -51,8 +43,7 @@ kbd { min-width: 18px; border: 1px solid var(--border-hairline); border-radius: 
 dialog { width: min(400px, calc(100% - 32px)); margin: auto; padding: 16px; border: 0; color: inherit; }
 dialog::backdrop { background: rgba(9, 10, 12, .6); }
 dialog.specular { position: fixed; }
-#more li { display: flex; align-items: center; height: 48px; }
-#more .line { height: 48px; padding: 0 8px; }
+#more p { padding: 8px; }
 dialog footer { display: flex; justify-content: flex-end; gap: 4px; margin-top: 16px; }
 #more footer { justify-content: flex-start; padding-top: 12px; border-top: 1px solid var(--border-hairline); }
 #more #close { margin-left: auto; }
