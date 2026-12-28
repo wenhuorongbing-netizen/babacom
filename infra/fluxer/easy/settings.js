@@ -49,7 +49,6 @@ function frame(name, hash, keys = true) {
   f.onload = () => {
     const page = f.contentWindow, doc = f.contentDocument
     if (!doc) return f.replaceWith(h('div', { className: 'bb-miss', role: 'alert' }, h('p', {}, '没打开'), h('button', { type: 'button', onclick: e => e.target.parentElement.replaceWith(frame(name, hash)) }, '再试')))
-    if (!page.location.pathname.startsWith('/easy/')) return leave() // 它自己跳回了聊天
     doc.documentElement.classList.add('inside') // 样式在 wide.css
     f.dataset.ready = ''
     page.addEventListener('pagehide', () => delete f.dataset.ready)
