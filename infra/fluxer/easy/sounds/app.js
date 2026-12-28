@@ -44,10 +44,12 @@ async function play(s, button) {
   // 现成的声音要先存进自己的账号，别人才听得到。只有自己听就不用存
   if (!s.id && at?.others.length) {
     ear(); // 手机上要在点下去的这一刻打开声音
-    await add(s.name, await fetched(s));
-    s = sounds.find(x => x.name === s.name);
-    button = document.querySelector(`.pad[data-name="${CSS.escape(s?.name)}"]`);
-    if (!button) return; // 没存成，add 已经说了
+    const saved = () => sounds.find(x => x.name === s.name);
+    return act(async () => {
+      if (!saved()) await store(s.name, await fetched(s));
+      // 等 act 重画完再放。存的时候可能换了频道，所以重新走一遍 play。没存成时点“再试”也会走到这里
+      setTimeout(() => { const pad = saved() && $(`.pad[data-name="${CSS.escape(s.name)}"]`); if (pad) play(saved(), pad); });
+    });
   }
   const send = async () => {
     try { await api('POST', `/voice/channels/${at.id}/entrance-sound`, { sound_id: s.id }); } catch (e) {
@@ -97,7 +99,7 @@ function draw() {
   const full = sounds.length >= MOST, glyph = s => icon(starters[s.name] ? s.name : '声音');
   $('#board').replaceChildren(...(editing ? sounds : pads(full)).map((s, i) => {
     if (!editing) {
-      const pad = h('button', { className: 'pad' });
+      const pad = h('button', { className: 'pad', disabled: !!busy && !s.id });
       pad.innerHTML = glyph(s);
       pad.dataset.name = s.name;
       pad.append(h('span', {}, s.name), h('small', {}, s.id ? (s.duration_ms / 1000).toFixed(1) + ' 秒' : '现成的'));
@@ -117,10 +119,10 @@ function draw() {
     sounds.length > 0 && tidy()].filter(Boolean)));
   $('#foot').hidden = !!editing;
 }
-// 现成的总排在前面，存没存位置都不变，后面是自己加的。存满了就只剩存着的
+// 自己加的在前面，数字键先给它们。后面是现成的，存没存位置都不变。存满了就只剩存着的
 function pads(full) {
-  const first = Object.keys(starters).map(name => sounds.find(s => s.name === name) || { name });
-  return [...first.filter(s => s.id || !full), ...sounds.filter(s => !first.includes(s))];
+  const ready = Object.keys(starters).map(name => sounds.find(s => s.name === name) || { name });
+  return [...sounds.filter(s => !ready.includes(s)), ...ready.filter(s => s.id || !full)];
 }
 function tidy() {
   const b = h('button', { className: 'ghost', onclick() { editing = true; draw(); } });
@@ -204,8 +206,8 @@ async function use(blob, name) {
   try { buffer = await ear().decodeAudioData(await blob.arrayBuffer()); } catch { return say('打不开'); }
   if (buffer.duration < .2) return say('太短了');
   $('#more').close();
-  const called = await ask(name.slice(0, 12), buffer);
-  if (called) add(called, buffer, Number($('#from').value));
+  const called = await ask(name.slice(0, 12), buffer), from = Number($('#from').value);
+  if (called) act(() => store(called, buffer, from));
 }
 // 问名字。给了声音就能试听，长的还能选从哪开始
 function ask(name, buffer) {
@@ -221,10 +223,10 @@ function ask(name, buffer) {
   $('#edit').showModal();
   return new Promise(done => ($('#edit').onclose = () => { playing?.stop(); done($('#edit').returnValue === 'ok' && $('#name').value.trim()); }));
 }
-const add = (name, buffer, from = 0) => act(async () => {
+async function store(name, buffer, from = 0) {
   await api('POST', '/users/@me/entrance-sounds', { name, audio: await wav(buffer, from) });
   await read().catch(broken); // 已经存好了，只重读，不重存
-});
+}
 // 剪到 5 秒，单声道，存成 WAV
 async function wav(buffer, from) {
   const o = new OfflineAudioContext(1, Math.floor(Math.min(SECONDS, buffer.duration - from) * RATE), RATE), source = new AudioBufferSourceNode(o, { buffer });
