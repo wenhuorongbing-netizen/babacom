@@ -68,10 +68,11 @@ function frame(name, hash, keys = true) {
 }
 const phoneBack = () => $('app.mobile-settings-components.mobile-header.back-button', box() ?? h('i'))?.click()
 async function tour() {
+  const { guide } = await import('./guide.js') // 先加载，加载不了就别关设置
   shut()
   $('app.settings-modal-header.button.close', $(CONTENT) ?? h('i'))?.click()
   phoneBack()
-  ;(await import('./guide.js')).guide()
+  guide()
 }
 // 在一起玩里开了一盘：先收起设置，再把它盖在聊天上，和点消息里的卡片一样
 addEventListener('bb-play', e => {
