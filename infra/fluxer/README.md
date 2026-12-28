@@ -4,7 +4,7 @@
 
 **出事了先看：** [检查](#检查)、[常用命令](#常用命令)、[退掉一次更新](#退掉一次更新)、[恢复](#备份和恢复)。
 
-**改网页先看：** [小程序](docs/apps.md)、[打扮](docs/looks.md)、[老人版和音效板](docs/easy.md)、[Discord 登录](docs/login.md)、[语音服务器和私聊直连](docs/voice.md)、[Windows 壳](../apps/windows/README.md)。
+**改网页先看：** [小程序](docs/apps.md)、[打扮](docs/looks.md)、[老人版、音效板和设置里的 BabaCom](docs/easy.md)、[Discord 登录](docs/login.md)、[语音服务器和私聊直连](docs/voice.md)、[Windows 壳](../apps/windows/README.md)。
 
 | 文件 | 作用 |
 |---|---|
@@ -68,7 +68,7 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `1
 
 - 只有站长能用，也就是有 Fluxer 全部管理权限的账号，现在只有 Jack 的。别人打开只有一句“这一页只有站长能用”。由 Fluxer 判断，页面里没有密钥，也没有自己的后端。
 - 这一页不能给别人管理权限，只能收回。多出一个管理员或一个接口密钥，总览会提醒。
-- 入口放在社区里一个只有管理员看得见的链接频道，指向上面的地址。频道只是方便找，不是保护。
+- 入口在[设置的 BabaCom 一组](docs/easy.md#设置里的-babacom)里，只有站长看得见。藏起来只是省得别人误点，不是保护。
 - 停用和警告必须写一句说明，对方会看到。自己和别的管理员不能停用、警告、删除，要先收回他的权限。
 - 清空消息、删除账号、解散社区要照着打一遍名字。删除账号默认等 14 天，这期间可以取消；不是因为犯规删的，本人重新登录也会取消。发过的消息会留着，要另外清空。社区主人要先换主人才能删。
 - 看一个社区的封禁名单和邀请，要你自己在那个社区里有权限。没有的话看不到名单，但能解封。
@@ -105,7 +105,7 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `1
 
 - **`apps-server.js`、`login.conf`、`login-server.js`、`easy.conf`、`looks-server.js` 和 `easy/apps/` 没传齐，不要 `up -d`**：少一个文件，Docker 会在那个位置建一个空目录，容器起不来，要先删掉那个目录再传。不用 Discord 登录也要传，没有 `login.env` 它什么都不做。第一次装时还没有 `apps` 和 `login` 容器，前两行不用重启，`up -d` 会建。
 - 不要删掉 `easy/` 再传，盖上去就行：`check.sh` 会往里面写 `status.txt`，浏览器里存着的旧网页也还要用旧文件。
-- nginx 里 `sub_filter` 那行给 Fluxer 的每个网页加上我们的脚本。删掉哪个，哪个功能就关掉，比如删掉 `apps/loader.js`，聊天里就没有小程序的入口。
+- nginx 里 `sub_filter` 那行给 Fluxer 的每个网页加上我们的脚本。删掉哪个，哪个功能就关掉，比如删掉 `apps/loader.js`，聊天里就没有小程序的入口；删掉 `p2p.js`，设置里的 BabaCom 一组也会没有。
 
 ### 升级 Fluxer
 
