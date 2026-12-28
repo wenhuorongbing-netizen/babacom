@@ -1,0 +1,17 @@
+/* 放进 Fluxer 设置里的那几页，外面这一层。颜色照 style/tokens.css。 */
+[data-bb-open] > [data-flx="app.settings-modal-layout.settings-modal-desktop-content-component.desktop-content"]:not(#bb-pane) { display: none !important; }
+[data-bb-open] button[data-settings-tab][aria-selected=true]:not([data-bb]) { background: none !important; color: #A6ABB5 !important; }
+[data-bb-open] button[data-settings-tab][aria-selected=true]:not([data-bb]) * { color: inherit !important; }
+[data-bb-open] [data-flx$="sidebar-sub-items"] { display: none !important; }
+[data-bb]:not(:has(~ [data-bb]:not([hidden]))) [data-flx$="divider"] { display: none; }
+[data-bb][hidden], [data-bb-group][hidden] { display: none !important; }
+#bb-pane iframe { display: block; flex: 1; width: 100%; min-height: 0; border: 0; color-scheme: dark; background: #101114; opacity: 0; }
+#bb-pane iframe[data-ready] { opacity: 1; }
+#bb-pane [data-flx$="desktop-content-card"] { display: flex; flex-direction: column; }
+.bb-miss { display: grid; flex: 1; place-content: center; justify-items: center; gap: 16px; color: #F3F4F6; }
+.bb-miss button { height: 44px; padding: 0 24px; border-radius: 8px; font-weight: 600; background: #D8B574; color: #19150E; }
+.bb-phone { position: fixed; z-index: 10001; inset: 0; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 0; background: #101114; color: #F3F4F6; }
+.bb-head { position: relative; display: grid; place-items: center; height: 56px; border-bottom: 1px solid #2B2D33; background: #17181D; }
+.bb-head h1 { font-size: 16px; font-weight: 600; }
+.bb-head button { position: absolute; left: 11px; display: grid; place-items: center; width: 44px; height: 44px; color: #A6ABB5; }
+.bb-head svg { width: 20px; height: 20px; fill: currentColor; }

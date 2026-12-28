@@ -68,7 +68,7 @@ test('老人版：挂断时正在放的也停', () => {
 
 async function press(status) {
   const started = [], stopped = []
-  class Source { constructor(_, { buffer }) { this.buffer = buffer } connect(x) { return x } start() { started.push(this) } stop() { stopped.push(this) } }
+  class Source { constructor(_, { buffer }) { this.buffer = buffer } connect(x) { return x } addEventListener() {} start() { started.push(this) } stop() { stopped.push(this) } }
   const p = open(['fluxer.js', 'wide.js', 'sounds/app.js'], '{ voices, guilds, play, left: () => rest(), user: u => { me = u } }', {
     AudioBufferSourceNode: Source, LOUD: 1, peak: () => 1, live: [], starters: {}, still: true, AbortSignal, FormData,
     fetch: async (path, { method } = {}) => method === 'POST' ? { ok: status < 400, status, json: async () => ({}) } : { arrayBuffer: async () => 0 },

@@ -3,7 +3,7 @@ let list = {}, chosen;
 const alone = app => list[app]?.kind === 'solo'; // 单人的
 const NO_CARD = 1 << 2; // 这条消息不要网址预览
 const link = () => location.hash.slice(1).split('/');
-const play = async (...at) => (await import('./shell.js')).open(...at);
+const play = async (...at) => parent === window ? (await import('./shell.js')).open(...at) : parent.dispatchEvent(new CustomEvent('bb-play', { detail: at })); // 在 Fluxer 的设置里，就让 ../settings.js 去开
 
 let picked = ''; // 只有人自己选过的才留着，不然社区一个个到的时候，会停在先到的那个
 $('#where').onchange = e => { picked = e.target.value; };

@@ -725,15 +725,16 @@ async function go() {
 }
 const shut = () => { opened++; [who, box].forEach(d => d.close()); };
 addEventListener('hashchange', () => { shut(); go(); });
+const back = () => $('a.link[href="/"]').click(); // 和右上角的“回到聊天”一样。在设置里打开时，settings.js 接住它，只关设置
 async function start(rejected) {
   shut();
   await signIn(rejected, () => note('先登录', '登录', openLogin));
   try {
     ({ user: me } = await admin('GET', '/users/@me'));
   } catch (e) {
-    return e.status === 401 ? start(token) : e.status === 403 ? note('这一页只有站长能用', '回到聊天', () => (location.href = '/')) : note('没读到', '再试', () => start());
+    return e.status === 401 ? start(token) : e.status === 403 ? note('这一页只有站长能用', '回到聊天', back) : note('没读到', '再试', () => start());
   }
-  if (!me.acls.includes('*')) return note('这一页只有站长能用', '回到聊天', () => (location.href = '/'));
+  if (!me.acls.includes('*')) return note('这一页只有站长能用', '回到聊天', back);
   await go();
   if (!['home', 'reports'].includes(tab())) admin('GET', '/reports?status=pending&limit=50').then(r => count('reports', r.reports.length), () => {});
   if (!['home', 'invite'].includes(tab())) admin('GET', '/instance/pending-registrations').then(r => count('invite', r.pending_registrations.length), () => {});
