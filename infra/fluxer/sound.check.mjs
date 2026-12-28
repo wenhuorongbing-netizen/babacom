@@ -7,9 +7,11 @@ const web = readFileSync(new URL('easy/sounds/web.js', import.meta.url), 'utf8')
 const print = vm.runInNewContext(`(${web.match(/const print = ([\s\S]*?\n  \})\n/)[1]})`)
 
 // chunks 是官方 .js 文件的内容。call 是官方的通话对象，others 给出那段代码要用的别的模块
-export function webPage(chunks, { call = {}, others = () => ({}), fixed = true } = {}) {
+export function webPage(chunks, { call = {}, others = () => ({}), fixed = true, page: extra = {} } = {}) {
   const box = { console, AbortController, setTimeout: (...x) => setTimeout(...x), clearTimeout: x => clearTimeout(x) }
   box.window = box
+  box.document = { cookie: '' }
+  Object.assign(box, extra)
   vm.createContext(box)
   for (const code of chunks) vm.runInContext(code, box)
   const modules = Object.assign({}, ...(box.rspackChunkfluxer_app || []).map(c => c[1])), loaded = {}, used = []

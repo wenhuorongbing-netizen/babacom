@@ -91,7 +91,7 @@ function draw() {
   const at = room(), wait = rest();
   $('#left').textContent = !at?.others.length ? '' : wait ? `歇 ${wait} 秒` : `还能放 ${TIMES - sent.length} 次`;
   $('#left').classList.toggle('wait', !!wait);
-  $('#room').textContent = (editing && hint) || (!at ? '不在语音里，只有自己听得到' : at.others.length ? `${at.others.join('、')}都能听到 · ${at.name}` : `${at.name}里只有你，进来的人才听得到`);
+  $('#room').textContent = (editing && hint) || (!at ? '不在语音里，只有自己听得到' : at.others.length ? `放给${at.others.join('、')} · ${at.name}` : `${at.name}里只有你，进来的人才听得到`);
   $('#board').disabled = !!(wait && at?.others.length && !editing);
   const join = joins[scope()], state = JSON.stringify([sounds, join, editing, sure, busy]);
   if (state === last) return; // 没有变化就不重画，免得按钮丢掉焦点
@@ -154,10 +154,13 @@ addEventListener('keydown', e => {
   if (!still) pad.animate({ transform: ['scale(.96)', 'none'] }, { duration: 320, easing: 'cubic-bezier(.3, 1.6, .5, 1)' });
   pad.click();
 });
-// 按键声的开关
-const lamp = () => { $('#click').setAttribute('aria-checked', clicky); $('#click b').textContent = clicky ? '开' : '关'; };
-$('#click').onclick = () => { clicky = !clicky; localStorage.setItem('click', clicky ? 'on' : ''); lamp(); click(); };
-lamp();
+// 最下面的两个开关：听不听别人放的，按键响不响
+const lamp = (id, on) => { $(id).setAttribute('aria-checked', on); $(id + ' b').textContent = on ? '开' : '关'; };
+const lamps = () => { lamp('#hearing', hearing()); lamp('#click', clicky); };
+$('#hearing').onclick = () => { hearSounds(!hearing()); lamps(); };
+$('#click').onclick = () => { clicky = !clicky; localStorage.setItem('click', clicky ? 'on' : ''); lamps(); click(); };
+lamps();
+addEventListener('focus', lamps); // 可能刚在聊天那边关了
 
 // ---------- 整理 ----------
 const choose = s => act(async () => {
