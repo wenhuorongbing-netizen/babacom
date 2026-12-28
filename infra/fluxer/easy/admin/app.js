@@ -72,10 +72,10 @@ function sure(words, label, typed) {
   hold(() => (typed ? echo : no).focus());
   return new Promise(done => (box.onclose = () => done(box.returnValue === 'yes')));
 }
-// 会改东西的按钮都走这里：先说后果，确认了才做，重读一遍再说结果。job 可以交回一句更准的结果，有没成的就交回 [那句话, true]
+// 会改东西的按钮都走这里：先说后果，确认了才做，重读一遍再说结果。effect 交回 true 就是不用问，交回空的就是不做。job 可以交回一句更准的结果，有没成的就交回 [那句话, true]
 const change = (label, effect, done, job, typed) => word(label, async () => {
   const words = effect.call ? await effect() : effect;
-  if (!words || !await sure(words, label, typed)) return;
+  if (!words || words !== true && !await sure(words, label, typed)) return;
   const said = await job();
   await new Promise(r => setTimeout(r, 1000)); // Fluxer 要过大半秒才读得到改完的样子
   let but = '';
@@ -124,12 +124,18 @@ function form(b, ...fields) {
   return h('form', { onsubmit: e => { e.preventDefault(); go(); } }, ...fields, b);
 }
 async function copy(words) {
-  try { await navigator.clipboard.writeText(words); say('复制好了'); } catch { say('没能自动复制，长按链接自己复制', true); }
+  try { await navigator.clipboard.writeText(words); say('复制好了'); return true; } catch { say('没能自动复制，长按链接自己复制', true); }
 }
 // 刚建好的链接单独弹出来，一拿到就显示。有的只给一次，不能跟着后面的页面一起换掉
 function fresh(url, title, words, whole) {
   const text = h('input', { value: url, readOnly: true, ariaLabel: '链接', onfocus: () => text.select() });
-  const kids = [h('b', {}, title), h('div', { className: 'fresh' }, text, h('button', { type: 'button', className: 'main', onclick: () => copy(whole || url) }, whole ? '连说明一起复制' : '复制')), h('p', { className: 'cap' }, words)];
+  const label = whole ? '连说明一起复制' : '复制', b = h('button', { type: 'button', className: 'main', onclick: async () => {
+    if (!await copy(whole || url)) return;
+    b.textContent = '✓ 已复制';
+    clearTimeout(b.back);
+    b.back = setTimeout(() => (b.textContent = label), 2000);
+  } }, label);
+  const kids = [h('b', {}, title), h('div', { className: 'fresh' }, text, b), h('p', { className: 'cap' }, words)];
   if (made.open) return made.querySelector('footer').before(...kids); // 前一条可能还没复制，新的排在它下面
   made.replaceChildren(...kids, h('footer', {}, word('关掉', () => made.close())));
   made.ariaLabel = title;
@@ -176,7 +182,7 @@ const linkOf = u => `${location.origin}/register?registration_url=${encodeURICom
 const letter = u => [
   '来 BabaCom 玩，以后聊天开黑都在这。用电脑的 Chrome 或 Edge 打开，别在微信里直接点：', linkOf(u),
   [u.max_uses === 1 && '只能用一次', u.expires_at && `${new Date(u.expires_at).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}到期`, '别转给别人。'].filter(Boolean).join('，'),
-  `用户名和密码自己起，不用手机号和邮箱。${u.approval_required ? '注册完要等我同意才能进来。' : ''}弹出“恢复工具包”就下载存好，忘了密码要靠它。`,
+  `用户名和密码自己起，不用手机号和邮箱。${u.approval_required ? '注册完要等我同意才能进来。' : ''}进来后会问“以后忘了密码怎么办”，点“现在保存”，忘了密码要靠它。`,
   `以后登录打开 ${location.origin}`].join('\n');
 const used = u => u.max_uses && u.use_count >= u.max_uses;
 const late = u => u.expires_at && new Date(u.expires_at) < Date.now();
@@ -228,13 +234,14 @@ async function invite() {
   ];
 }
 const setUp = patch => admin('PATCH', '/instance/config', patch);
+// 平常只写个名字就能建，别的都有现成的，要改再点开
 function linkForm(mine) {
   const name = field('写给谁', { placeholder: '写给谁，比如：小王', maxLength: 40 });
   const into = pick('注册后进哪个社区', mine.map(g => [g.id, g.name]), { hidden: mine.length < 2 }), many = pick('几个人用', uses), long = pick('多久有效', lives);
   const ask = pick('要不要管理员同意', [['', '注册完直接进来'], ['1', '注册后要管理员同意']]);
   const last = localStorage.getItem('admin-into'), home = () => mine.find(g => g.id === into.value);
   if (mine.some(g => g.id === last)) into.value = last;
-  const make = change('建链接', () => `谁拿到链接都能注册${+many.value === 1 ? '一个账号，只能用一次' : +many.value ? `，最多 ${many.value} 个人` : '，不限人数'}。${home() ? `注册后进“${home().name}”。` : ''}${+long.value ? `${long.value} 天内有效` : '一直有效'}，随时可以作废。`, '建好了', async () => {
+  const make = change('生成邀请链接', () => +many.value === 1 || `谁拿到链接都能注册${+many.value ? `，最多 ${many.value} 个人` : '，不限人数'}。${home() ? `注册后进“${home().name}”。` : ''}${+long.value ? `${long.value} 天内有效` : '一直有效'}，随时可以作废。`, '建好了', async () => {
     const days = +long.value, code = home() && await seat(home(), +many.value, ask.value ? 0 : days);
     try {
       const { registration_url: u } = await admin('POST', '/instance/registration-urls', {
@@ -245,7 +252,11 @@ function linkForm(mine) {
     } catch (e) { if (code) await unseat(code).catch(() => {}); throw e; }
   });
   make.className = 'main';
-  return [h('h2', {}, '邀请新人'), form(make, name, into, many, long, ask)];
+  const brief = h('span', {}), more = h('details', {}, h('summary', {}, brief, h('u', {}, '修改')), h('div', { className: 'form' }, into, many, long, ask));
+  (more.onchange = () => (brief.textContent = facts(+many.value ? `${many.value} 个人用` : '不限人数', +long.value ? `${long.value} 天内有效` : '一直有效', home() && `注册后进“${home().name}”`, ask.value && '要管理员同意')))();
+  const all = form(make, name);
+  all.append(more);
+  return [h('h2', {}, '邀请新人'), all];
 }
 // 给注册链接配一个社区邀请。Fluxer 的邀请最长 7 天，更久的只能不限时，作废链接时一起删
 async function seat(g, most, days) {
@@ -263,7 +274,7 @@ async function accountForm() {
     const missed = into.value && await admin('PUT', `/guilds/${into.value}/members/${u.id}`).then(() => '', e => `没能加进社区（${why(e)}），去“成员”里再加一次。`);
     fresh(url, `给 ${u.username} 设密码的链接`, `私下发给本人，${when(expires_at)} 前点开。只显示这一次，过期了去“成员”里再建一条。${missed}`);
   });
-  return [h('h2', {}, '替别人建账号'), form(make, name, into)];
+  return [h('details', {}, h('summary', {}, '不会自己注册？替他建账号'), form(make, name, into))];
 }
 
 // 拉已有的人进社区，封禁和人数上限照样算
