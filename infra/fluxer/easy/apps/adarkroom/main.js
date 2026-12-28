@@ -37,7 +37,8 @@ const narrow = `@media (max-width: 719px) {
 // 关灯以后它的弹窗还是白底，盖一层灰，白字看不清
 const night = `body:not(.noMask) .eventPanel { background: #101114; }
 body:not(.noMask) .eventPanel:after { border-color: #90939B; box-shadow: none; }
-body:not(.noMask) .eventPanel .button.disabled { color: #7E828B; border-color: #7E828B; }`;
+body:not(.noMask) .eventPanel .button.disabled { color: #7E828B; border-color: #7E828B; }
+body:not(.noMask) .eventPanel .cooldown { background-color: #33363D; }`;
 
 const mine = {
   'Sound Available!': '有声音了',
