@@ -112,7 +112,8 @@ for (const [file, text] of Object.entries(ours))
 for (const name of ['voice.voice-p2p-consent-modal.modal-root', 'voice.voice-p2p-consent-modal.button.p2p', 'voice.voice-p2p-consent-modal.button.standard', 'voice.voice-p2p-peer-failed-modal.modal-root',
   'voice.voice-p2p-peer-failed-modal.button.switch', 'voice.incoming-call-ui.card', 'ui.form.switch.container', 'ui.form.switch.label', 'ui.form.switch.description', 'ui.form.switch.switch-thumb']) used.set(name, ['p2p.js'])
 for (const name of ['auth.sso-callback-page.login-notice', 'auth.sso-callback-page.sso-back-button.back-to-login', 'auth.login-page.container-carousel', 'invite.invite-login-page.container-carousel',
-  'auth.flow.auth-login-core.auth-login-method-picker.button.email', 'auth.flow.auth-login-core.auth-login-method-picker.button.passkey', 'app.confirm-modal.modal-root']) used.set(name, ['login.js'])
+  'auth.flow.auth-login-core.auth-login-method-picker.button.email', 'auth.flow.auth-login-core.auth-login-method-picker.button.passkey', 'app.confirm-modal.modal-root',
+  'app.mobile-bottom-nav.container', 'app.sidebar-nav.guild-list-item-presentation.guild-list-item.click']) used.set(name, ['login.js'])
 say(used.size > 0, `找到 ${used.size} 个 data-flx 名字`)
 
 // 4. 网站的 JS：先取首页列出的，再取它们提到的按需加载的分块。
