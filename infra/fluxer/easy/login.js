@@ -28,7 +28,7 @@
     [kit['你的账号未绑定邮箱。如果忘记密码，恢复工具包是找回账号的唯一途径。只需一分钟即可完成。']]: '要不要顺便存一份恢复工具包？以后忘了密码就能自己找回账号，一分钟就好。',
   }
 
-  let reset = false // 正在用重设链接改密码
+  let reset = false, told = false // 正在用重设链接改密码；那个框说过“密码改好了”
 
   const check = () => {
     if (location.pathname === '/reset') reset = true
@@ -40,7 +40,8 @@
         const ours = kit[words.currentNode.data]
         if (ours) words.currentNode.data = reset && done[ours] || ours
       }
-    }
+      told = reset
+    } else if (told && !box) reset = told = false // 框关了，以后再弹就说平常的话
     // 从社区邀请链接进来时，登录页是另一个名字。
     const login = find('login-page.container-carousel') || document.querySelector('[data-flx="invite.invite-login-page.container-carousel"]')
     if (!login) hint.remove()
