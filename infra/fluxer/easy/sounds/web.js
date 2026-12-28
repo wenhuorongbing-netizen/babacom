@@ -26,12 +26,30 @@
     }
     tip.firstChild.textContent = words
     tip.lastChild.textContent = label
-    tip.lastChild.onclick = () => { save(on); on ? hide() : show('不放音效了，设置里能再打开', '打开', true) }
-    document.body.append(tip)
+    const at = Date.now()
+    tip.lastChild.onclick = () => {
+      if (on && Date.now() - at < 600) return // 连点两下，第二下别又打开了
+      save(on)
+      on ? hide() : show('不放音效了，设置里能再打开', '打开', true)
+    }
+    if (!tip.isConnected) document.body.append(tip)
     clearTimeout(timer)
     timer = setTimeout(hide, 6000)
   }
   const hide = () => tip.remove()
+
+  // 真的响了才提示：单独静音了这个人、关了耳机，官方就不会播。按长短认是不是这一声
+  let next
+  const start = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function () {
+    try {
+      if (next && Date.now() < next.until && !(Math.abs(this.buffer.duration * 1000 - next.ms) > 100)) {
+        show(next.words, '不听音效', false)
+        next = undefined
+      }
+    } catch {}
+    return start.apply(this, arguments)
+  }
 
   // 官方那段代码的指纹。模块编号和压缩出来的短名字不算，别的改了一点都对不上，那就什么都不做。
   // 对不上时 after-upgrade.mjs 会报出新数字。先看官方改了什么，确认意思没变，再改这里和 sound.official.js。
@@ -59,7 +77,7 @@
   }
 
   let join, looked
-  function allow({ user_id, channel_id }) {
+  function allow({ user_id, channel_id, duration_ms }) {
     const call = window._mediaEngineFacade
     if (!call?.connected || call.channelId !== channel_id) return
     // 名单里还没有这个人，就是正在进来：官方自己会放，还要响进场提示音，不插手
@@ -70,7 +88,7 @@
     join?.({ userId: user_id, channelId: channel_id }, there.connection_id, async () => true)
     if (all.some(v => v.connection_id === call.connectionId && v.user_id === user_id)) return // 自己放的，不用提示
     const { nick, user } = there.member || {}
-    show(`${nick || user?.global_name || user?.username || '有人'} 放了音效`, '不听音效', false)
+    next = { words: `${nick || user?.global_name || user?.username || '有人'} 放了音效`, ms: duration_ms, until: Date.now() + 5000 }
   }
 
   // 官方网页没有给外面听消息的地方，只能在它读消息时看一眼

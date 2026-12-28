@@ -11,6 +11,7 @@ export function webPage(chunks, { call = {}, others = () => ({}), fixed = true, 
   const box = { console, AbortController, setTimeout: (...x) => setTimeout(...x), clearTimeout: x => clearTimeout(x) }
   box.window = box
   box.document = { cookie: '' }
+  box.AudioBufferSourceNode = class { start() {} }
   Object.assign(box, extra)
   vm.createContext(box)
   for (const code of chunks) vm.runInContext(code, box)
@@ -28,5 +29,6 @@ export function webPage(chunks, { call = {}, others = () => ({}), fixed = true, 
   if (fixed) vm.runInContext(web, box)
   page.marks = Object.values(modules).map(String).filter(code => code.includes('joinToken')).map(print) // 官方现在的指纹
   page.hear = (d = { user_id: '2', channel_id: '10' }) => vm.runInContext('JSON.parse', box)(JSON.stringify({ op: 0, t: 'ENTRANCE_SOUND_PLAY', d }))
+  page.sound = (seconds = 1) => vm.runInContext(`Object.assign(new AudioBufferSourceNode(), { buffer: { duration: ${seconds} } }).start()`, box) // 官方开始播
   return page
 }

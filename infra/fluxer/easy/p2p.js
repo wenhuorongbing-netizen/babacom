@@ -41,7 +41,9 @@
 
   function addSwitch(section, id, words, more, { get, set }) {
     const theirs = section.querySelector('[data-flx="ui.form.switch.container"]')
-    if (!theirs || document.getElementById(id)) return
+    if (!theirs) return
+    const mine = document.getElementById(id)
+    if (mine) return mine.draw() // 开着设置的时候，可能在别处改了
     const row = theirs.cloneNode(true)
     const part = name => row.querySelector(`[data-flx="ui.form.switch.${name}"]`)
     const button = row.querySelector('[role=switch]')
@@ -63,6 +65,7 @@
         : 'M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z')
     }
     button.addEventListener('click', () => { set(!get()); draw() })
+    button.draw = draw
     draw()
     theirs.before(row)
   }
