@@ -39,11 +39,11 @@ button:active { transition-duration: 60ms !important; } /* 按下去快，弹回
 .pad.playing { border-color: rgba(200, 169, 110, .45); background: radial-gradient(90% 150% at 50% 100%, rgba(200, 169, 110, .2), transparent 75%) var(--bg-surface-2); color: var(--text-primary); }
 .pad small { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
 .pad::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--accent-titanium); transform: scaleX(var(--p, 0)); transform-origin: left; }
-/* 主按钮：钛金细线加 14% 微填充，按下时才有光 */
-.main { height: 36px; padding: 0 16px; border: 1px solid var(--accent-line); border-radius: var(--radius-control); background: linear-gradient(var(--accent-fill) 0 0) var(--bg-surface-2); font-weight: 500; color: var(--accent-titanium); white-space: nowrap; transition: border-color var(--ease), box-shadow var(--ease), transform var(--press); }
-.main:hover { border-color: var(--accent-titanium); }
-.main:active { transform: scale(.98); box-shadow: var(--accent-ambient); }
-.main:disabled { border-color: var(--border-hairline); background: var(--bg-surface-2); box-shadow: none; color: var(--text-secondary); cursor: default; transform: none; }
+/* 主按钮：实心金底深色字；还不能点时是灰的 */
+.main { height: 36px; padding: 0 16px; border-radius: var(--radius-control); background: var(--button); font-weight: 600; color: var(--on-button); white-space: nowrap; transition: background-color var(--ease), transform var(--press); }
+.main:hover { background: var(--button-hover); }
+.main:active { transform: scale(.98); }
+.main:disabled { background: var(--button-off); color: var(--on-button-off); cursor: default; transform: none; }
 /* 文字按钮、切换、滑块 */
 .word, .swap button { padding: 0 12px; height: 36px; border-radius: var(--radius-control); font-weight: 500; white-space: nowrap; transition: color var(--ease), background-color var(--ease); }
 .word:hover, .swap button:hover { color: var(--text-primary); background: var(--bg-surface-hover); }

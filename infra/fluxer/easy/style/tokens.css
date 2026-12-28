@@ -13,9 +13,16 @@
   /* 点缀色：全站只有钛金，面积不超过 5% */
   --accent-titanium: #C8A96E;
   --accent-glow: rgba(200, 169, 110, 0.16);
-  --accent-line: rgba(200, 169, 110, 0.5);   /* 主按钮的细线 */
-  --accent-fill: rgba(200, 169, 110, 0.14);  /* 主按钮的微填充 */
+  --accent-line: rgba(200, 169, 110, 0.5);   /* 选中、按住时的细线 */
+  --accent-fill: rgba(200, 169, 110, 0.14);  /* 选中时的微填充 */
   --accent-ambient: 0 0 12px rgba(200, 169, 110, 0.2);
+
+  /* 主按钮：实心金底深色字，一个操作区只有一个 */
+  --button: #D8B574;
+  --button-hover: #E6C68D;
+  --on-button: #19150E;
+  --button-off: #27282C;        /* 还不能点 */
+  --on-button-off: #90939B;
 
   /* 警示色：只在闭麦、拒听、挂断时出现 */
   --status-danger: #E05252;
