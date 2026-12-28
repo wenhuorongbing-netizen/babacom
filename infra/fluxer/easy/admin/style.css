@@ -44,6 +44,9 @@ dialog form, .form { margin: 16px 0; }
 /* 一段一段收着，一次只开一段 */
 summary { padding: 14px 0; border-bottom: 1px solid var(--border-hairline); font-weight: 500; color: var(--text-primary); cursor: pointer; }
 summary:hover { color: var(--accent-titanium); }
+form > details { flex-basis: 100%; }
+form summary { padding: 8px 0; border: 0; font-weight: 400; color: var(--text-secondary); }
+form summary u { margin-left: 12px; color: var(--text-primary); text-underline-offset: 4px; }
 #ask input { width: 100%; margin-top: 12px; }
 dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 dialog .form select { flex-basis: 100%; }
@@ -59,6 +62,7 @@ dialog .row > div:has(+ select) { flex-basis: 100%; }
   .tabs { order: 1; justify-content: space-between; gap: 0; width: 100%; overflow-x: auto; scrollbar-width: none; }
   .tabs a { padding: 0 6px; line-height: 44px; }
   main { padding-top: 24px; }
+  form .form select { flex: 1 1 40%; }
   .row { flex-wrap: wrap; }
   .row > div { flex-basis: 200px; }
   .row > div:has(+ select) { flex-basis: 110px; }
