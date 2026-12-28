@@ -19,7 +19,7 @@ function fake() {
 }
 function open(files, names, extra = {}) {
   const found = new Map(), $ = s => found.get(s) ?? found.set(s, fake()).get(s)
-  const document = Object.assign(fake(), { querySelector: $, querySelectorAll: s => s === '#call audio' ? [...$('#call').kids] : [], createElement: () => fake() })
+  const document = Object.assign(fake(), { cookie: '', querySelector: $, querySelectorAll: s => s === '#call audio' ? [...$('#call').kids] : [], createElement: () => fake() })
   const box = { document, console, URL, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, addEventListener() {}, matchMedia: () => ({ matches: false }), requestAnimationFrame() {},
     localStorage: { getItem: () => null, setItem() {} }, location: new URL('https://a.test/easy/'), innerWidth: 1000, ...extra }
   for (const k of ['navigator', 'history', 'indexedDB', 'WebSocket', 'Audio', 'LivekitClient', 'voice', 'live', 'icon', 'AudioBufferSourceNode', 'GainNode', 'ResizeObserver', 'IntersectionObserver', 'MutationObserver']) box[k] ??= fake()
@@ -29,7 +29,7 @@ function open(files, names, extra = {}) {
 
 const sound = { user_id: '2', channel_id: '10', url: 'https://cdn.test/entrance-sounds/2/abc' }
 function call(change = {}) {
-  const p = open(['fluxer.js', 'app.js'], '{ page, voices, hangUp, set: c => { call = c } }')
+  const p = open(['fluxer.js', 'app.js'], '{ page, voices, hangUp, hearSounds, set: c => { call = c } }')
   p.set({ guild: { id: '1' }, channel: '10', id: 'mine', from: 1, room: { disconnect() {} }, ...change })
   p.voices.set('mine', { user_id: '1', channel_id: '10', connection_id: 'mine' })
   p.playing = () => p.$('#call').kids.map(e => e.src)
@@ -51,6 +51,13 @@ test('老人版：不在语音里、在别的频道、还没接通、被关了�
   const early = call({ from: undefined }); early.hear()
   const deaf = call(); deaf.voices.get('mine').deaf = true; deaf.hear()
   for (const p of [none, other, early, deaf]) assert.deepEqual(p.playing(), [])
+})
+test('老人版：设置里关了音效就不放，再打开又放', () => {
+  const p = call()
+  p.hearSounds(false); p.hear()
+  assert.deepEqual(p.playing(), [])
+  p.hearSounds(true); p.hear()
+  assert.deepEqual(p.playing(), ['/entrance-sounds/2/abc'])
 })
 test('老人版：挂断时正在放的也停', () => {
   const p = call()
@@ -154,4 +161,70 @@ test('网页版：放过声音以后，别人进来、本人退出再进，进�
     p.leave({ userId: '3', channelId: '10' })
   }
   assert.equal(p.chimes.length, 10)
+})
+
+// 网页版的提示和开关：只搭提示用到的那几样
+const oneSecond = { user_id: '2', channel_id: '10', duration_ms: 1000 }
+function hearing({ cookie = '', clock = Date } = {}) {
+  const shown = [], jar = new Map(cookie ? [cookie.split('=')] : [])
+  const node = () => ({ kids: [], setAttribute() {}, append(...x) { this.kids.push(...x) }, get isConnected() { return shown[0] === this }, remove() { shown.length = 0 }, get firstChild() { return this.kids[0] }, get lastChild() { return this.kids.at(-1) } })
+  const document = { adoptedStyleSheets: [], createElement: node, body: { append: x => { shown[0] = x } },
+    get cookie() { return [...jar].map(x => x.join('=')).join('; ') }, set cookie(v) { jar.set(...v.split(';')[0].split('=')) } }
+  const names = { c1: { user_id: '1', connection_id: 'c1' }, c2: { user_id: '2', connection_id: 'c2', member: { nick: null, user: { username: 'mei572', global_name: '小美' } } } }
+  const p = webPage([], { call: { connectionId: 'c1', getAllVoiceStatesInChannel: () => names }, page: { document, Date: clock, CSSStyleSheet: class { replaceSync() {} } } })
+  return { ...p, jar, says: () => shown[0]?.firstChild.textContent, click: () => shown[0].lastChild.onclick() }
+}
+test('网页版：别人放音效时说是谁，点一下就不再放，点“打开”又放', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const p = hearing({ clock: Date })
+  assert.equal(p.hear(oneSecond).d.channel_id, '10')
+  p.sound()
+  assert.equal(p.says(), '小美 放了音效')
+  p.click(); p.click() // 连点两下也只算关
+  assert.equal(p.jar.get('bb_sounds'), 'off')
+  assert.equal(p.says(), '不放音效了，设置里能再打开')
+  assert.equal(p.hear(oneSecond).d.channel_id, '') // 官方当成别的频道的，跳过
+  t.mock.timers.tick(700)
+  p.click()
+  assert.equal(p.says(), undefined)
+  assert.equal(p.jar.get('bb_sounds'), 'on')
+  p.hear(oneSecond); p.sound()
+  assert.equal(p.says(), '小美 放了音效')
+  t.mock.timers.tick(6000)
+  assert.equal(p.says(), undefined)
+})
+test('网页版：没真的响就不提示；别的声音响了也不算', () => {
+  const p = hearing()
+  p.sound() // 没人放音效时的提示音
+  p.hear(oneSecond) // 单独静音了这个人，官方不播
+  assert.equal(p.says(), undefined)
+  p.sound(0.3) // 有人进来的提示音，长短对不上
+  assert.equal(p.says(), undefined)
+  p.sound() // 这回才是那一声
+  assert.equal(p.says(), '小美 放了音效')
+})
+test('网页版：事件里没写长短，或者过了 5 秒，都不提示', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const p = hearing({ clock: Date })
+  p.hear({ user_id: '2', channel_id: '10' }); p.sound()
+  assert.equal(p.says(), undefined)
+  p.hear(oneSecond)
+  t.mock.timers.tick(5000)
+  p.sound()
+  assert.equal(p.says(), undefined)
+})
+test('网页版：以前关过的，一打开就不放，也不提示', () => {
+  const p = hearing({ cookie: 'bb_sounds=off' })
+  assert.equal(p.hear(oneSecond).d.channel_id, '')
+  p.sound()
+  assert.equal(p.says(), undefined)
+  assert.equal(p.looked, 0)
+})
+test('网页版：自己放的、正在进来的人的入场音效，都不提示', () => {
+  const p = hearing()
+  for (const user_id of ['1', '3']) {
+    assert.equal(p.hear({ ...oneSecond, user_id }).d.channel_id, '10')
+    p.sound()
+  }
+  assert.equal(p.says(), undefined)
 })

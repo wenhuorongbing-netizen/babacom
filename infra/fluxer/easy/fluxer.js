@@ -191,6 +191,9 @@ const on = {
 };
 
 // ---------- 名字和头像 ----------
+// 听不听别人放的音效，只记在这台设备上。官方网页里是 p2p.js 和 sounds/web.js 在用同一个 cookie
+const hearing = () => !/(^|; )bb_sounds=off/.test(document.cookie);
+const hearSounds = on => { document.cookie = `bb_sounds=${on ? 'on' : 'off'}; path=/; max-age=31536000; secure; samesite=lax`; };
 const nameOf = (id, guild) => {
   const u = users.get(id);
   return guild?.members.get(id)?.nick || u?.global_name || u?.username || '朋友';
