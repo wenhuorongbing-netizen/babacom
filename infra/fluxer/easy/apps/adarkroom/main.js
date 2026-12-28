@@ -31,7 +31,12 @@ const narrow = `@media (max-width: 719px) {
   #ship { font-size: 32px; margin: -20px 0 0 -15px; }
   #hullRemaining { font-size: 28px; width: 170px; }
 }
-:root:has(.noMask) { touch-action: none; }`; // noMask 是它在太空时给 body 加的
+:root:has(.noMask) { touch-action: none; }
+.eventPanel .sound { background: #D8B574; border-color: #D8B574 !important; color: #19150E; }
+.eventPanel .sound:hover { background: #E6C68D; text-decoration: none; }`; // noMask 是它在太空时给 body 加的
+// 关灯以后它的弹窗还是白底，盖一层灰，白字看不清
+const night = `body:not(.noMask) .eventPanel { background: #101114; }
+body:not(.noMask) .eventPanel:after { border-color: #90939B; box-shadow: none; }`;
 
 const mine = {
   'Sound Available!': '有声音了',
@@ -65,6 +70,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const style = document.head.appendChild(document.createElement('style'));
   style.textContent = narrow;
+  const dark = document.head.appendChild(document.createElement('style'));
+  dark.textContent = night;
+  dark.disabled = true;
+  const { turnLightsOff } = Engine; // 开灯、关灯都是它
+  Engine.turnLightsOff = () => { turnLightsOff.call(Engine); dark.disabled = !$SM.get('config.lightsOff'); };
+  // 问要不要声音的弹窗，“打开声音”是主按钮
+  const { startEvent } = Events;
+  Events.startEvent = (event, options) => {
+    startEvent.call(Events, event, options);
+    if (event?.title === _('Sound Available!')) document.querySelector('#event #yes')?.classList.add('sound');
+  };
   // 新开的一局先关灯，和别的页面一样是黑的。它自己的“开灯”照样能换回来
   const { loadGame } = Engine;
   Engine.loadGame = () => {
