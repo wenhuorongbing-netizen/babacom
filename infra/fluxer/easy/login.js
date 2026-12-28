@@ -2,7 +2,7 @@
 // 一、没有账号的人要用注册链接。拿社区邀请链接来的人看到的也是登录页，会一直试密码，所以写明。
 // 二、没关联过的 Discord 账号登录不了，Fluxer 只说“请向管理员申请”。这里改成回到登录页，说清楚该怎么做。
 // 三、只能用用户名（和通行密钥）登录时，直接打开填用户名和密码的那一页，少点一下。左上角的返回还能回去选通行密钥。
-// 四、登录后提醒保存恢复工具包的那个框，换成说得清楚、不吓人的话。Fluxer 说不存就再也找不回账号，这里其实还能找管理员重设。
+// 四、登录后提醒保存恢复工具包的那个框，换成说得清楚、不吓人的话。Fluxer 说不存就再也找不回账号，这里其实还能找管理员重设。刚用重设链接改完密码的人，先看到“密码改好了”。
 // nginx 把这个文件加进 Fluxer 的每个网页。它没加载时，还是进不来，只是停在 Fluxer 自己的提示上。
 (() => {
   const find = name => document.querySelector(`[data-flx="auth.${name}"]`)
@@ -22,12 +22,24 @@
     '暂不': '以后再说',
     '创建恢复工具包': '现在保存',
   }
+  // 刚改完密码时，这两句再换一次
+  const done = {
+    [kit['保存恢复工具包']]: '密码改好了',
+    [kit['你的账号未绑定邮箱。如果忘记密码，恢复工具包是找回账号的唯一途径。只需一分钟即可完成。']]: '要不要顺便存一份恢复工具包？以后忘了密码就能自己找回账号，一分钟就好。',
+  }
+
+  let reset = false // 正在用重设链接改密码
 
   const check = () => {
+    if (location.pathname === '/reset') reset = true
+    else if (location.pathname === '/login') reset = false
     const box = document.querySelector('[data-flx="app.confirm-modal.modal-root"]')
     if (box?.querySelector('h3')?.textContent === '保存恢复工具包') {
       const words = document.createTreeWalker(box, NodeFilter.SHOW_TEXT)
-      while (words.nextNode()) if (kit[words.currentNode.data]) words.currentNode.data = kit[words.currentNode.data]
+      while (words.nextNode()) {
+        const ours = kit[words.currentNode.data]
+        if (ours) words.currentNode.data = reset && done[ours] || ours
+      }
     }
     // 从社区邀请链接进来时，登录页是另一个名字。
     const login = find('login-page.container-carousel') || document.querySelector('[data-flx="invite.invite-login-page.container-carousel"]')
