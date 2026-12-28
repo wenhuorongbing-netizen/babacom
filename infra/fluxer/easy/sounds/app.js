@@ -91,7 +91,7 @@ function draw() {
   const at = room(), wait = rest();
   $('#left').textContent = !at?.others.length ? '' : wait ? `歇 ${wait} 秒` : `还能放 ${TIMES - sent.length} 次`;
   $('#left').classList.toggle('wait', !!wait);
-  $('#room').textContent = (editing && hint) || (!at ? '你不在语音里，只有自己听得到' : at.others.length ? `${at.others.join('、')}都能听到 · ${at.name}` : `${at.name}里只有你，进来的人才听得到`);
+  $('#room').textContent = (editing && hint) || (!at ? '不在语音里，只有自己听得到' : at.others.length ? `${at.others.join('、')}都能听到 · ${at.name}` : `${at.name}里只有你，进来的人才听得到`);
   $('#board').disabled = !!(wait && at?.others.length && !editing);
   const join = joins[scope()], state = JSON.stringify([sounds, join, editing, sure, busy]);
   if (state === last) return; // 没有变化就不重画，免得按钮丢掉焦点
@@ -141,7 +141,7 @@ function line(glyph, name, onclick) {
 function free() {
   const b = h('button', { className: 'pad free', disabled: !!busy, onclick: () => $('#more').showModal() });
   b.innerHTML = icon('加');
-  b.append(h('span', {}, '加自己的声音'), h('small', {}, `存了 ${sounds.length} / ${MOST}`));
+  b.append(h('span', {}, '加自己的声音'), h('small', {}, `${sounds.length} / ${MOST}`));
   return b;
 }
 setInterval(draw, 1000);
