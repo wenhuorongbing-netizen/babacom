@@ -98,7 +98,7 @@ Object.assign(page, {
   VOICE_SERVER_UPDATE: d => call && joinRoom(d),
   // 音效板和入场音效。服务器按账号发，同一账号的别的页面也收得到，所以只有正在那个频道里的这一页放。挂断时 hangUp 会拿掉它
   ENTRANCE_SOUND_PLAY(d) {
-    if (!call?.from || d.channel_id !== call.channel || voices.get(call.id)?.deaf) return;
+    if (!call?.from || d.channel_id !== call.channel || voices.get(call.id)?.deaf || !hearing()) return;
     const gone = () => sound.remove(), sound = h('audio', { src: new URL(d.url).pathname, autoplay: true, onended: gone, onerror: gone });
     $('#call').append(sound);
   },
@@ -824,7 +824,7 @@ async function playNew(app, setup, name, kind) {
     settle();
     send(to, { content: `来玩${name}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
   }
-  (await shell).open(app, setup, room);
+  (await shell).open(app, setup, room, true);
 }
 
 // 聊天里的卡片：名字由 loader.js 写在上面，下面是谁和谁、轮到谁。只看屏幕上有的，每 10 秒看一次
@@ -856,15 +856,17 @@ $('#open-settings').onclick = () => {
   const pick = (c, name) => h('label', {}, h('input', { type: 'checkbox', value: c.id, checked: now.has(c.id) }), name);
   const all = [...privates().map(c => pick(c, c.name)), ...[...guilds.values()].flatMap(g => channelsOf(g, 0).map(c => pick(c, guilds.size > 1 ? `${g.name}：${c.name}` : c.name)))];
   $('#settings div').replaceChildren(...(all.length > 1 ? all : [])); // 只有一个聊天就不用选
+  $('#hearing').checked = hearing();
   $('#settings').showModal();
 };
 $('#settings button').onclick = () => {
-  const boxes = [...document.querySelectorAll('#settings input')], on = boxes.filter(i => i.checked);
+  const boxes = [...document.querySelectorAll('#settings div input')], on = boxes.filter(i => i.checked);
   const ids = list => list.map(i => i.value), own = i => direct.channels.has(i.value);
   picked = on.length ? ids(on.filter(i => !own(i))) : null; // 一个都不勾就回到默认
   hidden = on.length ? ids(boxes.filter(i => own(i) && !i.checked)) : [];
   if (boxes.length) localStorage.setItem('easy.chats', JSON.stringify(picked));
   localStorage.setItem('easy.hidden', JSON.stringify(hidden));
+  hearSounds($('#hearing').checked);
   $('#settings').close();
   load();
 };

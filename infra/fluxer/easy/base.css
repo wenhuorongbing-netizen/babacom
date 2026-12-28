@@ -5,7 +5,7 @@
   --paper: var(--bg-canvas); --ink: var(--text-primary); --sub: var(--text-secondary); --mine: var(--bg-surface-hover);
   --gold: var(--accent-titanium); --on-gold: var(--bg-canvas); --stop: var(--status-danger);
   --hair: 1px solid var(--border-hairline);
-  --press: linear-gradient(var(--accent-fill) 0 0) var(--bg-surface-2); /* 主按钮的底 */
+  --press: linear-gradient(var(--accent-fill) 0 0) var(--bg-surface-2); /* 开着的开关、不是最要紧的按钮 */
   --r: 16px;
   --top: env(safe-area-inset-top); --bottom: env(safe-area-inset-bottom);
 }
@@ -16,7 +16,7 @@ html { background: var(--paper); scrollbar-color: rgba(255,255,255,.16) transpar
 body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; color: var(--ink); font: 20px/1.45 system-ui, -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; -webkit-tap-highlight-color: transparent }
 button, textarea { font: inherit; color: inherit; border: 0; border-radius: 0; background: none }
 button { padding: 0; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
-:focus-visible { outline: 3px solid currentColor; outline-offset: 2px }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px }
 h2:focus { outline: 0 }
 svg { width: 28px; height: 28px; flex: none }
 main { flex: 1; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column }

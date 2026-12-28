@@ -1,0 +1,33 @@
+/* 只有样板用的零件，正式页面不用。脚本在 demo.js，公用零件在 ../easy/style/parts.css。 */
+.clocks b, .t-stamp { font-family: inherit; font-variant-numeric: tabular-nums; }
+/* 双时区时钟 */
+.clocks { display: grid; grid-template-columns: 1fr 1fr; }
+.clocks b { display: block; font-weight: 200; line-height: 1; color: var(--text-primary); }
+.clocks span { display: flex; align-items: center; gap: 8px; }
+.clocks i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-primary); }
+.clocks .night i { background: none; box-shadow: inset 0 0 0 1px var(--text-secondary); }
+.clocks small { font-size: inherit; }
+.clocks.panel { width: 240px; }
+.clocks.panel div { padding: 14px 16px 16px; font-size: 12px; }
+.clocks.panel div + div { border-left: 1px solid var(--border-hairline); }
+.clocks.panel b { margin-top: 8px; font-size: 28px; font-weight: 400; letter-spacing: -.03em; }
+/* 控制栏 */
+.ib.is-hover { color: var(--text-primary); background: var(--bg-surface-hover); }
+button.ib.end:hover { color: var(--accent-coral); background: var(--accent-coral-glow); }
+.bar { display: flex; gap: 4px; width: 240px; padding: 6px; }
+.bar .ib { flex: 1; }
+/* 成员行：离开、闭麦、声纹 */
+.people .away { color: var(--text-muted); }
+.people .away:hover { color: var(--text-secondary); }
+.people .away .ava { opacity: .35; }
+.people li > canvas { position: relative; width: 30px; height: 14px; }
+.people .who { position: relative; }
+/* 闭麦：徽章和微光收起来，换成红色闭麦图标 */
+.people .mute::before { opacity: 0; }
+.people .mute .badge { display: none; }
+.people li > .ico { position: relative; margin-left: auto; color: var(--status-danger); }
+/* 字 */
+.t-speaking { font-size: 14px; font-weight: 600; color: var(--text-speaking); }
+.t-chat { font-size: 14.5px; line-height: 1.6; color: var(--text-chat); }
+.t-item { font-size: 13.5px; font-weight: 500; color: var(--text-secondary); }
+.t-stamp { font-size: 12px; color: var(--text-muted); }

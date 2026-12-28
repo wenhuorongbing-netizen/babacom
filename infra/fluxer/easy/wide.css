@@ -19,4 +19,10 @@ main { max-width: 960px; margin: 0 auto; padding: 16px 24px calc(48px + env(safe
 h1 { font-size: 20px; font-weight: 500; color: var(--text-primary); }
 #toast { position: fixed; z-index: 5; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 16px; padding: 10px 12px 10px 20px; font-size: 13.5px; white-space: nowrap; color: var(--text-primary); transform: translateX(-50%); }
 #toast button { height: 36px; padding: 0 12px; font-weight: 500; color: var(--accent-titanium); }
+/* 放在 Fluxer 设置里的时候（../settings.js）：标题和换页外面已经有了，只有管理留着自己的分页 */
+.inside, .inside body { min-height: 0; background: var(--bg-surface-1); }
+.inside header:not(:has([href="#home"])), .inside header :is(.brand, .link), .inside main:not(#note) > h1:first-child { display: none; }
+.inside header { height: 48px; padding: 0 24px; background: none; }
+.inside .tabs a { line-height: 48px; }
+.inside main:not(#note) { max-width: 740px; padding: 20px 24px 32px; }
 @media (max-width: 600px) { header { gap: 20px; padding: 0 16px; } main { padding: 8px 16px calc(32px + env(safe-area-inset-bottom)); } }

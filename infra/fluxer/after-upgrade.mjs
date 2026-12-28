@@ -1,6 +1,6 @@
-// 例外：Discord 登录开着时，trySso() 会发几个 POST，拿假的登录码试密钥，不改东西。其余照下面说的。
 // 升级 Fluxer 后跑一次：node after-upgrade.mjs https://app.beidi.games
 // 只发公开的 GET，不登录。
+// 例外：Discord 登录开着时，trySso() 会发几个 POST，拿假的登录码试密钥，不改东西。
 import { createHash } from 'node:crypto'
 import dns from 'node:dns'
 import fs from 'node:fs'
@@ -30,7 +30,7 @@ const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
 const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
-for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
+for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -111,7 +111,14 @@ for (const [file, text] of Object.entries(ours))
 // p2p.js 按前半或后半找，所以这里写全名。
 for (const name of ['voice.voice-p2p-consent-modal.modal-root', 'voice.voice-p2p-consent-modal.button.p2p', 'voice.voice-p2p-consent-modal.button.standard', 'voice.voice-p2p-peer-failed-modal.modal-root',
   'voice.voice-p2p-peer-failed-modal.button.switch', 'voice.incoming-call-ui.card', 'ui.form.switch.container', 'ui.form.switch.label', 'ui.form.switch.description', 'ui.form.switch.switch-thumb']) used.set(name, ['p2p.js'])
-for (const name of ['auth.sso-callback-page.login-notice', 'auth.sso-callback-page.sso-back-button.back-to-login', 'auth.login-page.container-carousel', 'invite.invite-login-page.container-carousel']) used.set(name, ['login.js'])
+for (const name of ['auth.sso-callback-page.login-notice', 'auth.sso-callback-page.sso-back-button.back-to-login', 'auth.login-page.container-carousel', 'invite.invite-login-page.container-carousel',
+  'auth.flow.auth-login-core.auth-login-method-picker.button.email', 'auth.flow.auth-login-core.auth-login-method-picker.button.passkey', 'app.confirm-modal.modal-root',
+  'app.mobile-bottom-nav.container', 'app.sidebar-nav.guild-list-item-presentation.guild-list-item.click']) used.set(name, ['login.js'])
+// settings.js 把名字拆开拼，所以这里也写全名。
+for (const name of ['settings-modal-container.container', 'settings-modal-desktop-sidebar.desktop-sidebar', 'settings-modal-sidebar-sub-items.sidebar-sub-items', ...['content', 'content-pad', 'content-card'].map(part => `settings-modal-desktop-content-component.desktop-${part}`)]) used.set(`app.settings-modal-layout.${name}`, ['settings.js'])
+for (const name of ['scroller-container', 'category-section', 'div', 'divider']) used.set(`app.mobile-settings-view.mobile-settings-list.${name}`, ['settings.js'])
+for (const name of ['settings-item-icon', 'settings-item-label', 'attention-dot']) used.set(`app.mobile-settings-view.pressable-settings-item.${name}`, ['settings.js'])
+for (const name of ['app.user-area.user-area-inner.control-button.settings-click', 'app.native-drag-region.native-drag-region-inner.native-drag-region', 'app.settings-modal-header.title', 'app.settings-modal-header.button.close', 'app.settings-heading-link-button.button.copy', 'app.desktop-settings-view.span', 'app.mobile-settings-components.mobile-header.back-button']) used.set(name, ['settings.js'])
 say(used.size > 0, `找到 ${used.size} 个 data-flx 名字`)
 
 // 4. 网站的 JS：先取首页列出的，再取它们提到的按需加载的分块。
@@ -138,14 +145,17 @@ const partial = [...used.keys()].filter(name => !js.includes(name) && built(name
 if (partial.length) console.log(`     其中 ${partial.length} 个是运行时拼的：${partial.join(' ')}`)
 const lost = [...used].filter(([name]) => !js.includes(name) && !built(name))
 for (const [name, files] of lost) say(false, `data-flx 没了：${name}（${[...new Set(files)].join('、')}）`)
+say(js.includes('恢复工具包是找回账号的唯一途径'), '提醒保存恢复工具包的原话没变，login.js 靠它换成我们的话')
+say(js.includes('`settings-tab-${') && js.includes('type:"keybinds"'), '设置里还有“快捷键”那一页，我们那组的入口点的是它')
 say(js.includes('in-call-behavior'), '设置里还有“通话中的行为”，P2P 开关加在那里')
+for (const name of ['data-settings-tab', 'data-expandable', 'sidebarItem_', 'sidebarItemSelected_']) say(js.includes(name), `设置里那一组用到的 ${name}`)
 say(js.includes('ENTRANCE_SOUND_PLAY'), '音效板用的入场音效事件还叫 ENTRANCE_SOUND_PLAY，老人版靠它放')
 const fix = await get('/easy/sounds/web.js')
 say(page.includes('<script src="/easy/sounds/web.js"') && fix.status === 200 && fix.body.includes('ENTRANCE_SOUND_PLAY'), '网页里加了 sounds/web.js，文件也在')
 const official = webPage(entrance)
 official.hear()
 say(official.used.length > 0, `网页版随时听得到音效板：官方登记进场的代码${official.used.length > 0 ? '认得出' : `认不出了，现在的指纹是 ${official.marks.join('、') || '没有'}。进语音约 30 秒后又听不到，见 easy/sounds/web.js`}`)
-for (const [name, ok] of [['_mediaEngineFacade', js.includes('window._mediaEngineFacade=')], ['getAllVoiceStatesInChannel', js.includes('getAllVoiceStatesInChannel(')], ['在网页里用 JSON.parse 读消息', /JSON\.parse\(\w+\);[^;]{0,200}Gateway payload missing/.test(js)]]) say(ok, `sounds/web.js 用到的 ${name}`)
+for (const [name, ok] of [['_mediaEngineFacade', js.includes('window._mediaEngineFacade=')], ['getAllVoiceStatesInChannel', js.includes('getAllVoiceStatesInChannel(')], ['connectionId', js.includes('get connectionId()')], ['放入场音效的 createBufferSource', /"EntranceSoundPlaybackEngine"[^]{0,6000}createBufferSource\(\)/.test(js)], ['duration_ms', js.includes('duration_ms')], ['在网页里用 JSON.parse 读消息', /JSON\.parse\(\w+\);[^;]{0,200}Gateway payload missing/.test(js)]]) say(ok, `sounds/web.js 用到的 ${name}`)
 // 小程序用消息上的这两个记号定房间，从这个库里读登录
 for (const name of ['data-message-id', 'data-channel-id', 'FluxerAccounts', 'getAllVoiceStatesInGuild']) say(new RegExp(`\\b${name}\\b`).test(js), `小程序用到的 ${name}`)
 // 我们的网页和小程序挑登录时看这三项。isValid 在别的库里有几百处，所以前两项只认账号记录里的

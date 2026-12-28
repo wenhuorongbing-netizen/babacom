@@ -1,5 +1,6 @@
-/* 聊天主界面样板。零件在 ../parts.css。
+/* 聊天主界面样板。零件在 easy/style/parts.css 和 ../demo.css。
    一屏的重心：先是正在说话的人，再是消息和右上角的时钟，别的都压暗。 */
+:root { --spring: 150ms cubic-bezier(0.16, 1, 0.3, 1); }
 body { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
 /* 三栏的头一样高，底下是同一条细线 */
 h1, #top, #right .clocks { flex: none; height: 56px; border-bottom: 1px solid var(--border-hairline); }

@@ -24,11 +24,11 @@
 <main>
   <section id="heard" class="panel"><p id="room" role="status"></p><p id="left"></p><div id="acts"></div><canvas aria-hidden="true"></canvas></section>
   <fieldset id="board" aria-label="我的声音"></fieldset>
-  <footer id="foot" hidden><span id="hint">按 1–8 随时播放 · Esc 停止</span><button type="button" id="click" role="switch" aria-checked="false" aria-label="按键声">按键声<b>关</b></button></footer>
+  <footer id="foot" hidden><span id="hint">按 1–8 随时播放 · Esc 停止</span><button type="button" id="hearing" role="switch" aria-checked="true" aria-label="听别人放的音效">听别人放的<b>开</b></button><button type="button" id="click" role="switch" aria-checked="false" aria-label="按键声">按键声<b>关</b></button></footer>
 </main>
 <main id="note" hidden><h1></h1><button class="main"></button></main>
-<dialog id="more" class="specular" aria-label="加声音">
-  <ul id="ready"></ul>
+<dialog id="more" class="specular" aria-label="加自己的声音">
+  <p>选一段声音或视频，或者现录一句，最长 5 秒。</p>
   <footer><button id="file" class="word">选文件</button><button id="mic" class="word">录一句</button><button id="close" class="word">关掉</button></footer>
   <input type="file" id="pick" accept="audio/*,video/*" hidden>
 </dialog>

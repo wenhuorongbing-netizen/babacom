@@ -45,8 +45,7 @@ function savedToken() {
 const asApp = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 let loginTab;
 function openLogin() {
-  if (asApp()) location.href = '/login';
-  else if (!(loginTab = window.open('/login'))) location.href = '/login';
+  if (asApp() || !(loginTab = window.open('/login'))) top.location.href = '/login'; // top：这一页可能在设置里打开
 }
 // 没登录就让页面显示登录提示，再等到登录好为止。
 async function signIn(rejected, ask) {
@@ -191,6 +190,9 @@ const on = {
 };
 
 // ---------- 名字和头像 ----------
+// 听不听别人放的音效，只记在这台设备上。官方网页里是 p2p.js 和 sounds/web.js 在用同一个 cookie
+const hearing = () => !/(^|; )bb_sounds=off/.test(document.cookie);
+const hearSounds = on => { document.cookie = `bb_sounds=${on ? 'on' : 'off'}; path=/; max-age=31536000; secure; samesite=lax`; };
 const nameOf = (id, guild) => {
   const u = users.get(id);
   return guild?.members.get(id)?.nick || u?.global_name || u?.username || '朋友';

@@ -7,7 +7,7 @@ const NEWER = '刚更新过，重新打开就能接着玩', BAD = '出错了，�
 
 // 和 fluxer.js 的 savedToken 一样只读不写。那个文件会往网页上放很多全局的名字，不能放进 Fluxer 的网页。
 // Fluxer 启动后把 indexedDB 从它的网页上拿掉了，所以借一个空白的同源框来读，读完就扔。
-async function savedToken() {
+export async function savedToken() {
   const blank = h('iframe', { hidden: true });
   document.body.append(blank);
   try { return await readToken(blank.contentWindow.indexedDB); } finally { blank.remove(); }
@@ -77,7 +77,7 @@ export const sheet = text => { const s = new CSSStyleSheet(); s.replaceSync(text
 
 let shut; // 关掉开着的那个
 let clean = 0; // 卡死的小程序占着一个进程，新开的会被塞进同一个。Chrome 实测要 9 到 12 秒才收走，到这个时刻再开
-export async function open(app, setup, room) {
+export async function open(app, setup, room, opener = false) { // opener：这间是我刚开的
   shut?.();
   const back = document.activeElement, big = parseFloat(getComputedStyle(document.body).fontSize) >= 20; // 老人版
   const host = h('babacom-app'), root = host.attachShadow({ mode: 'open' });
@@ -114,7 +114,7 @@ export async function open(app, setup, room) {
     host.remove();
     back?.focus?.();
   }
-  const again = () => open(app, setup, room);
+  const again = () => open(app, setup, room, opener);
   function fail(words, retry = true) {
     if (closed) return;
     stop();
@@ -215,7 +215,7 @@ export async function open(app, setup, room) {
       if (since) listen();
     }, 2000);
     const css = [tokens, parts, `html { font-size: ${big ? 20 : 14.5}px }`, style].join('\n');
-    frame.contentWindow.postMessage({ files: { ...files, sdk }, entry: m.entry, css, me: { id: me.id, name: me.global_name || me.username }, kind: m.kind, setup, old: m.old, later }, '*', [port2]);
+    frame.contentWindow.postMessage({ files: { ...files, sdk }, entry: m.entry, css, me: { id: me.id, name: me.global_name || me.username }, kind: m.kind, setup, opener, old: m.old, later }, '*', [port2]);
   } catch (e) {
     if (closed) return;
     console.error('小程序打不开', e);

@@ -29,7 +29,7 @@ const keep = (state, op) => {
   return next;
 };
 const act = app.room({ start, step: keep }, (state, around) => {
-  const fresh = big && !s && !around.n && !state.seats.some(Boolean);
+  const fresh = app.opener && !s && !around.n && !state.seats.some(Boolean);
   if (s && (state.line.length !== s.line.length || state.round !== s.round)) from = ask = sure = null;
   if (s?.round !== state.round || !old && view > state.line.length) view = old = null;
   s = state;

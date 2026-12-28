@@ -1,6 +1,6 @@
 # 打扮
 
-头像框、铭牌、徽章、名字样式、社区标签，资料卡的特效、边框和颜色，每个人在 <https://app.beidi.games/easy/looks/> 自己选。Fluxer 没有这些功能，我们用样式做。网页在 `easy/looks/`，读和存在 `looks-server.js`。
+头像框、铭牌、徽章、名字样式、社区标签，资料卡的特效、边框和颜色，每个人在[设置的“打扮”](easy.md#设置里的-babacom)里自己选，单独的地址是 <https://app.beidi.games/easy/looks/>。Fluxer 没有这些功能，我们用样式做。网页在 `easy/looks/`，读和存在 `looks-server.js`。
 
 ## 怎么做到的
 
@@ -51,6 +51,8 @@
 全部款式的样板在 `samples/looks/`，打开的办法见[样板](easy.md#共用的样式和样板)。
 
 ## 已知限制
+
+选了没保存就走开，回来还在，直到关掉这个标签页。给社区改的标签和身份组颜色不会留着。
 
 什么时候看得到：
 

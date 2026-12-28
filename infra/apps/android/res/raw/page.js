@@ -58,10 +58,11 @@
     else if (now - alone >= 18e4) { alone = 0; hang() }
   }, 2000)
 
-  // 页面顶上劝人下载应用的横幅，壳里不用看。横幅没有各自的名字，只能认上面的商店按钮；别的横幅照常显示
+  // 页面顶上劝人下载应用的横幅，壳里不用看。横幅没有各自的名字，只能认上面的商店按钮；别的横幅照常显示。
+  // Fluxer 一次只放一条，所以要替人点“关闭”。只藏起来的话，排在后面的“打开通知”永远轮不到
   const bar = '[data-flx="app.app-layout.nagbar-container.container"]'
   const unbar = () => {
-    for (const b of document.querySelectorAll(bar + ' button')) if (b.textContent === 'Google Play') b.closest(bar + ' > *').style.display = 'none'
+    for (const b of document.querySelectorAll(bar + ' button')) if (b.textContent === 'Google Play') b.closest(bar + ' > *').querySelector('[data-flx="app.nagbar-content.dismiss-button"]')?.click()
   }
 
   // 锁屏、回桌面后，壳每 45 秒让 WebView 可见一下，不然满 1 分钟整个网页会被暂停。
@@ -73,6 +74,7 @@
   Object.defineProperty(document, 'visibilityState', { get: () => front ? 'visible' : 'hidden' })
 
   // 通知：WebView 没有这个接口，补一个。Fluxer 照常决定哪些该提醒。
+  // 网页自己问过以后才说“准了”。Fluxer 的通知开关默认是关的，一开始就说准了，它不会再提醒人打开
   class Note extends EventTarget {
     static permission = MAY ? 'granted' : 'default'
     static requestPermission() { return new Promise(ok => { asks.push(ok); tell({ ask: 1 }) }) }
