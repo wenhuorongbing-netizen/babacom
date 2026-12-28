@@ -26,7 +26,7 @@ kbd { min-width: 18px; border: 1px solid var(--border-hairline); border-radius: 
 #foot { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 16px; font-size: 13px; color: var(--text-secondary); }
 @media (hover: none) { #hint { display: none; } }
 #click { height: 36px; padding: 0 12px; transition: color var(--ease); }
-#click:hover { color: var(--text-secondary); }
+#click:hover { color: var(--text-primary); }
 #click b { margin-left: 6px; font-weight: 500; }
 #click[aria-checked=true] b { color: var(--accent-titanium); }
 

@@ -141,7 +141,7 @@ function line(glyph, name, onclick) {
 function free() {
   const b = h('button', { className: 'pad free', disabled: !!busy, onclick: () => $('#more').showModal() });
   b.innerHTML = icon('加');
-  b.append(h('span', {}, '加自己的声音'), h('small', {}, `存了 ${sounds.length} / ${MOST}`));
+  b.append(h('span', {}, '加自己的声音'), h('small', {}, `${sounds.length} / ${MOST}`));
   return b;
 }
 setInterval(draw, 1000);
