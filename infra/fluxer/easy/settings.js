@@ -170,7 +170,21 @@ function sidebar(b) {
   if (keys) {
     bare(keys)
     keys.dataset.bb = 'keys'
-    keys.onclick = () => { shut(); b.querySelector(KEYS)?.click() }
+    keys.dataset.autoSelectOnKeyboardNavigation = 'false' // 用方向键经过时不点，不然焦点会被带去下面那一项
+    keys.onclick = () => {
+      const real = b.querySelector(KEYS)
+      let list = keys.parentElement
+      while (list && !/auto|scroll/.test(getComputedStyle(list).overflowY)) list = list.parentElement
+      const top = list?.scrollTop
+      shut()
+      real?.click()
+      // 它会把焦点和列表都带到下面那一项，带回来
+      const back = () => {
+        if (document.activeElement === real) keys.focus({ preventScroll: true })
+        if (list) list.scrollTop = top
+      }
+      requestAnimationFrame(() => { back(); requestAnimationFrame(back) })
+    }
     b.querySelector('[data-bb]').before(keys)
   }
   mark(b)
