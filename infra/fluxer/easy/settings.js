@@ -1,4 +1,4 @@
-// 把音效板、打扮、一起玩、Windows 应用和管理放进 Fluxer 的设置里，和它自己的设置页排在一起。
+// 把音效板、打扮、一起玩、Windows 应用、管理和新手引导放进 Fluxer 的设置里，和它自己的设置页排在一起。
 // 每一页还是 /easy/ 下面原来的网页，用同源的框放在右边。以前的链接频道和消息里的链接，点了也到这里。
 // p2p.js 加载它。它没加载，或者 Fluxer 改了设置窗口，那些链接照常打开网页。
 import { h, get, savedToken } from './apps/shell.js'
@@ -11,6 +11,8 @@ const PAGES = {
   ...windows && { windows: ['Windows 应用', 'M32 58l88-12v74H32zM136 44l88-12v88h-88zM32 136h88v74l-88-12zM136 136h88v88l-88-12z'] },
   admin: ['管理', 'M32 72h88v16H32zM184 72h40v16h-40zM152 52a28 28 0 1 0 .1 0ZM32 168h40v16H32zM136 168h88v16h-88zM104 148a28 28 0 1 0 .1 0Z'],
 }
+// 目录里的每一项。新手引导没有自己的网页，点了就收起设置，去圈聊天界面
+const ROWS = { ...PAGES, guide: ['新手引导', 'M128 24a104 104 0 1 0 .1 0ZM176 80l-28 68-68 28 28-68Z'] }
 const $ = (name, from = document) => from.querySelector(`[data-flx="${name}"]`)
 const LAYOUT = 'app.settings-modal-layout.settings-modal-', LIST = 'app.mobile-settings-view.', CONTENT = LAYOUT + 'desktop-content-component.desktop-content'
 const KEYS = '#settings-tab-keybinds'
@@ -64,10 +66,17 @@ function frame(name, hash, keys = true) {
   }
   return f
 }
+const phoneBack = () => $('app.mobile-settings-components.mobile-header.back-button', box() ?? h('i'))?.click()
+async function tour() {
+  shut()
+  $('app.settings-modal-header.button.close', $(CONTENT) ?? h('i'))?.click()
+  phoneBack()
+  ;(await import('./guide.js')).guide()
+}
 // 在一起玩里开了一盘：先收起设置，再把它盖在聊天上，和点消息里的卡片一样
 addEventListener('bb-play', e => {
   leave()
-  $('app.mobile-settings-components.mobile-header.back-button', box() ?? h('i'))?.click() // 手机上的设置不关，会挡在小程序前面
+  phoneBack() // 手机上的设置不关，会挡在小程序前面
   import('./apps/shell.js').then(s => s.open(...e.detail))
 })
 
@@ -123,7 +132,7 @@ function put(name, hash, keys) {
 // 照着旁边现成的一组复制，外观就一直和 Fluxer 一样
 function icon(svg, name) {
   svg.setAttribute('viewBox', '0 0 256 256')
-  svg.innerHTML = `<path fill-rule="evenodd" d="${PAGES[name][1]}"/>`
+  svg.innerHTML = `<path fill-rule="evenodd" d="${ROWS[name][1]}"/>`
 }
 function group(section, row, fill) {
   const mine = section.cloneNode(false), keep = section.querySelector('h2').cloneNode(true)
@@ -132,7 +141,7 @@ function group(section, row, fill) {
   keep.removeAttribute('id')
   const list = row.parentElement === section ? mine : row.parentElement.cloneNode(false)
   mine.append(keep)
-  for (const name in PAGES) {
+  for (const name in ROWS) {
     const item = row.cloneNode(true)
     item.dataset.bb = name
     item.hidden = name === 'admin' && !boss
@@ -162,8 +171,8 @@ function sidebar(b) {
   first.after(group(section, row, (item, name) => {
     bare(item)
     icon(item.querySelector('svg'), name)
-    $('app.desktop-settings-view.span', item).textContent = PAGES[name][0]
-    item.onclick = e => { if (b.dataset.bbOpen !== name && !put(name, '', e.detail > 0)) open.call(window, new URL(name + '/', import.meta.url).href) }
+    $('app.desktop-settings-view.span', item).textContent = ROWS[name][0]
+    item.onclick = e => { if (name === 'guide') tour(); else if (b.dataset.bbOpen !== name && !put(name, '', e.detail > 0)) open.call(window, new URL(name + '/', import.meta.url).href) }
   }))
   // 它自己的“快捷键”排在很下面，在我们这组最上面多放一个。点了还是开它那一页
   const keys = b.querySelector(KEYS)?.cloneNode(true)
@@ -198,9 +207,9 @@ function phoneList(list) {
   section.after(group(section, row, (item, name) => {
     $(LIST + 'pressable-settings-item.attention-dot', item)?.remove()
     icon($(LIST + 'pressable-settings-item.settings-item-icon', item), name)
-    $(LIST + 'pressable-settings-item.settings-item-label', item).textContent = PAGES[name][0]
-    const press = item.firstElementChild
-    Object.assign(press, { role: 'button', tabIndex: 0, ariaLabel: PAGES[name][0], onclick: () => onPhone(name, ''), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPhone(name, '') } } })
+    $(LIST + 'pressable-settings-item.settings-item-label', item).textContent = ROWS[name][0]
+    const press = item.firstElementChild, go = () => name === 'guide' ? tour() : onPhone(name, '')
+    Object.assign(press, { role: 'button', tabIndex: 0, ariaLabel: ROWS[name][0], onclick: go, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go() } } })
   }))
   whoami().catch(() => {})
 }
@@ -250,3 +259,5 @@ addEventListener('click', e => {
   e.stopImmediatePropagation()
   show(...to).then(ok => ok || open.call(window, a.href))
 }, true)
+
+import('./guide.js').catch(e => console.error('没有新手引导', e)) // 放在最后：它没加载，设置里的几页照常能用
