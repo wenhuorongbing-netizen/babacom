@@ -149,5 +149,7 @@
   - 加哪些功能，以及不做看私聊、用别人身份登录、建接口密钥和导出数据，是 Claude 选的。
 - **2026-12-28**　主按钮用实心金色（[PRD](PRD.md#6-外观和文字)）。取代 2026-12-24“不再是整块实心钛金”。来源：Claude 问要不要照 Astra 的建议用实心金色，并说明和“大块实心黄砖”那句相反，Jack“改用他的”。
   - 色值是 Astra 给的，见 PRD。一块操作区只有一个。
+- **2026-12-28**　音效板加一个开关，嫌吵的人可以不听（[PRD](PRD.md#音效板)，[#287](https://github.com/wenhuorongbing-netizen/babacom/pull/287)）。来源：Jack“声音版要有关闭声音版的功能防止别人spam自己嫌吵”。
+  - 只关自己这台设备、默认开、放的人不知道谁关了，是 Claude 选的。
 
 旧裁决、签认和证据出处（含 G0–G6 门禁、迁移规格、旧原型规格）已归档，用 git 标签 `archive/2026-12-docs` 查：`git show archive/2026-12-docs:docs/archive/04-open-decisions.md`。
