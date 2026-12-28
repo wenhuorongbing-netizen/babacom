@@ -10,7 +10,7 @@ html.auth-page {
 	--background-modifier-accent: #1e2128;
 	--text-primary: #f3f4f6;
 	--text-secondary: #e5e7eb;
-	--text-tertiary: #8b909a;
+	--text-tertiary: #a6abb5;
 	--text-link: #f3f4f6;
 	--focus-primary: #c8a96e;
 }
@@ -218,11 +218,11 @@ html.theme-dark:not(.auth-page) {
 	--text-primary: #f3f4f6;
 	--text-secondary: #e5e7eb;
 	--text-chat: #e5e7eb;
-	--text-primary-muted: #8b909a;
-	--text-chat-muted: #8b909a;
-	--text-tertiary: #8b909a;
-	--text-tertiary-muted: #8b909a;
-	--text-tertiary-secondary: #8b909a;
+	--text-primary-muted: #a6abb5;
+	--text-chat-muted: #a6abb5;
+	--text-tertiary: #a6abb5;
+	--text-tertiary-muted: #a6abb5;
+	--text-tertiary-secondary: #a6abb5;
 	--status-online: #34d399;
 	--scrollbar-thumb-bg: rgb(255 255 255 / 0.12);
 	--scrollbar-thumb-bg-hover: rgb(255 255 255 / 0.24);
@@ -235,7 +235,7 @@ html.theme-dark [class*="ScrollerTrack.module__vertical"] [class*="ScrollerTrack
 }
 /* The arrow in front of "welcome" is not a status, so it is not green */
 html.theme-dark [class*="GuildJoinMessage.module__icon"] {
-	color: #8b909a;
+	color: #a6abb5;
 }
 /* The people on the right sit on the same step as the channels on the left */
 html.theme-dark [class*="MemberListContainer.module__"] {

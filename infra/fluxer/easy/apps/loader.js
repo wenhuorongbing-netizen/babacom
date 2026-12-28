@@ -4,7 +4,7 @@
   const from = location.origin + '/easy/apps/', mark = 'a[data-app]', css = new CSSStyleSheet();
   css.replaceSync(`${mark}{display:inline-flex;align-items:center;gap:5px;min-height:40px;margin:4px 0;padding:0 16px 0 12px;border:1px solid #ffffff0f;border-radius:8px;background:#17191E;font-size:0;text-decoration:none!important}
 ${mark}:hover{background:#1E2128}
-${mark}::before{content:"";width:16px;height:16px;background:#8B909A;clip-path:path("M0 0h7v7H0zM9 0h7v7H9zM0 9h7v7H0zM9 9h7v7H9z")}
+${mark}::before{content:"";width:16px;height:16px;background:#A6ABB5;clip-path:path("M0 0h7v7H0zM9 0h7v7H9zM0 9h7v7H0zM9 9h7v7H9z")}
 ${mark}::after{content:attr(data-app);font-size:14.5px;font-weight:500;color:#F3F4F6}`);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
 

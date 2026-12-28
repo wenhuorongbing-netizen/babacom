@@ -22,7 +22,7 @@ main:has(.felt) { --shape: .842; }
 .side { display: flex; align-items: center; gap: .6rem; min-height: 2.8rem; }
 .side i { display: grid; width: 1.8rem; height: 1.8rem; }
 .side b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.side small { flex: 1; font-size: 1em; white-space: nowrap; color: var(--text-muted); }
+.side small { flex: 1; font-size: 1em; white-space: nowrap; color: var(--text-secondary); }
 .side button { margin-left: auto; }
 .turn b { color: var(--text-primary); }
 .turn i { box-shadow: 0 .25rem 0 -.17rem var(--accent-titanium); }

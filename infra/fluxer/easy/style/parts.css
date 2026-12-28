@@ -29,7 +29,7 @@ button:active { transition-duration: 60ms !important; } /* 按下去快，弹回
 .ib.is-on .duo { opacity: .15; }
 .ib.is-off, button.ib.is-off:hover { color: var(--status-danger); background: var(--status-danger-glow); }
 /* 音效键 */
-.pad { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: space-between; align-items: center; justify-items: start; height: 84px; padding: 13px 14px 12px; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-surface-2); font-size: 13.5px; font-weight: 500; line-height: 1.4; text-align: left; color: var(--text-secondary); transition: transform var(--press), border-color var(--ease), background-color var(--ease), color var(--ease); }
+.pad { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: space-between; align-items: center; justify-items: start; height: 84px; padding: 13px 14px 12px; overflow: hidden; border: 1px solid var(--border-hairline); border-radius: var(--radius-control); background: var(--bg-surface-2); font-size: 15px; font-weight: 500; line-height: 1.4; text-align: left; color: var(--text-primary); transition: transform var(--press), border-color var(--ease), background-color var(--ease), color var(--ease); }
 .pad .ico { grid-column: 1 / -1; width: var(--icon-dock); height: var(--icon-dock); color: var(--icon-idle); transition: color var(--ease); }
 .pad:hover .ico { color: var(--text-primary); }
 .pad.playing .ico { color: var(--accent-titanium); }
@@ -37,7 +37,7 @@ button:active { transition-duration: 60ms !important; } /* 按下去快，弹回
 .pad:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
 .pad:active { transform: scale(.96); }
 .pad.playing { border-color: rgba(200, 169, 110, .45); background: radial-gradient(90% 150% at 50% 100%, rgba(200, 169, 110, .2), transparent 75%) var(--bg-surface-2); color: var(--text-primary); }
-.pad small { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+.pad small { font-size: 13px; font-weight: 400; color: var(--text-secondary); }
 .pad::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--accent-titanium); transform: scaleX(var(--p, 0)); transform-origin: left; }
 /* 主按钮：实心金底深色字；还不能点时是灰的 */
 .main { height: 36px; padding: 0 16px; border-radius: var(--radius-control); background: var(--button); font-weight: 600; color: var(--on-button); white-space: nowrap; transition: background-color var(--ease), transform var(--press); }
