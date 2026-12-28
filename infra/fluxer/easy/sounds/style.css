@@ -2,7 +2,7 @@
 /* 桌面上整块放在屏幕中间偏上，窗口矮就从顶上排 */
 main { padding-top: max(16px, calc((100dvh - 510px) * .45)); }
 /* 仪表框：上面一行读数，下面声纹，中间一条轴线 */
-#heard { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; margin: 16px 0 24px; font-size: 14px; font-variant-numeric: tabular-nums; }
+#heard { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; margin: 16px 0 24px; font-size: 13px; font-variant-numeric: tabular-nums; }
 #heard p { min-height: 44px; padding: 11px 16px; }
 #room { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
 #left.wait { color: var(--accent-titanium); }
