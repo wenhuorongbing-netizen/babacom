@@ -83,7 +83,9 @@
     } else if (!form && note.textContent) { note.remove(); note.textContent = ''; failed = false } // 离开登录页就算看过了，退出登录回来不再说
   }
   // 人动手点了就不再替他换地方。登录和注册时的点击不算
-  document.addEventListener('pointerdown', () => { if (!document.querySelector('[data-flx^="auth."]')) home = true }, true)
+  const hand = e => { if (e.isTrusted && !document.querySelector('[data-flx^="auth."]')) home = true }
+  document.addEventListener('pointerdown', hand, true)
+  document.addEventListener('click', hand, true) // 键盘按回车只有 click
   addEventListener('popstate', () => { home = true }, true)
   new MutationObserver(check).observe(document, { childList: true, subtree: true })
   check() // 这个文件可能比提示来得晚
