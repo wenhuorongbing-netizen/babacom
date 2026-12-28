@@ -379,3 +379,13 @@ html.theme-dark img[data-flx*="avatar"][src^="/assets/"] {
 	outline-offset: -1px;
 	filter: saturate(0.38) brightness(0.78);
 }
+
+/* 分段按钮（共享屏幕的分辨率、帧率）：选中的描一圈钛金，没选的字暗一点 */
+html.theme-dark [data-flx="ui.segmented-tabs.segmented-tabs.tab.button"] {
+	color: #a6abb5;
+}
+html.theme-dark [data-flx="ui.segmented-tabs.segmented-tabs.tab.button"]:is([aria-checked="true"], [aria-selected="true"]) {
+	background: rgb(200 169 110 / 0.14);
+	box-shadow: inset 0 0 0 1px #c8a96e;
+	color: #fff;
+}

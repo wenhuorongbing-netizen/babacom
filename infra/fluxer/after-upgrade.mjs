@@ -146,6 +146,7 @@ if (partial.length) console.log(`     其中 ${partial.length} 个是运行时�
 const lost = [...used].filter(([name]) => !js.includes(name) && !built(name))
 for (const [name, files] of lost) say(false, `data-flx 没了：${name}（${[...new Set(files)].join('、')}）`)
 say(js.includes('恢复工具包是找回账号的唯一途径'), '提醒保存恢复工具包的原话没变，login.js 靠它换成我们的话')
+say(js.includes('`settings-tab-${') && js.includes('type:"keybinds"'), '设置里还有“快捷键”那一页，我们那组的入口点的是它')
 say(js.includes('in-call-behavior'), '设置里还有“通话中的行为”，P2P 开关加在那里')
 for (const name of ['data-settings-tab', 'data-expandable', 'sidebarItem_', 'sidebarItemSelected_']) say(js.includes(name), `设置里那一组用到的 ${name}`)
 say(js.includes('ENTRANCE_SOUND_PLAY'), '音效板用的入场音效事件还叫 ENTRANCE_SOUND_PLAY，老人版靠它放')

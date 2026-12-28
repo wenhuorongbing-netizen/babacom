@@ -20,6 +20,7 @@
   <a class="link" href="/">打开网页版</a>
 </header>
 <main>
+  <section>
   <h1>Windows 版 BabaCom</h1>
   <p>切到别的窗口也能按住说话，关掉窗口还能收到消息。</p>
   <div id="other" hidden>
@@ -28,14 +29,18 @@
   </div>
   <a id="get" class="main" href="BabaCom.zip" download>下载 Windows 版</a>
   <p id="about" role="status">正在读版本和大小</p>
+  </section>
 
+  <section>
   <h2>怎么装</h2>
   <ol>
-    <li>右键点下载好的文件，选<b>“全部解压缩”</b>，放到一个不会删的文件夹。</li>
-    <li>打开解压出来的文件夹，里面的文件要留在一起。</li>
-    <li>双击 <b>BabaCom.exe</b>。有的电脑只显示 BabaCom。没反应，多半是还没解压。</li>
+    <li>右键点下载好的文件，选<b>“全部解压缩”</b><small>放到一个不会删的文件夹</small></li>
+    <li>打开解压出来的文件夹<small>里面的文件要留在一起</small></li>
+    <li>双击 <b>BabaCom.exe</b><small>有的电脑只显示 BabaCom。没反应，多半是还没解压</small></li>
   </ol>
+  </section>
 
+  <section>
   <details>
     <summary>弹出“Windows 已保护你的电脑”</summary>
     <p>点“更多信息”，再点“仍要运行”。我们没买代码签名，所以 Windows 不认识这个程序。</p>
@@ -54,6 +59,7 @@
     <p>在下载文件夹里打开终端，执行 <code>certutil -hashfile BabaCom.zip SHA256</code>，结果要和这一串一样：</p>
     <code id="hash">正在读</code>
   </details>
+  </section>
 </main>
 <script src="page.js" defer></script>
 </body>

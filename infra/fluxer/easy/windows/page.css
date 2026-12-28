@@ -1,10 +1,17 @@
 /* Windows 版的下载页。版式在 ../wide.css。 */
-main { padding-top: 48px; }
-main > * { max-width: 592px; }
-h1 { margin-bottom: 8px; }
-h2 { margin: 40px 0 8px; font-size: 16px; font-weight: 500; color: var(--text-primary); }
-ol { margin-bottom: 32px; padding-left: 24px; font-size: 16px; line-height: 1.7; }
-li + li { margin-top: 8px; }
+main { display: grid; gap: 40px 72px; padding-top: 56px; }
+h1 { margin-bottom: 8px; font-size: 28px; font-weight: 600; }
+.inside h1 { display: none; }
+section > p { font-size: 16px; }
+h2 { margin-bottom: 20px; font-size: 20px; font-weight: 600; color: var(--text-primary); }
+ol { display: grid; gap: 24px; list-style: none; counter-reset: step; font-size: 18px; color: var(--text-primary); }
+li { position: relative; padding-left: 52px; counter-increment: step; }
+li::before { content: counter(step); position: absolute; left: 0; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--accent-line); border-radius: 50%; font-size: 16px; font-weight: 600; color: var(--accent-titanium); }
+small { display: block; margin-top: 2px; font-size: 15px; color: var(--text-secondary); }
+@media (min-width: 860px) {
+  :root:not(.inside) main { grid-template-columns: 5fr 6fr; }
+  :root:not(.inside) main > :last-child { grid-column: 1 / -1; }
+}
 summary { padding: 14px 0; border-top: 1px solid var(--border-hairline); font-weight: 500; color: var(--text-primary); cursor: pointer; }
 summary:hover { color: var(--accent-titanium); }
 details > :last-child { margin-bottom: 20px; }
@@ -16,5 +23,5 @@ code { overflow-wrap: anywhere; user-select: all; }
 .main, .ghost { display: inline-flex; align-items: center; height: 52px; padding: 0 28px; font-size: 18px; text-decoration: none; }
 .ghost { color: var(--text-primary); }
 #get, #other, #other .main { margin-top: 20px; }
-#about { margin-top: 12px; font-size: 13.5px; }
+#about { margin-top: 12px; font-size: 14px; }
 header a { line-height: 44px; }

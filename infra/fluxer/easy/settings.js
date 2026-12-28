@@ -13,6 +13,7 @@ const PAGES = {
 }
 const $ = (name, from = document) => from.querySelector(`[data-flx="${name}"]`)
 const LAYOUT = 'app.settings-modal-layout.settings-modal-', LIST = 'app.mobile-settings-view.', CONTENT = LAYOUT + 'desktop-content-component.desktop-content'
+const KEYS = '#settings-tab-keybinds'
 const box = () => $(LAYOUT + 'container.container')
 
 document.head.append(h('link', { rel: 'stylesheet', href: new URL('settings.css', import.meta.url).href }))
@@ -144,7 +145,7 @@ function group(section, row, fill) {
 }
 function mark(b) {
   for (const e of b.querySelectorAll('button[data-bb]')) {
-    const on = b.dataset.bbOpen === e.dataset.bb
+    const on = e.dataset.bb === 'keys' ? !b.dataset.bbOpen && b.querySelector(KEYS)?.ariaSelected === 'true' : b.dataset.bbOpen === e.dataset.bb
     e.setAttribute('aria-selected', on)
     e.className = e.plain + (on ? ' ' + e.plain.replace('sidebarItem_', 'sidebarItemSelected_') : '')
   }
@@ -153,14 +154,39 @@ function sidebar(b) {
   const row = b.querySelector('button[data-settings-tab][aria-selected=false]:not([data-expandable]):not([data-bb])'), section = row?.closest('section')
   if (!section?.querySelector('h2')) return
   const first = b.querySelector('section[role=group]')
-  first.after(group(section, row, (item, name) => {
+  const bare = item => {
     for (const a of ['id', 'aria-controls', 'data-tab-id', 'data-selected']) item.removeAttribute(a)
     item.plain = item.className.split(' ').find(c => /sidebarItem_/.test(c)) ?? item.className
     item.tabIndex = -1
+  }
+  first.after(group(section, row, (item, name) => {
+    bare(item)
     icon(item.querySelector('svg'), name)
     $('app.desktop-settings-view.span', item).textContent = PAGES[name][0]
     item.onclick = e => { if (b.dataset.bbOpen !== name && !put(name, '', e.detail > 0)) open.call(window, new URL(name + '/', import.meta.url).href) }
   }))
+  // 它自己的“快捷键”排在很下面，在我们这组最上面多放一个。点了还是开它那一页
+  const keys = b.querySelector(KEYS)?.cloneNode(true)
+  if (keys) {
+    bare(keys)
+    keys.dataset.bb = 'keys'
+    keys.dataset.autoSelectOnKeyboardNavigation = 'false' // 用方向键经过时不点，不然焦点会被带去下面那一项
+    keys.onclick = () => {
+      const real = b.querySelector(KEYS)
+      let list = keys.parentElement
+      while (list && !/auto|scroll/.test(getComputedStyle(list).overflowY)) list = list.parentElement
+      const top = list?.scrollTop
+      shut()
+      real?.click()
+      // 它会把焦点和列表都带到下面那一项，带回来
+      const back = () => {
+        if (document.activeElement === real) keys.focus({ preventScroll: true })
+        if (list) list.scrollTop = top
+      }
+      requestAnimationFrame(() => { back(); requestAnimationFrame(back) })
+    }
+    b.querySelector('[data-bb]').before(keys)
+  }
   mark(b)
   whoami().catch(() => {})
   b.addEventListener('input', () => search(b)) // 从一个搜不到的词换到另一个，它的画面不变，下面的观察器看不到
@@ -189,7 +215,7 @@ function search(b) {
   if (words) shut() // 让出右边，给它放搜索结果
   let left = 0
   for (const e of mine.querySelectorAll('[data-bb]')) {
-    e.hidden = e.dataset.bb === 'admin' && !boss || !('babacom ' + PAGES[e.dataset.bb][0]).toLowerCase().includes(words)
+    e.hidden = e.dataset.bb === 'admin' && !boss || !((e.dataset.bb === 'keys' ? '' : 'babacom ') + e.textContent).toLowerCase().includes(words)
     left += !e.hidden
   }
   mine.hidden = !left
@@ -198,7 +224,7 @@ new MutationObserver(() => {
   const b = box(), list = $(LIST + 'mobile-settings-list.scroller-container')
   try {
     if (b && !b.querySelector('[data-bb-group]')) sidebar(b)
-    if (b) search(b)
+    if (b) { search(b); mark(b) }
     if (list && !list.querySelector('[data-bb-group]')) phoneList(list)
   } catch (e) { console.error('加不进设置', e) }
   if (pane && !pane.isConnected) shut()
