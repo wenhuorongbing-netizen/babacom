@@ -46,9 +46,10 @@ async function play(s, button) {
     ear(); // 手机上要在点下去的这一刻打开声音
     const saved = () => sounds.find(x => x.name === s.name);
     return act(async () => {
-      if (!saved()) await store(s.name, await fetched(s));
+      await read(); // 上次可能存上了，只是没收到回复，先看一眼，免得存两份
+      if (!saved() && room()?.others.length) await store(s.name, await fetched(s));
       // 等 act 重画完再放。存的时候可能换了频道，所以重新走一遍 play。没存成时点“再试”也会走到这里
-      setTimeout(() => { const pad = saved() && $(`.pad[data-name="${CSS.escape(s.name)}"]`); if (pad) play(saved(), pad); });
+      setTimeout(() => { const pad = $(`.pad[data-name="${CSS.escape(s.name)}"]`); if (pad) play(saved() || s, pad); });
     });
   }
   const send = async () => {
@@ -125,7 +126,7 @@ function pads(full) {
   return [...sounds.filter(s => !ready.includes(s)), ...ready.filter(s => s.id || !full)];
 }
 function tidy() {
-  const b = h('button', { className: 'ghost', onclick() { editing = true; draw(); } });
+  const b = h('button', { className: 'ghost', disabled: !!busy, onclick() { editing = true; draw(); } });
   b.innerHTML = icon('改名');
   b.append('整理');
   return b;
