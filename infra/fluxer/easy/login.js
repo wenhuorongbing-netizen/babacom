@@ -33,6 +33,7 @@
   // 从通知或链接直接打开某个聊天的，不替人换地方。拿的是最初的网址，这个文件跑起来时 Fluxer 可能已经跳走了。
   // 打开首页时网址会先变成 /channels/@me，所以它不算
   let home = /^\/channels\/(?!@me$)/.test(new URL(performance.getEntriesByType('navigation')[0]?.name || location).pathname)
+  let clicked = false, tries = 0 // 替人点了、还没看到换地方；一共点过几次
 
   const check = () => {
     if (location.pathname === '/reset') reset = true
@@ -48,7 +49,7 @@
     } else if (told && !box) reset = told = false // 框关了，以后再弹就说平常的话
     // 从社区邀请链接进来时，登录页是另一个名字。
     const login = find('login-page.container-carousel') || document.querySelector('[data-flx="invite.invite-login-page.container-carousel"]')
-    if (login) home = false
+    if (login) { home = clicked = false; tries = 0 }
     if (!login) hint.remove()
     else if (login.nextSibling !== hint) login.after(hint)
     // 每次来登录页只替人点一次，点了返回就停在选择页。有 Discord 等别的登录方式时不点，让人自己选。
@@ -59,12 +60,13 @@
       const email = all.find(b => b.dataset.flx.endsWith('.email'))
       if (email && all.every(b => /\.(email|passkey)$/.test(b.dataset.flx))) email.click()
     }
-    // 只点一次。人自己先去了别处、已经动手点了什么，或者点过以后又回到“消息”，都不再管
+    // 人自己先去了别处、动手点了什么或者按了返回，都不再管。
+    // 刚登录时 Fluxer 收尾慢，会把我们点开的 BabaCom 又换回“消息”，所以被换回来就再点，最多三次
     if (!home && location.pathname.startsWith('/channels/')) {
-      if (location.pathname !== '/channels/@me') home = true
-      else if (document.querySelector('[data-flx="app.mobile-bottom-nav.container"]')) {
+      if (location.pathname !== '/channels/@me') { if (tries) clicked = false; else home = true }
+      else if (!clicked && tries < 3 && document.querySelector('[data-flx="app.mobile-bottom-nav.container"]')) {
         const ours = [...document.querySelectorAll('[data-flx="app.sidebar-nav.guild-list-item-presentation.guild-list-item.click"]')].find(e => e.ariaLabel?.split(', ')[0] === 'BabaCom')
-        if (ours) { home = true; ours.click() }
+        if (ours) { clicked = true; tries++; ours.click() }
       }
     }
     // 关联失败是另一张卡片，名字不同，不动它。网址里没有 code 是在 Discord 点了取消，也不动。
@@ -82,6 +84,7 @@
   }
   // 人动手点了就不再替他换地方。登录和注册时的点击不算
   document.addEventListener('pointerdown', () => { if (!document.querySelector('[data-flx^="auth."]')) home = true }, true)
+  addEventListener('popstate', () => { home = true }, true)
   new MutationObserver(check).observe(document, { childList: true, subtree: true })
   check() // 这个文件可能比提示来得晚
 })()
