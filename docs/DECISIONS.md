@@ -151,5 +151,7 @@
   - 色值是 Astra 给的，见 PRD。一块操作区只有一个。
 - **2026-12-28**　音效板加一个开关，嫌吵的人可以不听（[PRD](PRD.md#音效板)，[#287](https://github.com/wenhuorongbing-netizen/babacom/pull/287)）。来源：Jack“声音版要有关闭声音版的功能防止别人spam自己嫌吵”。
   - 只关自己这台设备、默认开、放的人不知道谁关了，是 Claude 选的。
+- **2026-12-28**　自己加的功能放进 Fluxer 的设置，不做成外部链接（[PRD](PRD.md#放在设置里)，[#289](https://github.com/wenhuorongbing-netizen/babacom/pull/289)）。来源：Jack“babacom这些所有的东西,声音版这些,不应该做成external link ,应该integrate 进入设置里,你这个违反了软件的integrity”。
+  - 合成一组叫 BabaCom、用 iframe 显示原来的网页、老人版仍然单独一页，是 Claude 选的。
 
 旧裁决、签认和证据出处（含 G0–G6 门禁、迁移规格、旧原型规格）已归档，用 git 标签 `archive/2026-12-docs` 查：`git show archive/2026-12-docs:docs/archive/04-open-decisions.md`。
