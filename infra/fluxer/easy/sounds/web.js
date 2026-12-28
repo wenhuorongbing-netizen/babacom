@@ -43,7 +43,7 @@
   const start = AudioBufferSourceNode.prototype.start
   AudioBufferSourceNode.prototype.start = function () {
     try {
-      if (next && Date.now() < next.until && !(Math.abs(this.buffer.duration * 1000 - next.ms) > 100)) {
+      if (next && Date.now() < next.until && Math.abs(this.buffer.duration * 1000 - next.ms) <= 100) {
         show(next.words, '不听音效', false)
         next = undefined
       }

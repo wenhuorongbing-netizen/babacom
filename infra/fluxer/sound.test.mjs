@@ -200,6 +200,18 @@ test('网页版：没真的响就不提示；别的声音响了也不算', () =>
   assert.equal(p.says(), undefined)
   p.sound(0.3) // 有人进来的提示音，长短对不上
   assert.equal(p.says(), undefined)
+  p.sound() // 这回才是那一声
+  assert.equal(p.says(), '小美 放了音效')
+})
+test('网页版：事件里没写长短，或者过了 5 秒，都不提示', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+  const p = hearing({ clock: Date })
+  p.hear({ user_id: '2', channel_id: '10' }); p.sound()
+  assert.equal(p.says(), undefined)
+  p.hear(oneSecond)
+  t.mock.timers.tick(5000)
+  p.sound()
+  assert.equal(p.says(), undefined)
 })
 test('网页版：以前关过的，一打开就不放，也不提示', () => {
   const p = hearing({ cookie: 'bb_sounds=off' })
