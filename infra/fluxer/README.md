@@ -129,7 +129,7 @@ docker exec web-web-1 nginx -t && docker exec web-web-1 nginx -s reload
 
 立即检查：`/opt/fluxer-trial/check.sh`，有 WARN 时退出码是 1。看上次结果：`journalctl -u fluxer-check -n 20`。
 
-GitHub 上的 [`monitor`](../../.github/workflows/monitor.yml) 每 3 小时看一次网站和这个结果，有问题就失败，GitHub 发邮件。问题没解决时每次都会再发，一天最多 8 封。收到邮件后：
+GitHub 上的 [`monitor`](../../.github/workflows/monitor.yml) 设的是每 3 小时看一次网站和这个结果，有问题就失败，GitHub 发邮件。GitHub 经常跳过，2026-12-26 到 12-28 实际隔 4 到 10 小时才跑一次，所以站坏了可能半天后才收到邮件。问题没解决时每次都会再发，一天最多 8 封。收到邮件后：
 
 1. 点开邮件里的运行记录，看红色那一行。
 2. “网站打不开”：先自己打开网站试；打不开就到腾讯云控制台看服务器是否在运行。
