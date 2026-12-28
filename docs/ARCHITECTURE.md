@@ -102,9 +102,9 @@ flowchart LR
 
 ### A5 自己加的功能做成单独的网页，不改 Fluxer
 
-- **为了什么：** F3、F4、F9–F12，又要能一直跟着官方升级。
+- **为了什么：** F3、F4、F9–F13，又要能一直跟着官方升级。
 - **没选的：** 改一份自己的 Fluxer，每次升级都要合并一遍，等于又回到 Element 那条路。做成机器人，画不出棋盘和老人版。
-- **怎么放进 Fluxer：** `easy/settings.js` 在 Fluxer 的设置里加一组，用 iframe 显示这些网页（Jack 2026-12-28 要求放进设置）。没选在 Fluxer 的页面里重画一遍，那样每一页都要写两份，样式也会和 Fluxer 互相影响。加不进去的时候，旧链接照旧打开网页。
+- **怎么放进 Fluxer：** `easy/settings.js` 在 Fluxer 的设置里加一组，用 iframe 显示这些网页（Jack 2026-12-28 要求放进设置）。没选在 Fluxer 的页面里重画一遍，那样每一页都要写两份，样式也会和 Fluxer 互相影响。加不进去的时候，旧链接照旧打开网页。新手引导要圈住聊天界面上的按钮，所以不是单独的网页，由 `easy/guide.js` 直接盖一层在上面。
 - **好处：** 出了问题只关自己的，升级时不用合并源码。
 - **代价：** 我们用了 Fluxer 没公开的东西：页面上的 `data-flx` 记号和类名、存登录的 `FluxerAccounts`、存音效的 `FluxerCustomSounds`、语音的 `_mediaEngineFacade`，设置窗口里目录和内容的记号。官方改名，我们就坏。用官方 Windows 和手机应用的朋友看不到小程序。
 - **怎么防：** 每次升级跑 [`after-upgrade.mjs`](../infra/fluxer/after-upgrade.mjs)，它核对会让功能坏掉的那些名字。没查的见[第 5 节](#5-现在最薄弱的地方)。
