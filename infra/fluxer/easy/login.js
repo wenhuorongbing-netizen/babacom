@@ -29,7 +29,7 @@
     [kit['你的账号未绑定邮箱。如果忘记密码，恢复工具包是找回账号的唯一途径。只需一分钟即可完成。']]: '要不要顺便存一份恢复工具包？以后忘了密码就能自己找回账号，一分钟就好。',
   }
 
-  let reset = false // 正在用重设链接改密码
+  let reset = false, told = false // 正在用重设链接改密码；那个框说过“密码改好了”
   // 从通知或链接直接打开某个聊天的，不替人换地方。拿的是最初的网址，这个文件跑起来时 Fluxer 可能已经跳走了。
   // 打开首页时网址会先变成 /channels/@me，所以它不算
   let home = /^\/channels\/(?!@me$)/.test(new URL(performance.getEntriesByType('navigation')[0]?.name || location).pathname)
@@ -44,7 +44,8 @@
         const ours = kit[words.currentNode.data]
         if (ours) words.currentNode.data = reset && done[ours] || ours
       }
-    }
+      told = reset
+    } else if (told && !box) reset = told = false // 框关了，以后再弹就说平常的话
     // 从社区邀请链接进来时，登录页是另一个名字。
     const login = find('login-page.container-carousel') || document.querySelector('[data-flx="invite.invite-login-page.container-carousel"]')
     if (login) home = false
@@ -58,7 +59,7 @@
       const email = all.find(b => b.dataset.flx.endsWith('.email'))
       if (email && all.every(b => /\.(email|passkey)$/.test(b.dataset.flx))) email.click()
     }
-    // 只点一次。人自己先去了别处，或者点过以后又回到“消息”，都不再管
+    // 只点一次。人自己先去了别处、已经动手点了什么，或者点过以后又回到“消息”，都不再管
     if (!home && location.pathname.startsWith('/channels/')) {
       if (location.pathname !== '/channels/@me') home = true
       else if (document.querySelector('[data-flx="app.mobile-bottom-nav.container"]')) {
@@ -79,6 +80,8 @@
       note.textContent = 'Discord 登录没有成功。如果还没关联过，请先用密码登录，再到“设置 → 账号 → 登录信息”里关联 Discord。'
     } else if (!form && note.textContent) { note.remove(); note.textContent = ''; failed = false } // 离开登录页就算看过了，退出登录回来不再说
   }
+  // 人动手点了就不再替他换地方。登录和注册时的点击不算
+  document.addEventListener('pointerdown', () => { if (!document.querySelector('[data-flx^="auth."]')) home = true }, true)
   new MutationObserver(check).observe(document, { childList: true, subtree: true })
   check() // 这个文件可能比提示来得晚
 })()
