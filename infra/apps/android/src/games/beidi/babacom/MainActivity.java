@@ -246,7 +246,7 @@ public final class MainActivity extends Activity {
 
     private void connect() {
         String script = new Scanner(getResources().openRawResource(R.raw.page), "UTF-8").useDelimiter("\\A").next();
-        web.evaluateJavascript(script.replace("MAY", String.valueOf(mayNotify())).replace("FRONT", String.valueOf(front)), null);
+        web.evaluateJavascript(script.replace("MAY", String.valueOf(mayNotify() && getPreferences(MODE_PRIVATE).getBoolean("asked", false))).replace("FRONT", String.valueOf(front)), null);
         WebMessagePort[] ends = web.createWebMessageChannel();
         port = ends[0];
         port.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
@@ -267,6 +267,7 @@ public final class MainActivity extends Activity {
             KeepAlive.call = m.getBoolean("call");
             KeepAlive.update(this);
         } else if (m.has("ask")) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply();
             if (mayNotify()) tell("may", true);
             else requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY);
         } else if (m.has("note")) {
@@ -290,9 +291,11 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int what, String[] names, int[] got) {
-        tell("may", mayNotify());
         if (what == MIC) answerMic(may(Manifest.permission.RECORD_AUDIO));
-        else KeepAlive.update(this);
+        else {
+            tell("may", mayNotify());
+            KeepAlive.update(this);
+        }
     }
 
     @Override
