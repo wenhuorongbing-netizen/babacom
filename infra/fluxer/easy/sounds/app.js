@@ -16,7 +16,9 @@ function hear(buffer, from = 0) {
   loud.connect(voice.ctx.destination);
   loud.connect(voice.gate);
   playing.start(0, from, SECONDS);
-  return playing;
+  const now = playing;
+  now.addEventListener('ended', () => { if (playing === now) playing = undefined; });
+  return now;
 }
 // 中间是现在，越往两边越早、越矮，半秒走到头
 const past = new Float32Array(32);
@@ -147,7 +149,7 @@ function free() {
 setInterval(draw, 1000);
 // 键盘 1 到 8 就是放第几个，Esc 停
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (document.querySelector('.playing')) { e.preventDefault(); playing.stop(); } return; } // 没在放的时候，留给外面关设置
+  if (e.key === 'Escape') { if (playing) { if (!$('dialog[open]')) e.preventDefault(); playing.stop(); playing = undefined; } return; } // 没在放的时候，留给外面关设置
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || $('dialog[open]') || $('#board').disabled || !$('#net').hidden) return;
   const pad = /^[1-8]$/.test(e.key) && document.querySelectorAll('.pad:not(.free)')[e.key - 1];
   if (!pad) return;

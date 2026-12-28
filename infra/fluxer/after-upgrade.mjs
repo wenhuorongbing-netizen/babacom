@@ -30,7 +30,7 @@ const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
 const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
-for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
+for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -118,7 +118,7 @@ for (const name of ['auth.sso-callback-page.login-notice', 'auth.sso-callback-pa
 for (const name of ['settings-modal-container.container', 'settings-modal-desktop-sidebar.desktop-sidebar', 'settings-modal-sidebar-sub-items.sidebar-sub-items', ...['content', 'content-pad', 'content-card'].map(part => `settings-modal-desktop-content-component.desktop-${part}`)]) used.set(`app.settings-modal-layout.${name}`, ['settings.js'])
 for (const name of ['scroller-container', 'category-section', 'div', 'divider']) used.set(`app.mobile-settings-view.mobile-settings-list.${name}`, ['settings.js'])
 for (const name of ['settings-item-icon', 'settings-item-label', 'attention-dot']) used.set(`app.mobile-settings-view.pressable-settings-item.${name}`, ['settings.js'])
-for (const name of ['app.user-area.user-area-inner.control-button.settings-click', 'app.native-drag-region.native-drag-region-inner.native-drag-region', 'app.settings-modal-header.title', 'app.settings-modal-header.button.close', 'app.settings-heading-link-button.button.copy', 'app.desktop-settings-view.span']) used.set(name, ['settings.js'])
+for (const name of ['app.user-area.user-area-inner.control-button.settings-click', 'app.native-drag-region.native-drag-region-inner.native-drag-region', 'app.settings-modal-header.title', 'app.settings-modal-header.button.close', 'app.settings-heading-link-button.button.copy', 'app.desktop-settings-view.span', 'app.mobile-settings-components.mobile-header.back-button']) used.set(name, ['settings.js'])
 say(used.size > 0, `找到 ${used.size} 个 data-flx 名字`)
 
 // 4. 网站的 JS：先取首页列出的，再取它们提到的按需加载的分块。
@@ -147,6 +147,7 @@ const lost = [...used].filter(([name]) => !js.includes(name) && !built(name))
 for (const [name, files] of lost) say(false, `data-flx 没了：${name}（${[...new Set(files)].join('、')}）`)
 say(js.includes('恢复工具包是找回账号的唯一途径'), '提醒保存恢复工具包的原话没变，login.js 靠它换成我们的话')
 say(js.includes('in-call-behavior'), '设置里还有“通话中的行为”，P2P 开关加在那里')
+for (const name of ['data-settings-tab', 'data-expandable', 'sidebarItem_', 'sidebarItemSelected_']) say(js.includes(name), `设置里那一组用到的 ${name}`)
 say(js.includes('ENTRANCE_SOUND_PLAY'), '音效板用的入场音效事件还叫 ENTRANCE_SOUND_PLAY，老人版靠它放')
 const fix = await get('/easy/sounds/web.js')
 say(page.includes('<script src="/easy/sounds/web.js"') && fix.status === 200 && fix.body.includes('ENTRANCE_SOUND_PLAY'), '网页里加了 sounds/web.js，文件也在')

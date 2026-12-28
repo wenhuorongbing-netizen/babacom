@@ -48,7 +48,8 @@ function frame(name, hash, keys = true) {
   const f = h('iframe', { src: new URL(`${name}/${hash}`, import.meta.url).href, title: PAGES[name][0] })
   f.onload = () => {
     const page = f.contentWindow, doc = f.contentDocument
-    if (!doc) return
+    if (!doc) return f.replaceWith(h('div', { className: 'bb-miss', role: 'alert' }, h('p', {}, '没打开'), h('button', { type: 'button', onclick: e => e.target.parentElement.replaceWith(frame(name, hash)) }, '再试')))
+    if (!page.location.pathname.startsWith('/easy/')) return leave() // 它自己跳回了聊天
     doc.documentElement.classList.add('inside') // 样式在 wide.css
     f.dataset.ready = ''
     page.addEventListener('pagehide', () => delete f.dataset.ready)
@@ -64,7 +65,11 @@ function frame(name, hash, keys = true) {
   return f
 }
 // 在一起玩里开了一盘：先收起设置，再把它盖在聊天上，和点消息里的卡片一样
-addEventListener('bb-play', e => { leave(); import('./apps/shell.js').then(s => s.open(...e.detail)) })
+addEventListener('bb-play', e => {
+  leave()
+  $('app.mobile-settings-components.mobile-header.back-button', box() ?? h('i'))?.click() // 手机上的设置不关，会挡在小程序前面
+  import('./apps/shell.js').then(s => s.open(...e.detail))
+})
 
 function onDesktop(name, hash, keys) {
   const b = box(), theirs = $(CONTENT, b), old = part => $(`${LAYOUT}desktop-content-component.${part}`, theirs).cloneNode(false)
@@ -107,7 +112,10 @@ async function show(name, hash = '') {
   if (!gear) return onPhone(name, hash), true
   if (!box()) gear.click()
   if (!await until(() => $(CONTENT, box() ?? h('i')))) return false
-  try { onDesktop(name, hash) } catch (e) { console.error('放不进设置', e); shut(); return false }
+  return put(name, hash)
+}
+function put(name, hash, keys) {
+  try { onDesktop(name, hash, keys) } catch (e) { console.error('放不进设置', e); shut(); return false }
   return true
 }
 
@@ -122,7 +130,8 @@ function group(section, row, fill) {
   mine.removeAttribute('aria-labelledby')
   mine.ariaLabel = keep.textContent = 'BabaCom'
   keep.removeAttribute('id')
-  const list = row.parentElement.cloneNode(false)
+  const list = row.parentElement === section ? mine : row.parentElement.cloneNode(false)
+  mine.append(keep)
   for (const name in PAGES) {
     const item = row.cloneNode(true)
     item.dataset.bb = name
@@ -131,7 +140,7 @@ function group(section, row, fill) {
     list.append(item)
   }
   mine.dataset.bbGroup = ''
-  mine.append(keep, list)
+  if (list !== mine) mine.append(list)
   return mine
 }
 function mark(b) {
@@ -147,21 +156,22 @@ function sidebar(b) {
   const first = b.querySelector('section[role=group]')
   first.after(group(section, row, (item, name) => {
     for (const a of ['id', 'aria-controls', 'data-tab-id', 'data-selected']) item.removeAttribute(a)
-    item.plain = item.className.split(' ').find(c => /sidebarItem_/.test(c))
+    item.plain = item.className.split(' ').find(c => /sidebarItem_/.test(c)) ?? item.className
     item.tabIndex = -1
     icon(item.querySelector('svg'), name)
     $('app.desktop-settings-view.span', item).textContent = PAGES[name][0]
-    item.onclick = e => { if (b.dataset.bbOpen !== name) onDesktop(name, '', e.detail > 0) }
+    item.onclick = e => { if (b.dataset.bbOpen !== name && !put(name, '', e.detail > 0)) open.call(window, new URL(name + '/', import.meta.url).href) }
   }))
   mark(b)
   whoami().catch(() => {})
+  b.addEventListener('input', () => search(b)) // 从一个搜不到的词换到另一个，它的画面不变，下面的观察器看不到
   $(LAYOUT + 'desktop-sidebar.desktop-sidebar', b).addEventListener('click', e => { if (pane && !e.target.closest('[data-bb-group], input')) shut() }, true)
 }
 function phoneList(list) {
   const sections = list.querySelectorAll(`[data-flx="${LIST}mobile-settings-list.category-section"]`), section = sections[0]
   const row = $(LIST + 'mobile-settings-list.div', section)
   section.after(group(section, row, (item, name) => {
-    for (const part of ['attention-dot', 'settings-item-badge']) $(`${LIST}pressable-settings-item.${part}`, item)?.remove()
+    $(LIST + 'pressable-settings-item.attention-dot', item)?.remove()
     icon($(LIST + 'pressable-settings-item.settings-item-icon', item), name)
     $(LIST + 'pressable-settings-item.settings-item-label', item).textContent = PAGES[name][0]
     const press = item.firstElementChild
@@ -173,7 +183,7 @@ function phoneList(list) {
 function search(b) {
   const words = b.querySelector('input')?.value.trim().toLowerCase() ?? '', mine = b.querySelector('[data-bb-group]')
   if (!mine) return
-  const first = b.querySelector('section[role=group]:not([data-bb-group])')
+  const first = b.querySelector('section[role=group]:not([data-bb-group], [data-bb-group] *)')
   if (first && !words && first.nextElementSibling !== mine) first.after(mine) // 搜完清空，它那几组会重新插到前面
   if (mine.words === words) return
   mine.words = words

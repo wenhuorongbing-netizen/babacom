@@ -122,6 +122,8 @@ function draw() {
   $('#acts').replaceChildren(
     h('button', { className: 'main', disabled: !!busy || same(), onclick: save }, same() && worn() ? '已保存' : '保存'),
     ...(same() ? [worn() && h('small', {}, '别人五分钟内看到')].filter(Boolean) : [text('不换了', () => { look = { ...saved }; choices(); draw(); })]));
+  // 没保存就去看别的设置，回来还在
+  same() ? sessionStorage.removeItem('look') : sessionStorage.setItem('look', JSON.stringify([me.id, look]));
   drawClub();
 }
 const save = () => act(async () => { const now = clean(look); await ours('mine', 'PUT', now); saved = now; });
@@ -243,9 +245,10 @@ function drawClub() {
 async function load() {
   if (look) { chat(); choices(); return draw(); }
   try { [saved, clubs] = await Promise.all([ours('mine').then(clean), ours('guilds').catch(() => [])]); } catch { return broken(); }
-  if (clubs.length && !clubs.some(g => g.id === saved.tag && g.tag)) delete saved.tag; // 退了社区，或者社区不要标签了
-  try { await fetched([saved.frame, saved.plate, saved.effect, saved.name?.style]); } catch { return broken(); }
-  look = { ...saved };
+  const [who, left] = JSON.parse(sessionStorage.getItem('look')) ?? [], next = who === me.id ? left : { ...saved };
+  for (const l of [saved, next]) if (clubs.length && !clubs.some(g => g.id === l.tag && g.tag)) delete l.tag; // 退了社区，或者社区不要标签了
+  try { await fetched([saved, next].flatMap(l => [l.frame, l.plate, l.effect, l.name?.style])); } catch { return broken(); }
+  look = next;
   clearTimeout(slow);
   note();
   $('#look').hidden = false;
