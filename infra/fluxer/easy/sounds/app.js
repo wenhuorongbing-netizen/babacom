@@ -147,7 +147,7 @@ function free() {
 setInterval(draw, 1000);
 // 键盘 1 到 8 就是放第几个，Esc 停
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') return void playing?.stop();
+  if (e.key === 'Escape') { if (document.querySelector('.playing')) { e.preventDefault(); playing.stop(); } return; } // 没在放的时候，留给外面关设置
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || $('dialog[open]') || $('#board').disabled || !$('#net').hidden) return;
   const pad = /^[1-8]$/.test(e.key) && document.querySelectorAll('.pad:not(.free)')[e.key - 1];
   if (!pad) return;

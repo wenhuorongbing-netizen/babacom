@@ -7,7 +7,7 @@ const NEWER = '刚更新过，重新打开就能接着玩', BAD = '出错了，�
 
 // 和 fluxer.js 的 savedToken 一样只读不写。那个文件会往网页上放很多全局的名字，不能放进 Fluxer 的网页。
 // Fluxer 启动后把 indexedDB 从它的网页上拿掉了，所以借一个空白的同源框来读，读完就扔。
-async function savedToken() {
+export async function savedToken() {
   const blank = h('iframe', { hidden: true });
   document.body.append(blank);
   try { return await readToken(blank.contentWindow.indexedDB); } finally { blank.remove(); }
