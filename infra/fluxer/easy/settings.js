@@ -4,9 +4,7 @@
 import { h, get, savedToken } from './apps/shell.js'
 
 const windows = /Windows/.test(navigator.userAgent) && !window.chrome?.webview // 已经在 Windows 应用里的不用再下载
-// 安卓应用要有安装包了才放进来：android.txt 有第二行。window.babacom 是安卓壳留的
-const android = /Android/.test(navigator.userAgent) && !window.babacom
-  && !!(await get('/easy/android.txt', { cache: 'no-cache', signal: AbortSignal.timeout(5000) }).catch(() => '')).split('\n')[1]
+const android = /Android/.test(navigator.userAgent) && !window.babacom // 安卓壳会留下 window.babacom
 const PAGES = {
   sounds: ['音效板', 'M155.5 24.8a8 8 0 0 0-8.4.9L77.3 80H32a16 16 0 0 0-16 16v64a16 16 0 0 0 16 16h45.3l69.8 54.3A8 8 0 0 0 160 224V32a8 8 0 0 0-4.5-7.2ZM184 96h16v64h-16zM216 72h16v112h-16z'],
   looks: ['打扮', 'M248 84 192 40h-28a36 36 0 0 1-72 0H64L8 84l28 48 28-12v96h128v-96l28 12Z'],
@@ -24,13 +22,17 @@ const box = () => $(LAYOUT + 'container.container')
 
 document.head.append(h('link', { rel: 'stylesheet', href: new URL('settings.css', import.meta.url).href }))
 
-// 管理只给站长看。换过账号也要对，所以每次打开设置都问一遍
-let boss = false
+// 管理只给站长看。安卓应用要有安装包了才显示，看 android.txt 有没有第二行
+let boss = false, apk = false
+const secret = name => name === 'admin' && !boss || name === 'android' && !apk
+const reveal = name => { for (const e of document.querySelectorAll(`[data-bb=${name}]`)) e.hidden = secret(name) }
+if (android) get('/easy/android.txt', { cache: 'no-cache' }).then(t => { apk = !!t.split('\n')[1]; reveal('android') }).catch(() => {})
+// 换过账号也要对，所以每次打开设置都问一遍
 async function whoami() {
   const token = await savedToken()
   const me = token && await get('/api/v1/users/@me', { headers: { Authorization: token }, cache: 'no-store' }, 'json')
   boss = !!me?.acls?.includes('*')
-  for (const e of document.querySelectorAll('[data-bb=admin]')) e.hidden = !boss
+  reveal('admin')
 }
 
 // ---------- 右边的那一页 ----------
@@ -149,7 +151,7 @@ function group(section, row, fill) {
   for (const name in ROWS) {
     const item = row.cloneNode(true)
     item.dataset.bb = name
-    item.hidden = name === 'admin' && !boss
+    item.hidden = secret(name)
     fill(item, name)
     list.append(item)
   }
@@ -229,7 +231,7 @@ function search(b) {
   if (words) shut() // 让出右边，给它放搜索结果
   let left = 0
   for (const e of mine.querySelectorAll('[data-bb]')) {
-    e.hidden = e.dataset.bb === 'admin' && !boss || !((e.dataset.bb === 'keys' ? '' : 'babacom ') + e.textContent).toLowerCase().includes(words)
+    e.hidden = secret(e.dataset.bb) || !((e.dataset.bb === 'keys' ? '' : 'babacom ') + e.textContent).toLowerCase().includes(words)
     left += !e.hidden
   }
   mine.hidden = !left

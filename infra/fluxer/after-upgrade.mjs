@@ -41,7 +41,11 @@ say((await get('/easy/windows.txt')).body.toString() === release, '/easy/windows
 say(createHash('sha256').update((await get('/easy/windows/BabaCom.zip')).body).digest('hex') === release.split('\n')[2], 'Windows 壳的 zip 就是本机构建的那一份')
 const phone = fs.readFileSync(new URL('easy/android.txt', import.meta.url), 'utf8')
 say((await get('/easy/android.txt')).body.toString() === phone, '/easy/android.txt 和仓库里的一样')
-if (phone.split('\n')[1]) say(createHash('sha256').update((await get('/easy/android/BabaCom.apk')).body).digest('hex') === phone.split('\n')[2], '安卓壳的 APK 就是签好名的那一份')
+if (phone.split('\n')[1]) {
+  const apk = await get('/easy/android/BabaCom.apk')
+  say(createHash('sha256').update(apk.body).digest('hex') === phone.split('\n')[2], '安卓壳的 APK 就是签好名的那一份')
+  say(apk.type === 'application/vnd.android.package-archive', `安卓壳的 APK 的文件类型 ${apk.type}`)
+}
 // 小程序的文件和 manifest.json 里的哈希对不上就打不开。A Dark Room 的 game/ 不入仓，最容易漏传。
 for (const app of Object.keys(JSON.parse(fs.readFileSync(new URL('easy/apps/list.json', import.meta.url), 'utf8')))) {
   const manifest = fs.readFileSync(new URL(`easy/apps/${app}/manifest.json`, import.meta.url), 'utf8'), files = Object.entries(JSON.parse(manifest).files), wrong = []
