@@ -243,7 +243,7 @@ Jack 2026-12-25 同意做薄壳：壳只有一个窗口，打开我们的网页�
 - 少数 Windows 10 电脑没有 WebView2，要先装微软的运行时。
 - 靠 Fluxer 现在的做法收按键和通知，每次升级 Fluxer 后要各试一次。
 
-**安卓** 用系统自带的 WebView，直接发 APK，不上应用商店，约 33 KB。代码、限制和测过的数字在 [#218](https://github.com/wenhuorongbing-netizen/babacom/pull/218)、[#263](https://github.com/wenhuorongbing-netizen/babacom/pull/263)、[#303](https://github.com/wenhuorongbing-netizen/babacom/pull/303)、[#305](https://github.com/wenhuorongbing-netizen/babacom/pull/305)。
+**安卓** 用系统自带的 WebView，直接发 APK，不上应用商店，约 33 KB。代码、限制和测过的数字在 [#218](https://github.com/wenhuorongbing-netizen/babacom/pull/218)、[#263](https://github.com/wenhuorongbing-netizen/babacom/pull/263)、[#303](https://github.com/wenhuorongbing-netizen/babacom/pull/303)、[#305](https://github.com/wenhuorongbing-netizen/babacom/pull/305)、[#307](https://github.com/wenhuorongbing-netizen/babacom/pull/307)。
 
 - 通知栏里一直有一条“在等新消息”，靠它收消息和来电，不用 Google 的推送（Jack 2026-12-25 同意）。
 - 从最近任务里划掉应用，通话和通知都会停。不能共享屏幕。新的鸿蒙系统装不了 APK。
