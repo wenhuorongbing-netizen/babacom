@@ -51,7 +51,7 @@ BabaCom 是我们朋友圈自己的 Discord：打开网页或 Windows 应用，�
 | B3 | 文字聊天 | 发消息、回复、发图、收到 @ 提醒 | 官方有 |
 | B4 | 语音 | 点语音频道就进，能看到谁在里面，能单独调每个人的音量 | 官方有 |
 | B5 | 共享游戏 | 观看者能看到画面、听到游戏声，并能分别调游戏声和人声 | 官方有，Windows 上可以只共享某个程序的声音 |
-| B6 | 全局快捷键 | 在全屏游戏里也能静音和拒听 | 官方有，只有 Windows 应用能用，我们的壳也做了。还没在真的全屏游戏里试过。游戏以管理员身份运行时可能失灵 |
+| B6 | 全局快捷键 | 在全屏游戏里也能静音和拒听 | 官方有，只有 Windows 应用能用，我们的壳也做了，1.2 起静音和拒听在别的窗口里也管用。还没在真的全屏游戏里试过。游戏以管理员身份运行时可能失灵 |
 | B7 | Windows 应用 | 国内和德国都能下载、安装和更新，能连到 `app.beidi.games` | 有两个：[我们的壳](#安卓和-windows-应用) 0.29 MB，从我们的服务器下载；官方应用约 300 MB，从 GitHub 下载。国内都没试过 |
 | B8 | 自己建社区 | 任何人都能建社区、发邀请链接、设身份组，频道可以限制谁能看、谁能说话 | 官方有 |
 | B9 | 忘记密码 | 用自己存的恢复工具包重设；丢了就找 Jack 要一次性重设链接 | 官方有。没存工具包的人，登录后可以在账号设置里新建一份 |
@@ -69,7 +69,7 @@ BabaCom 是我们朋友圈自己的 Discord：打开网页或 Windows 应用，�
 | F5 | 现成的放置游戏 | 第一款 A Dark Room 2026-12-26 上线。再放 1 到 2 款，下载前要 Jack 同意 |
 | F6 | 自己的农场游戏 | 不做了，Jack 在别处开发（2026-12-27） |
 | F7 | 面板，成员可以自己做 | 不做，Jack 2026-12-25 说“先不着急” |
-| F8 | [安卓和 Windows 应用](#安卓和-windows-应用) | Windows 1.1 2026-12-26 上线，[下载页](https://app.beidi.games/easy/windows/)。安卓已合并，没发给任何人：没有签名的安装包，2026-12-27 第一次在真手机上试，锁屏后收不到通知（N5） |
+| F8 | [安卓和 Windows 应用](#安卓和-windows-应用) | Windows 1.1 2026-12-26 上线，[下载页](https://app.beidi.games/easy/windows/)。1.2 和安卓的下载页都做好了，还没上线。安卓没发给任何人，差签名的安装包和真手机验收（N5） |
 | F9 | [老人版](#老人版界面) | 新的一版 2026-12-26 上线 |
 | F10 | [音效板](#音效板) | 新的一版 2026-12-26 上线 |
 | F11 | [打扮](#打扮) | 四套新风格 2026-12-26 上线 |
@@ -86,7 +86,7 @@ Claude 提的，Jack 2026-12-27 确认。按风险排，上面的先做。上一
 | N2 | 没账号的人在登录页就知道该找 Jack 要注册链接 | B1 | 拿着社区邀请链接来的朋友，怎么登都是“用户名或密码错误”。2026-12-26 就有人这样试了四次 | 登录页上有一句话说清楚，手机上也看得到，有账号的人登录不受影响 | 2026-12-27 上线 |
 | N3 | 硬盘低于 10 GB 就通知 Jack，升级检查补上会让功能坏掉的名字 | Q14、[A5](ARCHITECTURE.md#a5-自己加的功能做成单独的网页不改-fluxer) | 升级要 8 GB，原来到 4 GB 才通知，那时已经升级不了；官方改了名字，检查还说正常 | 假装只剩 9 GB，检查会报警。把任务书清单里的名字逐个改错，检查每次都说得出是哪一个 | 2026-12-27 上线 |
 | N4 | 在真的服务器上按 10 人语音、1 路共享跑一次 | Q1 | 第一次游戏夜可能把内存或带宽跑满 | 记下内存最低剩多少、上传最高多少，没有进程被系统杀掉 | 本机先跑过了，见[风险](#10-风险)里的带宽一条。线上还没跑：要 Jack 登录两个测试账号（一个账号最多同时开 5 个窗口），挑没人在线的时候跑，跑完删掉 |
-| N5 | 安卓应用能发给朋友 | F8 | 用手机的朋友只能用网页或官方应用，锁屏收不到来电 | 一台没有 Google 服务的真手机上，锁屏 15 分钟后来电 5 秒内有通知 | 真手机上锁屏后网页会被暂停、通知弹不出来，在 [PR #263](https://github.com/wenhuorongbing-netizen/babacom/pull/263) 里修，还没修好。还差 Jack 的签名密钥 |
+| N5 | 安卓应用能发给朋友 | F8 | 用手机的朋友只能用网页或官方应用，锁屏收不到来电 | 一台没有 Google 服务的真手机上，锁屏 15 分钟后来电 5 秒内有通知 | 收不到的原因 2026-12-29 查到了：小米在装新版后会收回通知权限。权限在的时候，真手机锁屏后来电 0.65 秒响。[#263](https://github.com/wenhuorongbing-netizen/babacom/pull/263) 改成每次打开都查一遍。还差锁屏 15 分钟的真机测试，和 Jack 的签名密钥 |
 | N6 | 打开 Discord 登录 | F1 | 只是少个方便，不挡别的 | 真的 Discord 账号关联一次、登录一次 | Discord 的应用编号和密钥 |
 | N8 | 第二款放置游戏 | F5 | 不挡别的 | 许可允许放到我们的站，手机上能玩，存档能带走 | 发布以后再说，由 Jack 选 |
 
@@ -141,7 +141,7 @@ Claude 提的，Jack 2026-12-27 确认。按风险排，上面的先做。上一
 
 音效板、打扮、一起玩、Windows 应用和管理是 Fluxer 设置里的一组，叫 BabaCom，不是另外打开的网页。Jack 2026-12-28：“不应该做成external link ,应该integrate 进入设置里”。
 
-- 电脑和手机的网页版都有。Windows 应用只在 Windows 电脑上显示，管理只有站长看得见。
+- 电脑和手机的网页版都有。Windows 应用只在 Windows 电脑上显示，安卓应用只在安卓手机上、有安装包以后显示，管理只有站长看得见。
 - 聊天和频道里指向这几页的链接，点了也在设置里打开。
 - 老人版是另一个更简单的界面，仍然是单独的网页。
 - 电脑上，Fluxer 自己的“快捷键”也在这一组的最上面，省得到长列表下面去找。
@@ -236,17 +236,18 @@ Discord 要付费会员才有的打扮，在这里人人免费。
 
 Jack 2026-12-25 同意做薄壳：壳只有一个窗口，打开我们的网页。老人版、打扮和小程序都跟着网页走，服务器一更新，应用里就是新的。壳不改 Fluxer。壳做不到的事，朋友可以装官方应用当后备。
 
-**Windows** 用系统自带的 WebView2，压缩包 0.29 MB，下载页和压缩包放在 `app.beidi.games` 上。代码、限制和测过的数字在 [#215](https://github.com/wenhuorongbing-netizen/babacom/pull/215)、[#224](https://github.com/wenhuorongbing-netizen/babacom/pull/224)、[#239](https://github.com/wenhuorongbing-netizen/babacom/pull/239)、[#250](https://github.com/wenhuorongbing-netizen/babacom/pull/250)。
+**Windows** 用系统自带的 WebView2，压缩包 0.29 MB，下载页和压缩包放在 `app.beidi.games` 上。代码、限制和测过的数字在 [#215](https://github.com/wenhuorongbing-netizen/babacom/pull/215)、[#224](https://github.com/wenhuorongbing-netizen/babacom/pull/224)、[#239](https://github.com/wenhuorongbing-netizen/babacom/pull/239)、[#250](https://github.com/wenhuorongbing-netizen/babacom/pull/250)、[#302](https://github.com/wenhuorongbing-netizen/babacom/pull/302)。
 
 - 发给朋友之前要真人试三样：在全屏游戏里按住说话，共享屏幕时对方听得到系统声音，电脑睡眠后唤醒。
 - 没买代码签名，Windows 会弹“Windows 已保护你的电脑”，要点“仍要运行”。
 - 少数 Windows 10 电脑没有 WebView2，要先装微软的运行时。
 - 靠 Fluxer 现在的做法收按键和通知，每次升级 Fluxer 后要各试一次。
 
-**安卓** 用系统自带的 WebView，直接发 APK，不上应用商店，约 33 KB。代码、限制和测过的数字在 [#218](https://github.com/wenhuorongbing-netizen/babacom/pull/218)。
+**安卓** 用系统自带的 WebView，直接发 APK，不上应用商店，约 33 KB。代码、限制和测过的数字在 [#218](https://github.com/wenhuorongbing-netizen/babacom/pull/218)、[#263](https://github.com/wenhuorongbing-netizen/babacom/pull/263)、[#303](https://github.com/wenhuorongbing-netizen/babacom/pull/303)。
 
 - 通知栏里一直有一条“在等新消息”，靠它收消息和来电，不用 Google 的推送（Jack 2026-12-25 同意）。
 - 从最近任务里划掉应用，通话和通知都会停。不能共享屏幕。新的鸿蒙系统装不了 APK。
+- 小米手机装完新版会自己关掉通知，默认也不让后台运行。应用打开时会提醒，要人自己去点。
 - 正式签名的密钥由 Jack 保管，放在他自己的电脑上，不入仓。发布后不能换。
 - 应用开着时突然断电，之后可能要重新登录。
 - 发给朋友前要在一台没有 Google 服务的小米或华为上试，Jack 说“暂时没有,晚点有”。
