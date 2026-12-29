@@ -111,7 +111,7 @@ test('就算坏数据已经在磁盘上，样式里也不出现', async () => {
   disk.clear()
   for (const name of ['EVIL.json', '1"]{EVIL}.json', 'gEVIL.json', `${JIA}.json.new`]) disk.set('/looks/' + name, JSON.stringify(full(1)))
   disk.set(`/looks/${YI}.json`, '不是 JSON EVIL')
-  assert.equal((await send(null, 'all')).text, '@import "looks.css";\n')
+  assert.equal((await send(null, 'all')).text, '/* looks.css */\n')
 })
 
 test('读不出来的文件不当成没有，不然一存就把原来的盖掉', async () => {

@@ -15,3 +15,20 @@
 .bb-head h1 { font-size: 16px; font-weight: 600; }
 .bb-head button { position: absolute; left: 11px; display: grid; place-items: center; width: 44px; height: 44px; color: #A6ABB5; }
 .bb-head svg { width: 20px; height: 20px; fill: currentColor; }
+
+/* 新手引导，guide.js */
+#bb-guide { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: #F3F4F6; }
+#bb-guide::backdrop { background: none; }
+#bb-guide > i { position: absolute; border: 2px solid #C8A96E; border-radius: 10px; box-shadow: 0 0 0 200vmax rgb(9 10 12 / .72); cursor: pointer; transition: all 200ms ease-out; }
+#bb-guide .card { position: absolute; box-sizing: border-box; width: min(340px, calc(100vw - 24px)); padding: 20px; border: 1px solid #2B2D33; border-radius: 12px; background: #17191E; }
+#bb-guide small { font-size: 14px; color: #A6ABB5; }
+#bb-guide h2 { margin: 4px 0 8px; font-size: 20px; font-weight: 600; line-height: 1.4; }
+#bb-guide p { margin: 0; font-size: 16px; line-height: 1.6; color: #E5E7EB; }
+#bb-guide .row { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
+#bb-guide button { min-width: 44px; height: 44px; padding: 0; text-align: left; font-size: 16px; color: #A6ABB5; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+#bb-guide button:hover { color: #F3F4F6; }
+#bb-guide button.main { margin-left: auto; padding: 0 24px; border-radius: 8px; font-weight: 600; background: #D8B574; color: #19150E; text-decoration: none; }
+#bb-guide button.main:hover { background: #E6C68D; }
+#bb-guide button:focus-visible { outline: 2px solid #F3F4F6; outline-offset: 2px; }
+#bb-guide button[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #bb-guide > i { transition: none; } }
