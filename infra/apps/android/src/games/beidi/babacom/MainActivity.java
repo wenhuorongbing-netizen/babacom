@@ -2,6 +2,7 @@ package games.beidi.babacom;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -239,20 +240,25 @@ public final class MainActivity extends Activity {
 
     /** 小米手机在人换过两个应用后会冻住我们，来电不响。改成“无限制”才不冻。说过“不用”就不再问。 */
     private void askBackground() {
-        if (!wantsNotes() || !mayNotify() || getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())
-                || getPreferences(MODE_PRIVATE).getBoolean("noBackground", false)) return;
+        if (!wantsNotes() || !mayNotify() || getPreferences(MODE_PRIVATE).getBoolean("noBackground", false)
+                || !restricted() && getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) return;
         new AlertDialog.Builder(this)
-                .setTitle("现在会漏掉消息和来电")
-                .setMessage("手机为了省电，会停住后台的应用。在下一页选“无限制”，再回来。有的手机只弹一个框，点“允许”。")
+                .setTitle("可能会漏掉消息和来电")
+                .setMessage("手机为了省电，会停住后台的应用。在下一页选“无限制”，再回来。没看到这一项，就先点“省电策略”或“电池”。有的手机只弹一个框，点“允许”。")
                 .setPositiveButton("下一步", (d, w) -> letRun())
                 .setNegativeButton("不用", (d, w) -> getPreferences(MODE_PRIVATE).edit().putBoolean("noBackground", true).apply())
                 .show();
     }
 
+    /** 标准安卓上人自己设的“受限”。小米的“智能限制”它报告不了。 */
+    private boolean restricted() {
+        return Build.VERSION.SDK_INT >= 28 && getSystemService(ActivityManager.class).isBackgroundRestricted();
+    }
+
     private void letRun() {
         Uri me = Uri.fromParts("package", getPackageName(), null);
         try {
-            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me));
+            startActivity(new Intent(restricted() ? Settings.ACTION_APPLICATION_DETAILS_SETTINGS : Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me));
         } catch (ActivityNotFoundException e) { // 有的手机没有这个框
             startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me));
         }
