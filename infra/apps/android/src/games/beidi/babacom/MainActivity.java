@@ -2,7 +2,6 @@ package games.beidi.babacom;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -15,6 +14,7 @@ import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
@@ -237,16 +237,25 @@ public final class MainActivity extends Activity {
         return getPreferences(MODE_PRIVATE).getBoolean("asked", false);
     }
 
-    /** 小米手机默认不许自己装的应用在后台运行，锁屏后就收不到。能查出来，但只有人能改。说过“不用”就不再问。 */
+    /** 小米手机在人换过两个应用后会冻住我们，来电不响。改成“无限制”才不冻。说过“不用”就不再问。 */
     private void askBackground() {
-        if (Build.VERSION.SDK_INT < 28 || !wantsNotes() || !mayNotify() || !getSystemService(ActivityManager.class).isBackgroundRestricted()
+        if (!wantsNotes() || !mayNotify() || getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())
                 || getPreferences(MODE_PRIVATE).getBoolean("noBackground", false)) return;
         new AlertDialog.Builder(this)
-                .setTitle("锁屏后会收不到消息和来电")
-                .setMessage("手机现在不让 BabaCom 在后台运行。在下一页点“省电策略”或“电池”，选“无限制”，再回来。")
-                .setPositiveButton("去打开", (d, w) -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))))
+                .setTitle("现在会漏掉消息和来电")
+                .setMessage("手机为了省电，会停住后台的应用。在下一页选“无限制”，再回来。有的手机只弹一个框，点“允许”。")
+                .setPositiveButton("下一步", (d, w) -> letRun())
                 .setNegativeButton("不用", (d, w) -> getPreferences(MODE_PRIVATE).edit().putBoolean("noBackground", true).apply())
                 .show();
+    }
+
+    private void letRun() {
+        Uri me = Uri.fromParts("package", getPackageName(), null);
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, me));
+        } catch (ActivityNotFoundException e) { // 有的手机没有这个框
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me));
+        }
     }
 
     // ---- 和网页说话 ----
