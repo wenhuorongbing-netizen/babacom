@@ -2,6 +2,8 @@ package games.beidi.babacom;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -14,6 +16,7 @@ import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -61,6 +64,7 @@ public final class MainActivity extends Activity {
     private WebMessagePort port;
     private boolean front = true; // 应用在眼前。锁屏、回桌面就不在
     private boolean signIn; // 正在用 Discord 登录
+    private boolean asking; // 正在重新要通知权限
     private PermissionRequest micAsked;
     private ValueCallback<Uri[]> filesAsked;
 
@@ -118,9 +122,11 @@ public final class MainActivity extends Activity {
         web.setWebChromeClient(new Asks());
         web.setDownloadListener((url, agent, disposition, type, size) -> openOutside(Uri.parse(url)));
 
+        // 小米手机装完新版会自己收回通知权限，不说一声。要过的人就再要一次；不准过两次，系统不会再弹
+        if (asking = wantsNotes() && !mayNotify()) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY);
+        else askBackground();
         web.loadUrl(home.toString());
         getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(network);
-        KeepAlive.update(this);
         onNewIntent(getIntent());
     }
 
@@ -136,6 +142,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        KeepAlive.update(this); // 每次回来都看一眼：刚在手机设置里准了后台运行的话，这时才开得起来
         if (!mayNotify() || SystemClock.elapsedRealtime() < lookAgain) return;
         lookAgain = SystemClock.elapsedRealtime() + DAY;
         new Thread(this::lookForUpdate).start();
@@ -225,6 +232,23 @@ public final class MainActivity extends Activity {
         return Build.VERSION.SDK_INT < 33 || may(Manifest.permission.POST_NOTIFICATIONS);
     }
 
+    /** 在网页里打开过通知。 */
+    private boolean wantsNotes() {
+        return getPreferences(MODE_PRIVATE).getBoolean("asked", false);
+    }
+
+    /** 小米手机默认不许自己装的应用在后台运行，锁屏后就收不到。能查出来，但只有人能改。说过“不用”就不再问。 */
+    private void askBackground() {
+        if (Build.VERSION.SDK_INT < 28 || !wantsNotes() || !mayNotify() || !getSystemService(ActivityManager.class).isBackgroundRestricted()
+                || getPreferences(MODE_PRIVATE).getBoolean("noBackground", false)) return;
+        new AlertDialog.Builder(this)
+                .setTitle("锁屏后会收不到消息和来电")
+                .setMessage("手机现在不让 BabaCom 在后台运行。在下一页点“省电策略”或“电池”，选“无限制”，再回来。")
+                .setPositiveButton("去打开", (d, w) -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null))))
+                .setNegativeButton("不用", (d, w) -> getPreferences(MODE_PRIVATE).edit().putBoolean("noBackground", true).apply())
+                .show();
+    }
+
     // ---- 和网页说话 ----
 
     void tell(String what, Object value) {
@@ -246,7 +270,7 @@ public final class MainActivity extends Activity {
 
     private void connect() {
         String script = new Scanner(getResources().openRawResource(R.raw.page), "UTF-8").useDelimiter("\\A").next();
-        web.evaluateJavascript(script.replace("MAY", String.valueOf(mayNotify() && getPreferences(MODE_PRIVATE).getBoolean("asked", false))).replace("FRONT", String.valueOf(front)), null);
+        web.evaluateJavascript(script.replace("MAY", String.valueOf(wantsNotes() && (mayNotify() || asking))).replace("FRONT", String.valueOf(front)), null);
         WebMessagePort[] ends = web.createWebMessageChannel();
         port = ends[0];
         port.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
@@ -268,7 +292,10 @@ public final class MainActivity extends Activity {
             KeepAlive.update(this);
         } else if (m.has("ask")) {
             getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply();
-            if (mayNotify()) tell("may", true);
+            if (mayNotify()) {
+                tell("may", true);
+                askBackground();
+            }
             else requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFY);
         } else if (m.has("note")) {
             Notes.message(this, m.getInt("note"), m.optString("title"), m.optString("body"));
@@ -293,8 +320,10 @@ public final class MainActivity extends Activity {
     public void onRequestPermissionsResult(int what, String[] names, int[] got) {
         if (what == MIC) answerMic(may(Manifest.permission.RECORD_AUDIO));
         else {
+            asking = false;
             tell("may", mayNotify());
             KeepAlive.update(this);
+            askBackground();
         }
     }
 
