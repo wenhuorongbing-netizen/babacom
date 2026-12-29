@@ -32,13 +32,20 @@ const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
 const login = (await get('/login')).body
 say(['id="fluxer-boot-shell"', '#fluxer-boot-shell.fluxer-boot-auth{', `data-auth="'+`].every(s => login.includes(s)), '打开登录页时先显示的占位框还在（custom.css 往里写“正在打开”）')
-for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/shrink.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
+for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/', '/easy/android/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/shrink.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
 const release = fs.readFileSync(new URL('easy/windows.txt', import.meta.url), 'utf8')
 say((await get('/easy/windows.txt')).body.toString() === release, '/easy/windows.txt 和仓库里的一样')
 say(createHash('sha256').update((await get('/easy/windows/BabaCom.zip')).body).digest('hex') === release.split('\n')[2], 'Windows 壳的 zip 就是本机构建的那一份')
+const phone = fs.readFileSync(new URL('easy/android.txt', import.meta.url), 'utf8')
+say((await get('/easy/android.txt')).body.toString() === phone, '/easy/android.txt 和仓库里的一样')
+if (phone.split('\n')[1]) {
+  const apk = await get('/easy/android/BabaCom.apk')
+  say(createHash('sha256').update(apk.body).digest('hex') === phone.split('\n')[2], '安卓壳的 APK 就是签好名的那一份')
+  say(apk.type === 'application/vnd.android.package-archive', `安卓壳的 APK 的文件类型 ${apk.type}`)
+}
 // 小程序的文件和 manifest.json 里的哈希对不上就打不开。A Dark Room 的 game/ 不入仓，最容易漏传。
 for (const app of Object.keys(JSON.parse(fs.readFileSync(new URL('easy/apps/list.json', import.meta.url), 'utf8')))) {
   const manifest = fs.readFileSync(new URL(`easy/apps/${app}/manifest.json`, import.meta.url), 'utf8'), files = Object.entries(JSON.parse(manifest).files), wrong = []

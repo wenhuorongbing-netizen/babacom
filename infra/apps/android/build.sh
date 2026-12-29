@@ -59,3 +59,10 @@ javac -Xlint:all,-deprecation,-serial -encoding UTF-8 --release 17 -cp "$jar" -d
 "$tools/apksigner.bat" verify --print-certs "$out/$name.apk" | grep 'certificate SHA-256'
 rm -rf "$work" "$out/$name.apk.idsig"
 ls -l "$out/$name.apk"
+
+# 只有正式签名的包能发给人：改成下载页上的名字，再写四行，版本、下载页、哈希和字节数。壳读前两行，下载页全读。
+if [ "$name" = babacom-release ]; then
+  cp "$out/$name.apk" "$out/BabaCom.apk"
+  { echo "$version"; echo https://app.beidi.games/easy/android/; sha256sum < "$out/BabaCom.apk" | cut -c1-64; wc -c < "$out/BabaCom.apk"; } > "$out/android.txt"
+  cat "$out/android.txt"
+fi

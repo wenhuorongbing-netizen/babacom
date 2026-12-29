@@ -71,8 +71,20 @@ KEY=~/babacom.jks ./build.sh release
 
 ## 发新版
 
-1. 改 [`build.sh`](build.sh) 里的 `version`，用[正式密钥](#正式签名)构建，把 `babacom-release.apk` 放到下载页。
-2. 改 [`android.txt`](../../fluxer/easy/android.txt)：第一行写新版本号，第二行写下载页的网址，要 `https://` 开头。它随 `easy/` 一起[上传](../../fluxer/README.md)。没有第二行就不提醒。
+1. 改 [`build.sh`](build.sh) 里的 `version`，用[正式密钥](#正式签名)构建。输出目录里会多两个文件：`BabaCom.apk` 是要发的，`android.txt` 是四行，版本、下载页的网址、哈希和字节数。
+2. 把它们放进 `easy/`，再跑检查。APK 不入仓，`android.txt` 要提交：
+
+   ```bash
+   cp ../../fluxer/.local/apk/BabaCom.apk ../../fluxer/easy/android/
+   cp ../../fluxer/.local/apk/android.txt ../../fluxer/easy/
+   node --test ../../fluxer/android.test.mjs
+   ```
+
+3. 把 `build.sh` 和 `android.txt` 提交，走 PR 合并。这时别再重新构建，不然哈希就对不上了。
+4. 上传到服务器：先传 `easy/android/`，再传 `easy/android.txt`。它一换，装了旧版的人会收到提醒，手机网页的设置里也会出现“安卓应用”。以后重传整个 `easy/` 时别把 APK 删掉。
+5. 用 [`after-upgrade.mjs`](../../fluxer/after-upgrade.mjs) 查网上的 APK 是不是这一份，再在手机上真的下载、安装一次。
+
+`android.txt` 没有第二行，就是还没有能发的包：壳不提醒，设置里没有这一项，下载页写着“安装包还没做好”。
 
 打开应用时读这个文件，一天最多一次。有新版本就放一条不出声的通知，点了用浏览器打开下载页。壳自己不下载，也不安装。
 
