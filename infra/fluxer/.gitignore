@@ -11,3 +11,4 @@ compose.yaml
 login.env
 .local/
 /easy/windows/*.zip
+/easy/android/*.apk

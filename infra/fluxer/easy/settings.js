@@ -1,14 +1,18 @@
-// 把音效板、打扮、一起玩、Windows 应用、管理和新手引导放进 Fluxer 的设置里，和它自己的设置页排在一起。
+// 把音效板、打扮、一起玩、Windows 或安卓应用、管理和新手引导放进 Fluxer 的设置里，和它自己的设置页排在一起。
 // 每一页还是 /easy/ 下面原来的网页，用同源的框放在右边。以前的链接频道和消息里的链接，点了也到这里。
 // p2p.js 加载它。它没加载，或者 Fluxer 改了设置窗口，那些链接照常打开网页。
 import { h, get, savedToken } from './apps/shell.js'
 
 const windows = /Windows/.test(navigator.userAgent) && !window.chrome?.webview // 已经在 Windows 应用里的不用再下载
+// 安卓应用要有安装包了才放进来：android.txt 有第二行。window.babacom 是安卓壳留的
+const android = /Android/.test(navigator.userAgent) && !window.babacom
+  && !!(await get('/easy/android.txt', { cache: 'no-cache', signal: AbortSignal.timeout(5000) }).catch(() => '')).split('\n')[1]
 const PAGES = {
   sounds: ['音效板', 'M155.5 24.8a8 8 0 0 0-8.4.9L77.3 80H32a16 16 0 0 0-16 16v64a16 16 0 0 0 16 16h45.3l69.8 54.3A8 8 0 0 0 160 224V32a8 8 0 0 0-4.5-7.2ZM184 96h16v64h-16zM216 72h16v112h-16z'],
   looks: ['打扮', 'M248 84 192 40h-28a36 36 0 0 1-72 0H64L8 84l28 48 28-12v96h128v-96l28 12Z'],
   apps: ['一起玩', 'M80 60h96a56 56 0 0 1 56 56l8 52a36 36 0 0 1-64 28l-24-28h-48l-24 28a36 36 0 0 1-64-28l8-52a56 56 0 0 1 56-56ZM76 88v20H56v16h20v20h16v-20h20v-16H92V88ZM152 108v16h48v-16Z'],
   ...windows && { windows: ['Windows 应用', 'M32 58l88-12v74H32zM136 44l88-12v88h-88zM32 136h88v74l-88-12zM136 136h88v88l-88-12z'] },
+  ...android && { android: ['安卓应用', 'M80 16h96a16 16 0 0 1 16 16v192a16 16 0 0 1-16 16H80a16 16 0 0 1-16-16V32a16 16 0 0 1 16-16ZM80 48v136h96V48ZM112 204v12h32v-12Z'] },
   admin: ['管理', 'M32 72h88v16H32zM184 72h40v16h-40zM152 52a28 28 0 1 0 .1 0ZM32 168h40v16H32zM136 168h88v16h-88zM104 148a28 28 0 1 0 .1 0Z'],
 }
 // 目录里的每一项。新手引导没有自己的网页，点了就收起设置，去圈聊天界面
