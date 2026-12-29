@@ -169,6 +169,8 @@ say(/\bapiEndpoint\b/.test(js), '登录用到的 apiEndpoint')
 for (const name of ['FluxerCustomSounds', 'customSounds', 'entranceSound', 'incoming-ring', 'data-flx-user-id', 'data-flx-guild-id', 'data-flx-size']) say(js.includes(`"${name}"`), `打扮用到的 ${name}`)
 // 安卓壳靠这几个认来电、接听、挂断、看通话里还有谁
 for (const name of ['data-incoming-call', '_mediaEngineFacade', 'getAllVoiceStatesInChannel', 'connectToVoiceChannel', 'disconnectFromVoiceChannel']) say(js.includes(name), `安卓壳用到的 ${name}`)
+// Windows 壳通话时替人按这两个默认键
+for (const [what, key] of [['mute', 'm'], ['deafen', 'd']]) say(new RegExp(`action:"voice_toggle_${what}",label:[^{}]*combo:\\{key:"${key}",ctrlOrMeta:!0,shift:!0,`).test(js), `Windows 壳用到的 Ctrl+Shift+${key.toUpperCase()}`)
 say(used.size > 0 && !lost.length, `data-flx ${used.size - lost.length}/${used.size}`)
 
 console.log(bad ? `${bad} 处有问题` : '全部正常')
