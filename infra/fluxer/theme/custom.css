@@ -14,12 +14,42 @@ html.auth-page {
 	--text-link: #f3f4f6;
 	--focus-primary: #c8a96e;
 }
-/* The placeholder before the app has loaded: the same plain sheet */
+/* The placeholder before the app has loaded: the same plain sheet, saying so. A first visit from far away takes seconds.
+   The page has no language yet, so the words are Chinese for everyone. The "full" kind has its own greeting. */
 html #fluxer-boot-shell.fluxer-boot-auth[data-mobile] {
 	background: #090a0c;
 }
 .fluxer-boot-auth :is(.fluxer-boot-auth-card, .fluxer-boot-auth-mmain) {
 	visibility: hidden;
+}
+.fluxer-boot-auth:not([data-auth="full"])::before {
+	content: "正在打开 BabaCom\A 第一次打开会慢一点";
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-content: center;
+	color: #f3f4f6;
+	font-size: 1.25rem;
+	line-height: 1.8;
+	text-align: center;
+	white-space: pre;
+}
+.fluxer-boot-auth:not([data-auth="full"])::after {
+	content: "";
+	position: absolute;
+	top: calc(50% + 3.5rem);
+	left: calc(50% - 3rem);
+	width: 6rem;
+	height: 2px;
+	background: #c8a96e;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.fluxer-boot-auth:not([data-auth="full"])::after {
+		animation: bb-boot 1.2s ease-in-out infinite alternate;
+	}
+}
+@keyframes bb-boot {
+	from { opacity: 0.2; }
 }
 /* No starry sky */
 html.auth-page,

@@ -81,9 +81,12 @@ function everyone(r) {
   return css(each(/^\d+\.json$/, 0, clean), each(/^g\d+\.json$/, 1, cleanGuild));
 }
 
+const shared = () => fs.readFileSync('/usr/share/nginx/html/easy/looks/looks.css', 'utf8');
+
+// 共用的那份直接放进来，不写 @import：网页要等样式齐了才画第一眼，多一个文件就多等一个来回
 function all(r) {
   r.headersOut['Cache-Control'] = 'no-cache';
-  r.return(200, `@import "looks.css";\n${everyone(r)}`);
+  r.return(200, `${shared()}\n${everyone(r)}`);
 }
 
 // Windows 应用会删掉样式里的 @import。所以在 Fluxer 的公开信息里，把那一行换成样式本身。
@@ -96,7 +99,7 @@ async function discovery(r) {
     // Host 是请求方写的，只认像域名的；别的就留着相对网址
     const host = r.headersIn.Host || '', site = /^[\w.-]+(:\d+)?$/.test(host) ? `https://${host}` : '';
     brand.custom_css = brand.custom_css.replace('@import url("/easy/looks/all.css");', () =>
-      `${fs.readFileSync('/usr/share/nginx/html/easy/looks/looks.css', 'utf8')}\n${everyone(r).replaceAll('url("/easy/', `url("${site}/easy/`)}`);
+      `${shared()}\n${everyone(r).replaceAll('url("/easy/', `url("${site}/easy/`)}`);
     body = JSON.stringify(info);
   } catch {}
   // 内容变了，Fluxer 给的 ETag 和日期就不能再用
