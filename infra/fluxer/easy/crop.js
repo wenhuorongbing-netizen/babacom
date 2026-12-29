@@ -13,5 +13,9 @@ for (const type in AS_MOUSE) addEventListener(type, e => {
   if (AS_MOUSE[type] === 'mouseup') dragging = false
   ;(picture || window).dispatchEvent(new MouseEvent(AS_MOUSE[type], { bubbles: true, cancelable: true, view: window, clientX: e.clientX, clientY: e.clientY }))
 }, true)
-// 拖图片时别让页面跟着滚。不用 touch-action: none：那样快速一甩之后，第一下点“保存”会被浏览器吃掉
-addEventListener('touchmove', e => { if (dragging && e.cancelable) e.preventDefault() }, { capture: true, passive: false })
+// 图片框里不滚动页面。只挂在这个框上，别处滑动不受影响。
+// 不用 touch-action: none：那样快速一甩之后，第一下点“保存”会被浏览器吃掉
+const stay = e => { if (e.cancelable) e.preventDefault() }
+document.addEventListener('load', e => {
+  if (e.target.matches?.(PICTURE)) e.target.closest(BOX)?.addEventListener('touchmove', stay, { passive: false })
+}, true)
