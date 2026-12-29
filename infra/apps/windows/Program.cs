@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,7 +17,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 // 版本号只写在这里，build.sh 抄进 windows.txt。发新版的步骤见 README.md。
-[assembly: AssemblyVersion("1.1")]
+[assembly: AssemblyVersion("1.2")]
 
 static class Program
 {
@@ -25,6 +26,19 @@ static class Program
     {
         SetProcessDPIAware();
         Application.EnableVisualStyles();
+        // 直接在压缩包里双击，Windows 只拿出这一个文件，旁边的 DLL 都不在。
+        string here = Path.GetDirectoryName(Application.ExecutablePath);
+        if (new[] { "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll" }.All(f => File.Exists(Path.Combine(here, f)))) return Run(args);
+        const string say = "BabaCom 旁边少了几个文件，打不开。\n\n右键点下载的 BabaCom.zip，选“全部解压缩”，再打开解压出来的 BabaCom。里面的文件要留在一起。";
+        if (Array.IndexOf(args, "--test") >= 0) Console.Error.WriteLine(say);
+        else MessageBox.Show(say, "BabaCom");
+        return 1;
+    }
+
+    // 单独一个方法：上面查完文件才会走到这里，才去加载 WebView2 的 DLL。
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static int Run(string[] args)
+    {
         var form = new Shell(args);
         // 一个数据目录只开一个。已经开着就叫它出来，自己退掉。
         bool first;
@@ -95,12 +109,19 @@ sealed class Shell : Window
   }, true)
   chrome.webview.addEventListener('message', e => {
     const { type, ...key } = e.data, later = window.setTimeout
+    if (type === 'tap') { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { ...key, bubbles: true, cancelable: true })); return }
     held = type === 'keydown'
     // 网页藏在后面时，浏览器一秒才跑一次定时器。Fluxer 松开后默认等 20 毫秒关麦，这时就不等了。
     if (!held && document.hidden) window.setTimeout = (run, ms, ...a) => ms > 20 ? later(run, ms, ...a) : queueMicrotask(() => run(...a))
     try { dispatchEvent(new KeyboardEvent(type, { ...key, bubbles: true, cancelable: true })) } finally { window.setTimeout = later }
     if (missed && !held) { missed = false; if (!document.hasFocus()) dispatchEvent(new Event('blur')) }
   })
+  // 告诉壳在不在语音里：静音、拒听的键只在通话时占用。
+  let talking = false
+  setInterval(() => {
+    const now = !!window._mediaEngineFacade?.channelId
+    if (now !== talking) chrome.webview.postMessage((talking = now) ? 'call' : 'idle')
+  }, 1000)
   // 藏掉“按住说话要网页有焦点”和“下载桌面应用”，在壳里都不对。升级 Fluxer 后，infra/fluxer/after-upgrade.mjs 会查这些名字还在不在。
   const css = new CSSStyleSheet(), ptt = `[data-flx='app.confirm-modal.modal-root']:has([data-flx='user.voice-tab.set-push-to-talk-enabled.p'])`
   css.replaceSync(`
@@ -118,7 +139,7 @@ sealed class Shell : Window
 })()";
 
     const int WM_HOTKEY = 0x0312;
-    const int HotkeyId = 1;
+    const int HotkeyId = 1, MuteId = 2, DeafId = 3;
     const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_SHIFT = 4, MOD_NOREPEAT = 0x4000;
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -147,14 +168,14 @@ sealed class Shell : Window
 
     readonly WebView2 view = new WebView2 { Dock = DockStyle.Fill };
     readonly NotifyIcon tray = new NotifyIcon();
-    readonly ToolStripMenuItem keyItem = new ToolStripMenuItem();
+    readonly ToolStripMenuItem keyItem = new ToolStripMenuItem(), callItem = new ToolStripMenuItem();
     readonly System.Windows.Forms.Timer releasePoll = new System.Windows.Forms.Timer();
     readonly Uri home;
     readonly string browserArgs, logFile;
     public readonly string DataDir;
     readonly Dictionary<string, string> settings = new Dictionary<string, string>();
     Keys key = Keys.F8;
-    bool held, testHeld, quitting;
+    bool held, testHeld, quitting, inCall;
     Action tipClick; // 点了最近弹出的那条提示要做什么
     public int ExitCode;
 
@@ -171,9 +192,17 @@ sealed class Shell : Window
         Controls.Add(view);
 
         keyItem.Click += delegate { ChooseKey(); };
+        callItem.Click += delegate
+        {
+            if (!settings.Remove("noCallKeys")) settings["noCallKeys"] = "1";
+            SaveSettings();
+            CallKeys(inCall);
+        };
+        CallKeys(false);
         tray.ContextMenuStrip = new ContextMenuStrip();
         tray.ContextMenuStrip.Items.Add("打开", null, delegate { OpenWindow(); });
         tray.ContextMenuStrip.Items.Add(keyItem);
+        tray.ContextMenuStrip.Items.Add(callItem);
         tray.ContextMenuStrip.Items.Add("退出", null, delegate { Quit(); });
         tray.BalloonTipClicked += delegate { ClickTip(); };
         tray.MouseClick += (s, a) => { if (a.Button == MouseButtons.Left) OpenWindow(); };
@@ -216,6 +245,8 @@ sealed class Shell : Window
             Tip(n.Title, n.Body, delegate { OpenWindow(); n.ReportClicked(); });
             n.ReportShown();
         };
+        view.CoreWebView2.WebMessageReceived += (s, a) => { if (IsHome(a.Source)) CallKeys(a.TryGetWebMessageAsString() == "call"); };
+        view.CoreWebView2.ContentLoading += delegate { CallKeys(false); }; // 换了一页，通话也没了
         view.CoreWebView2.NavigationCompleted += (s, a) =>
         {
             Log("navigation " + a.IsSuccess + " " + a.WebErrorStatus);
@@ -429,6 +460,20 @@ sealed class Shell : Window
         return ok;
     }
 
+    // 通话时，在别的窗口里也能用 Fluxer 自己的静音和拒听键。不通话就还给别的软件。
+    void CallKeys(bool call)
+    {
+        inCall = call;
+        UnregisterHotKey(Handle, MuteId);
+        UnregisterHotKey(Handle, DeafId);
+        bool on = !settings.ContainsKey("noCallKeys");
+        bool mute = !on || !call || RegisterHotKey(Handle, MuteId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, (uint)Keys.M);
+        bool deaf = !on || !call || RegisterHotKey(Handle, DeafId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, (uint)Keys.D);
+        callItem.Checked = on;
+        callItem.Text = "通话时在别的窗口也能静音（Ctrl+Shift+M" + (mute ? "" : "，没生效") + "）、拒听（Ctrl+Shift+D" + (deaf ? "" : "，没生效") + "）";
+        Log("call " + call + " mute " + (on && call && mute) + " deaf " + (on && call && deaf));
+    }
+
     bool UseKey(Keys combo)
     {
         if (!Register(combo)) return false;
@@ -485,7 +530,13 @@ sealed class Shell : Window
 
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == WM_HOTKEY && !held) Forward(true);
+        if (m.Msg == WM_HOTKEY)
+        {
+            int id = m.WParam.ToInt32();
+            if (id == MuteId) Send("tap", Keys.Control | Keys.Shift | Keys.M);
+            else if (id == DeafId) Send("tap", Keys.Control | Keys.Shift | Keys.D);
+            else if (!held) Forward(true);
+        }
         base.WndProc(ref m);
     }
 
@@ -498,13 +549,18 @@ sealed class Shell : Window
     {
         held = down;
         releasePoll.Enabled = down; // RegisterHotKey 只报按下，松开要自己看这一个键的状态。
-        Log(down ? "key down" : "key up");
+        Send(down ? "keydown" : "keyup", key);
+    }
+
+    void Send(string type, Keys combo)
+    {
+        Log("key " + type + " " + KeyName(combo));
         if (view.CoreWebView2 == null || !IsHome(view.CoreWebView2.Source)) return;
-        string[] web = WebKey(key);
-        Func<Keys, string> has = k => key.HasFlag(k) ? "true" : "false";
+        string[] web = WebKey(combo);
+        Func<Keys, string> has = k => combo.HasFlag(k) ? "true" : "false";
         view.CoreWebView2.PostWebMessageAsJson(string.Format(
             "{{\"type\":\"{0}\",\"code\":\"{1}\",\"key\":\"{2}\",\"ctrlKey\":{3},\"altKey\":{4},\"shiftKey\":{5}}}",
-            down ? "keydown" : "keyup", web[0], web[1].Replace("\\", "\\\\"),
+            type, web[0], web[1].Replace("\\", "\\\\"),
             has(Keys.Control), has(Keys.Alt), has(Keys.Shift)));
     }
 
@@ -554,11 +610,10 @@ sealed class Shell : Window
     {
         switch (line)
         {
-            case "down":
-                testHeld = true;
-                var m = Message.Create(Handle, WM_HOTKEY, IntPtr.Zero, IntPtr.Zero);
-                WndProc(ref m);
-                break;
+            case "down": testHeld = true; TestHotkey(HotkeyId); break;
+            case "mute": TestHotkey(MuteId); break;
+            case "deaf": TestHotkey(DeafId); break;
+            case "callkeys": callItem.PerformClick(); break;
             case "up": testHeld = false; break;
             case "close": Close(); break;
             case "open": OpenWindow(); break;
@@ -568,10 +623,16 @@ sealed class Shell : Window
         }
     }
 
+    void TestHotkey(int id)
+    {
+        var m = Message.Create(Handle, WM_HOTKEY, (IntPtr)id, IntPtr.Zero);
+        WndProc(ref m);
+    }
+
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         if (held) Forward(false);
-        UnregisterHotKey(Handle, HotkeyId);
+        foreach (int id in new[] { HotkeyId, MuteId, DeafId }) UnregisterHotKey(Handle, id);
         tray.Dispose();
         base.OnFormClosed(e);
     }
