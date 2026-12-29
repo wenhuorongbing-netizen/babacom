@@ -37,7 +37,7 @@ read -rs KEY_PASS; export KEY_PASS
 KEY=~/babacom.jks ./build.sh release
 ```
 
-出来的文件叫 `babacom-release.apk`，这个才发给人。构建最后一行印出证书的 SHA-256：第一次记下来，以后每次都该一样。口令只从环境变量走，做完关掉窗口就没了。
+出来的文件叫 `babacom-release.apk`，这个才发给人。构建时会印出证书的 SHA-256，每次都该是 `0bd01aac668ac8b6ea539d7c24e598d6767ebd7cc6c2dcbb1e0bdab568a2d9ca`，不一样就别发。口令只从环境变量走，做完关掉窗口就没了。
 
 **保管。** `babacom.jks` 另存两份，放在两个不同的地方，比如一个 U 盘和一个密码管理器。口令和文件分开放。
 
