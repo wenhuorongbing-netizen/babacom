@@ -32,7 +32,7 @@ const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
 const login = (await get('/login')).body
 say(['id="fluxer-boot-shell"', '#fluxer-boot-shell.fluxer-boot-auth{', `data-auth="'+`].every(s => login.includes(s)), '打开登录页时先显示的占位框还在（custom.css 往里写“正在打开”）')
-for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/guide.js', '/easy/awake.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
+for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/windows/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -113,6 +113,7 @@ for (const [file, text] of Object.entries(ours))
 // p2p.js 按前半或后半找，所以这里写全名。
 for (const name of ['voice.voice-p2p-consent-modal.modal-root', 'voice.voice-p2p-consent-modal.button.p2p', 'voice.voice-p2p-consent-modal.button.standard', 'voice.voice-p2p-peer-failed-modal.modal-root',
   'voice.voice-p2p-peer-failed-modal.button.switch', 'voice.incoming-call-ui.card', 'ui.form.switch.container', 'ui.form.switch.label', 'ui.form.switch.description', 'ui.form.switch.switch-thumb']) used.set(name, ['p2p.js'])
+for (const name of ['messaging.image-crop-modal.cropper-container', 'messaging.image-crop-modal.image.mouse-down']) used.set(name, ['crop.js'])
 for (const name of ['auth.sso-callback-page.login-notice', 'auth.sso-callback-page.sso-back-button.back-to-login', 'auth.login-page.container-carousel', 'invite.invite-login-page.container-carousel',
   'auth.flow.auth-login-core.auth-login-method-picker.button.email', 'auth.flow.auth-login-core.auth-login-method-picker.button.passkey', 'app.confirm-modal.modal-root',
   'app.mobile-bottom-nav.container', 'app.sidebar-nav.guild-list-item-presentation.guild-list-item.click']) used.set(name, ['login.js'])

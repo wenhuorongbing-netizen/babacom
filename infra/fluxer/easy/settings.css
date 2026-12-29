@@ -32,3 +32,5 @@
 #bb-guide button:focus-visible { outline: 2px solid #F3F4F6; outline-offset: 2px; }
 #bb-guide button[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { #bb-guide > i { transition: none; } }
+/* 手机上裁剪头像：手指在图片上是拖动，不是滚动页面。动作由 crop.js 交给 Fluxer */
+[data-flx="messaging.image-crop-modal.cropper-container"] { touch-action: none; }
