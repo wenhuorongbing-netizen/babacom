@@ -4,6 +4,7 @@
 import('/easy/settings.js').catch(() => {}) // 设置里的“BabaCom”那一组。放在这里加载，就不用再改 nginx
 import('/easy/awake.js').catch(() => {}) // 手机通话时保持亮屏
 import('/easy/crop.js').catch(() => {}) // 手机上能用手指拖动头像裁剪框
+import('/easy/shrink.js').catch(() => {}) // 头像之类的图先变小再上传
 ;(() => {
   // 不用 localStorage：Fluxer 启动后会把它从网页上拿掉。
   const saved = name => ({
