@@ -151,6 +151,7 @@ flowchart LR
   - 照官方用 Electron，也就是自己带一个浏览器。包一样大，浏览器的安全更新还要我们自己跟着发。
   - 薄壳里加自己的语音和画面。那要照 LiveKit 写，而官方正要[换掉 LiveKit](https://fluxer.com/help/new-voice-system)，可能白写。按键、未读数这种小零件可以加。
   - 界面也自己写。等于再写一个客户端，官方每加一个功能都要补，小程序和打扮也要重做。
+  - 像 Discord 那样自己做一套。它的电脑版以前也是网页加壳，但语音和画面是[自己用 C++ 写的](https://discord.com/blog/how-discord-handles-two-and-half-million-concurrent-voice-users-using-webrtc)。2026-12-10 它开始试用[整个用 Rust 重写的新版](https://discord.com/blog/discord-patch-notes-december-14-2026)。这是一家公司的工作量。我们学它早期的样子：界面用网页，按键、未读数这种小零件自己写。
   - 自己写浏览器内核。[Ladybird](https://ladybird.org/) 从 [2019 年](https://awesomekling.github.io/Ladybird-a-new-cross-platform-browser-project/)写起，有全职团队，2026 年 11 月才出第一个测试版。
 - **好处：** Windows 包 0.29 MB，网页更新了应用就跟着新，不用重装。浏览器内核由微软和谷歌更新。
 - **代价：** 没买签名，Windows 会弹警告。少数 Windows 10 要先装 WebView2。内存和开一个网页差不多，省不下来。官方应用另写了一套抓游戏画面的程序，我们没有，需要的人装官方的。
@@ -219,6 +220,21 @@ flowchart LR
 - **好处：** 不多一个常驻服务，没有新密钥。以后加一台，照样放一个脚本。
 - **代价：** 最多晚 10 分钟，5 分钟以内的尖峰会被抹平。只看得到整台机器，分不出是哪个项目。斯德哥尔摩的 nginx 要多一小段设置。每看一次，Fluxer 的管理记录里多一条，所以打开页签时才读，不自动刷新。
 - **什么时候换：** 服务器多到五台以上，或者要看几个星期的走势。
+
+### A15 降噪：用 Fluxer 自带的强的那种，只改默认值
+
+Jack 2026-12-30 要“默认自动打开”、像 Discord 的 Krisp。做法是 Claude 选的。
+
+- **为了什么：** N16。
+- **怎么做：** Fluxer 自带两种降噪模型，默认用弱一些的 RNNoise，强一些的 DeepFilterNet 只有选“自定义”才用得到。`easy/noise.js` 在 Fluxer 存设置的那个浏览器数据库里，把没选过的人的默认值换成 DeepFilterNet。选过的人不动。以后在设置里改，Fluxer 按麦克风另外记，那个优先。
+- **没选的：**
+  - 真的 Krisp。要买授权，价钱没公开，Fluxer 也没接。LiveKit 的那个只给它自己的云用。
+  - 自己接一个别的模型。要拦住 Fluxer 的麦克风自己处理，官方一改就坏。
+  - 让每个人自己去设置里选。多数人不会去。
+  - 手机也换。要多下载约 11 MB，也更费电，没在手机上量过。
+- **好处：** 噪音很大的录音，清楚程度从 0.789 到 0.855（STOI，1 是没有噪音），剩下的键盘声小了 24 dB。在测试站打真的通话量的，数字在 [#318](https://github.com/wenhuorongbing-netizen/babacom/pull/318)。不用新的界面，Fluxer 的设置页就能看、能改。
+- **代价：** 每台电脑、每个 Fluxer 版本多下载一次约 11 MB。通话时整个浏览器多用一个核的 18% 左右，慢的电脑没试过。官方 2026-10-02 把默认从它换成了 RNNoise，没写原因。
+- **什么时候换：** 有人说声音断断续续、发闷，或者电脑变卡，就从 `p2p.js` 删掉加载它的那一行。已经换过的人不会自动变回去：要么自己在设置里点一次“专注人声”，要么把 `noise.js` 改成写回去。官方新的语音系统自己默认用 DeepFilterNet，升级后就不用它了。
 
 ## 5. 现在最薄弱的地方
 
