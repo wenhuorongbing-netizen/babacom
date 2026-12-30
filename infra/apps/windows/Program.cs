@@ -80,8 +80,8 @@ static class Program
 // 下载新版，核对，换掉自己的文件。哪一步不对就抛异常，文件还是原来的。为什么要签名，见 docs/ARCHITECTURE.md 的 A11。
 static class Updater
 {
-    // Jack 的公钥，P-256 的 X 和 Y。和安卓安装包里的是同一把，windows.test.mjs 会核对。
-    const string PublicKey = "+glIrR5Wwa2mZDOazme5+RCXt+0H5a+KwMUbFB6cz3ZMnmX2ES4llKyGzI1qMe8QQM1VXaoHbfEHeE4lQB2ceQ==";
+    // 签名库里“BabaCom Windows”那把的公钥，P-256 的 X 和 Y。windows.test.mjs 会核对。
+    const string PublicKey = "Yingjl5apYlg2Svoqoon4xFvuBnkM6t8qT+YdWZPLRTg6uWwpEv+JYmRD85c7dNsSfrmOfYAQGEVbDBxWTsnEA==";
     const int MaxBytes = 20 * 1024 * 1024;
     public static readonly object Swap = new object(); // 换文件时拿着
     static readonly string Here = Path.GetDirectoryName(Application.ExecutablePath), Work = Path.Combine(Here, ".babacom-update");

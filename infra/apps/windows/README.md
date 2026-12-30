@@ -43,7 +43,7 @@
 
 1. 改 [`Program.cs`](Program.cs) 开头的版本号。版本号只在这里写，下面都是抄过去的。
 2. [构建](#构建)到一个空目录。改过更新那部分的话，再跑 `node --test update.test.mjs`：它编译两个版本，让旧的真的换成新的，约半分钟。
-3. 把两个文件放进 `easy/`，zip 不入仓，`windows.txt` 要提交。再由 Jack 在自己的 Git Bash 里签名，口令只有他知道。签的就是 `easy/` 里的这一份，签完会自动跑检查。
+3. 把两个文件放进 `easy/`，zip 不入仓，`windows.txt` 要提交。再签名，不用口令，但只能在 Jack 的电脑上签，钥匙在那里的签名库里。签的就是 `easy/` 里的这一份，签完会自动跑检查。
 
    ```bash
    cp <输出目录>/BabaCom.zip ../../fluxer/easy/windows/
@@ -67,7 +67,7 @@
 
 - 先放在程序旁边的 `.babacom-update` 里，再一个个换。换到一半出错，就把换过的退回去。新版打开后删掉这个文件夹。
 - 没有签名、签名或哈希不对、文件夹写不进去，就不换，改成提示去下载页。
-- 为什么要签名，见[架构 A11](../../../docs/ARCHITECTURE.md#a11-windows-应用只装-jack-签过名的更新)。公钥写在 `Program.cs` 里，和安卓安装包是同一把。
+- 为什么要签名，见[架构 A11](../../../docs/ARCHITECTURE.md#a11-windows-应用只装签过名的更新)。公钥写在 `Program.cs` 里，钥匙只管 Windows 更新，和安卓的不是同一把。
 
 **换 WebView2 的版本：** 改 [`build.sh`](build.sh) 里的版本号和 SHA-256。新的 SHA-256 用 `sha256sum` 算下载来的包。
 
