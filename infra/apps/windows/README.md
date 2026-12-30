@@ -1,6 +1,6 @@
 # BabaCom 的 Windows 薄壳
 
-一个窗口打开 <https://app.beidi.games/>，再补上网页做不到的几样：切到别的窗口也能按住说话、静音、拒听，收到托盘不断线、桌面提示、新版本提醒。界面全在服务器上，网页更新了，壳里就是新的。为什么做、怎样算过，见 [PRD](../../../docs/PRD.md)。
+一个窗口打开 <https://app.beidi.games/>，再补上网页做不到的几样：切到别的窗口也能按住说话、静音、拒听，收到托盘不断线、桌面提示、自己更新。界面全在服务器上，网页更新了，壳里就是新的。为什么做、怎样算过，见 [PRD](../../../docs/PRD.md)。
 
 代码只有 [`Program.cs`](Program.cs)，用 Windows 自带的编译器，不用装开发工具。
 
@@ -15,13 +15,13 @@
 输出目录里有两样要用：
 
 - `BabaCom.zip`：发给朋友的，里面是程序、三个 DLL、WebView2 的许可和第三方声明。
-- `windows.txt`：四行，版本、下载页的网址、zip 的 SHA-256、zip 的字节数。壳和下载页都读它。
+- `windows.txt`：四行，版本、下载页的网址、zip 的 SHA-256、zip 的字节数。[签名](#发新版)后多第五行。壳和下载页都读它。
 
 同样的代码再构建一次，zip 的哈希也会变，所以这两个文件要用同一次构建出来的。
 
 ## 装
 
-1. 照[下载页](https://app.beidi.games/easy/windows/)上写的下载、解压、打开。换新版也照那一页。
+1. 照[下载页](https://app.beidi.games/easy/windows/)上写的下载、解压、打开。以后的新版它自己换；1.2 和更早的不会，要照那一页再装一次。
 2. 说没有 WebView2 时，照提示到微软的网站装一个。Windows 11 自带。
 3. 登录后在网页的设置里做两件事，各做一次：
    - **通知**：打开“开启浏览器通知”，默认是关的。
@@ -42,17 +42,17 @@
 ## 发新版
 
 1. 改 [`Program.cs`](Program.cs) 开头的版本号。版本号只在这里写，下面都是抄过去的。
-2. [构建](#构建)到一个空目录。
-3. 把两个文件放进 `easy/`，再跑检查。zip 不入仓，`windows.txt` 要提交。
+2. [构建](#构建)到一个空目录。改过更新那部分的话，再跑 `node --test update.test.mjs`：它编译两个版本，让旧的真的换成新的，约半分钟。
+3. 把两个文件放进 `easy/`，zip 不入仓，`windows.txt` 要提交。再由 Jack 在自己的 Git Bash 里签名，口令只有他知道。签的就是 `easy/` 里的这一份，签完会自动跑检查。
 
    ```bash
    cp <输出目录>/BabaCom.zip ../../fluxer/easy/windows/
    cp <输出目录>/windows.txt ../../fluxer/easy/
-   node --test ../../fluxer/windows.test.mjs
+   ./sign.sh
    ```
 
 4. 把 `Program.cs` 和 `windows.txt` 提交，走 PR 合并。这时别再重新构建，不然哈希就对不上了。
-5. 上传到服务器。先传 `easy/windows/`，里面的 zip 放在 `/opt/fluxer-trial/easy/windows/BabaCom.zip`；再传 `easy/windows.txt`，它一换，朋友就会收到提醒。nginx 不用改，也不用重启：`/easy/` 下面的文件都由 `easy` 容器直接给出去，每次都会检查有没有新的。zip 不在仓库里，以后重传整个 `easy/` 时别把它删掉。
+5. 上传到服务器。先传 `easy/windows/`，里面的 zip 放在 `/opt/fluxer-trial/easy/windows/BabaCom.zip`；再传 `easy/windows.txt`，它一换，朋友的应用最多 6 小时内就会自己更新。nginx 不用改，也不用重启：`/easy/` 下面的文件都由 `easy` 容器直接给出去，每次都会检查有没有新的。zip 不在仓库里，以后重传整个 `easy/` 时别把它删掉。
 6. 确认网上的 zip 就是本机构建的这一份。下面的检查把它下载下来，和 `windows.txt` 里的哈希比，不登录：
 
    ```bash
@@ -61,7 +61,13 @@
 
 7. 打开[下载页](https://app.beidi.games/easy/windows/)，看版本号是新的，再真的下载、解压、打开一次。
 
-壳每次启动读一次 `windows.txt`，有新版本就在托盘里提示，点了用浏览器打开下载页。没有第二行就不提醒。壳自己不下载，也不运行别的程序。
+### 壳怎么更新自己
+
+启动时和之后每 6 小时读一次 `windows.txt`。有新版就先查签名，再从 `/easy/windows/BabaCom.zip` 下载，核对字节数和哈希，都对才换文件。换好后托盘提示一句，点了马上重启，不点就等下次打开。通话时不重启。
+
+- 先放在程序旁边的 `.babacom-update` 里，再一个个换。换到一半出错，就把换过的退回去。新版打开后删掉这个文件夹。
+- 没有签名、签名或哈希不对、文件夹写不进去，就不换，改成提示去下载页。
+- 为什么要签名，见[架构 A11](../../../docs/ARCHITECTURE.md#a11-windows-应用只装-jack-签过名的更新)。公钥写在 `Program.cs` 里，和安卓安装包是同一把。
 
 **换 WebView2 的版本：** 改 [`build.sh`](build.sh) 里的版本号和 SHA-256。新的 SHA-256 用 `sha256sum` 算下载来的包。
 
@@ -88,6 +94,12 @@
 - 完全退出后收不到。WebView2 不支持网页关掉以后的推送。
 - 连着来几条时，只有最近那条点得开。
 - Windows 的提示自己带声音，可能和网页的提示音叠在一起。
+
+**自己更新**
+
+- 新版要是自己有错、打不开，不会自动退回，要到下载页重新下载。
+- 在换文件的那一瞬间断电，可能缺一个文件，要重新解压一次。
+- 杀毒软件拦不拦，只在 Windows 自带的 Defender 上试过。
 
 **其他**
 

@@ -5,11 +5,14 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -17,7 +20,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 // 版本号只写在这里，build.sh 抄进 windows.txt。发新版的步骤见 README.md。
-[assembly: AssemblyVersion("1.2")]
+[assembly: AssemblyVersion("1.3")]
 
 static class Program
 {
@@ -39,6 +42,14 @@ static class Program
     [MethodImpl(MethodImplOptions.NoInlining)]
     static int Run(string[] args)
     {
+        // 换成新版时，旧的那个会带着自己的进程号把我们打开。等它退干净，不然会以为 BabaCom 已经开着。
+        int old = Array.IndexOf(args, "--after");
+        if (old >= 0)
+        {
+            try { using (var p = Process.GetProcessById(int.Parse(args[old + 1]))) p.WaitForExit(15000); }
+            catch (ArgumentException) { } // 已经退了
+            args = args.Take(old).Concat(args.Skip(old + 2)).ToArray();
+        }
         var form = new Shell(args);
         // 一个数据目录只开一个。已经开着就叫它出来，自己退掉。
         bool first;
@@ -51,6 +62,11 @@ static class Program
         }
         form.WakeOn(wake);
         Application.Run(form);
+        if (form.Restart)
+        {
+            string again = string.Concat(args.Select(a => "\"" + a + "\" "));
+            Process.Start(new ProcessStartInfo(Application.ExecutablePath, again + "--after " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
+        }
         return form.ExitCode;
     }
 
@@ -58,6 +74,96 @@ static class Program
     static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")]
     static extern bool AllowSetForegroundWindow(int processId);
+}
+
+// 下载新版，核对，换掉自己的文件。哪一步不对就抛异常，文件还是原来的。为什么要签名，见 docs/ARCHITECTURE.md 的 A11。
+static class Updater
+{
+    // Jack 的公钥，P-256 的 X 和 Y。和安卓安装包里的是同一把，windows.test.mjs 会核对。
+    const string PublicKey = "+glIrR5Wwa2mZDOazme5+RCXt+0H5a+KwMUbFB6cz3ZMnmX2ES4llKyGzI1qMe8QQM1VXaoHbfEHeE4lQB2ceQ==";
+    const int MaxBytes = 20 * 1024 * 1024;
+    static readonly string Here = Path.GetDirectoryName(Application.ExecutablePath), Work = Path.Combine(Here, ".babacom-update");
+
+    // line 是 windows.txt 的每一行：版本、下载页、zip 的 SHA-256、字节数、签名。
+    public static void Install(Uri home, string[] line)
+    {
+        if (line.Length < 5 || line[4] == "") throw new InvalidDataException("no signature");
+        int bytes = int.Parse(line[3]);
+        if (bytes <= 0 || bytes > MaxBytes) throw new InvalidDataException("bad size");
+        // 先查签名再下载：签的是版本、哈希和字节数，下面都照它核对。
+        if (!Signed("BabaCom Windows\n" + line[0] + "\n" + line[2] + "\n" + line[3], Convert.FromBase64String(line[4]))) throw new InvalidDataException("bad signature");
+
+        string mine = Path.Combine(Work, line[0]), fresh = Path.Combine(mine, "new"), backup = Path.Combine(mine, "old");
+        if (Directory.Exists(mine)) Directory.Delete(mine, true); // 上次没换成留下的
+        Directory.CreateDirectory(fresh); // 文件夹写不进去，到这里就停
+        Directory.CreateDirectory(backup);
+        byte[] zip = Download(new Uri(home, "/easy/windows/BabaCom.zip"), bytes);
+        using (var sha = SHA256.Create())
+            if (BitConverter.ToString(sha.ComputeHash(zip)).Replace("-", "").ToLowerInvariant() != line[2]) throw new InvalidDataException("bad hash");
+        var names = new List<string>();
+        using (var pack = new ZipArchive(new MemoryStream(zip)))
+            foreach (var item in pack.Entries)
+            {
+                if (item.Name == "" || item.Name != item.FullName || item.Name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) throw new InvalidDataException("bad name " + item.FullName);
+                using (var from = item.Open()) using (var to = File.Create(Path.Combine(fresh, item.Name))) from.CopyTo(to);
+                names.Add(item.Name);
+            }
+        string exe = Path.GetFileName(Application.ExecutablePath);
+        if (!names.Remove("BabaCom.exe")) throw new InvalidDataException("no exe");
+        if (exe != "BabaCom.exe") File.Move(Path.Combine(fresh, "BabaCom.exe"), Path.Combine(fresh, exe)); // 朋友改过名字，照他的名字换
+        names.Add(exe); // 程序自己最后换
+
+        var done = new List<string>();
+        try
+        {
+            foreach (string name in names)
+            {
+                string to = Path.Combine(Here, name), from = Path.Combine(fresh, name);
+                if (!File.Exists(to)) File.Move(from, to);
+                else if (File.ReadAllBytes(from).SequenceEqual(File.ReadAllBytes(to))) continue;
+                else File.Replace(from, to, Path.Combine(backup, name)); // 正在用的程序不能覆盖，但可以挪开
+                done.Add(name);
+            }
+        }
+        catch (Exception)
+        {
+            foreach (string name in Enumerable.Reverse(done))
+            {
+                string to = Path.Combine(Here, name), old = Path.Combine(backup, name);
+                if (File.Exists(old)) File.Replace(old, to, null); else File.Delete(to);
+            }
+            throw;
+        }
+    }
+
+    // 换下来的旧文件，等新版能打开了再删。还有程序占着就下次再说。
+    public static void Clean()
+    {
+        try { if (Directory.Exists(Work)) Directory.Delete(Work, true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    static byte[] Download(Uri from, int bytes)
+    {
+        using (var web = new WebClient())
+        using (var s = web.OpenRead(from))
+        {
+            var all = new byte[bytes];
+            int got = 0, n;
+            while (got < bytes && (n = s.Read(all, got, bytes - got)) > 0) got += n;
+            if (got < bytes || s.ReadByte() >= 0) throw new InvalidDataException("bad length");
+            return all;
+        }
+    }
+
+    static bool Signed(string text, byte[] signature)
+    {
+        byte[] head = { 0x45, 0x43, 0x53, 0x31, 32, 0, 0, 0 }; // Windows 的公钥格式：ECS1，每个数 32 字节
+        using (var key = CngKey.Import(head.Concat(Convert.FromBase64String(PublicKey)).ToArray(), CngKeyBlobFormat.EccPublicBlob))
+        using (var dsa = new ECDsaCng(key) { HashAlgorithm = CngAlgorithm.Sha256 })
+            return dsa.VerifyData(Encoding.UTF8.GetBytes(text), signature);
+    }
 }
 
 // 测试时的窗口放在屏幕外，不抢前台。
@@ -169,7 +275,7 @@ sealed class Shell : Window
     readonly WebView2 view = new WebView2 { Dock = DockStyle.Fill };
     readonly NotifyIcon tray = new NotifyIcon();
     readonly ToolStripMenuItem keyItem = new ToolStripMenuItem(), callItem = new ToolStripMenuItem();
-    readonly System.Windows.Forms.Timer releasePoll = new System.Windows.Forms.Timer();
+    readonly System.Windows.Forms.Timer releasePoll = new System.Windows.Forms.Timer(), updatePoll = new System.Windows.Forms.Timer();
     readonly Uri home;
     readonly string browserArgs, logFile;
     public readonly string DataDir;
@@ -178,6 +284,9 @@ sealed class Shell : Window
     bool held, testHeld, quitting, inCall;
     Action tipClick; // 点了最近弹出的那条提示要做什么
     public int ExitCode;
+    public bool Restart;
+    Version have = Assembly.GetExecutingAssembly().GetName().Version; // 硬盘上的是哪一版。换好了还没重启时，比正在跑的新
+    ToolStripMenuItem updateItem;
 
     public Shell(string[] args) : base(Array.IndexOf(args, "--test") >= 0)
     {
@@ -259,7 +368,11 @@ sealed class Shell : Window
         }
 
         Register(key);
+        Updater.Clean();
         CheckUpdate();
+        updatePoll.Interval = 6 * 60 * 60 * 1000; // 朋友常常几天不关
+        updatePoll.Tick += delegate { CheckUpdate(); };
+        updatePoll.Start();
         view.CoreWebView2.Navigate(home.AbsoluteUri);
     }
 
@@ -298,25 +411,51 @@ sealed class Shell : Window
         click();
     }
 
-    // 有新版本只提示一下，点了用浏览器打开下载页。壳自己不下载、不运行程序。
-    // 文件第一行是版本，第二行是下载页的地址。读不到、看不懂都当作没有新版本。
+    // 有新版就在后台换好，下次打开就是新的。换不成，就提示去下载页自己装。
+    // windows.txt 第一行是版本，第二行是下载页的地址。读不到、看不懂都当作没有新版本。
     async void CheckUpdate()
     {
         try
         {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             string text = await Task.Run(delegate { using (var web = new WebClient()) return web.DownloadString(new Uri(home, "/easy/windows.txt")); });
-            string[] line = text.Split('\n');
+            string[] line = text.Split('\n').Select(s => s.Trim()).ToArray();
             Version latest;
             Uri page;
-            if (line.Length < 2 || !Version.TryParse(line[0].Trim(), out latest) || latest <= Assembly.GetExecutingAssembly().GetName().Version) return;
+            if (line.Length < 2 || !Version.TryParse(line[0], out latest) || latest <= have) return;
+            string failed = await Task.Run(delegate
+            {
+                try { Updater.Install(home, line); return null; }
+                catch (Exception ex) { return ex.GetType().Name + " " + ex.Message; }
+            });
+            Log(failed == null ? "updated " + latest : "update failed: " + failed);
+            if (failed == null)
+            {
+                have = latest;
+                Offer("重启，换成新版 " + latest, "新版 " + latest + " 装好了，下次打开就是新的。点这里马上重启。", RestartNow);
+            }
             // 下载页不是网址就不提示，免得托盘里多一个点了没反应的菜单。
-            if (!Uri.TryCreate(line[1].Trim(), UriKind.Absolute, out page) || page.Scheme != "https" && page.Scheme != "http") return;
-            Action open = delegate { OpenOutside(page.AbsoluteUri); };
-            tray.ContextMenuStrip.Items.Insert(0, new ToolStripMenuItem("下载新版本 " + latest, null, delegate { open(); }));
-            Tip(Text, "有新版本 " + latest + "，点这里去下载。", open);
+            else if (Uri.TryCreate(line[1], UriKind.Absolute, out page) && (page.Scheme == "https" || page.Scheme == "http"))
+                Offer("下载新版本 " + latest, "有新版本 " + latest + "，点这里去下载。", delegate { OpenOutside(page.AbsoluteUri); });
         }
         catch (Exception ex) { Log("update check failed: " + ex.Message); }
+    }
+
+    // 托盘菜单最上面的一项。同一句话只弹一次，过几小时再查到也不重复。
+    void Offer(string menu, string tip, Action go)
+    {
+        if (updateItem != null && updateItem.Text == menu) return;
+        if (updateItem != null) tray.ContextMenuStrip.Items.Remove(updateItem);
+        updateItem = new ToolStripMenuItem(menu, null, delegate { go(); });
+        tray.ContextMenuStrip.Items.Insert(0, updateItem);
+        Tip(Text, tip, go);
+    }
+
+    void RestartNow()
+    {
+        if (inCall) { Tip(Text, "正在通话，先不重启。挂断后右键点托盘图标，选“重启”。", OpenWindow); return; }
+        Restart = true;
+        Quit();
     }
 
     void Quit()
