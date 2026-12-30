@@ -22,7 +22,7 @@ export function webPage(chunks, { call = {}, others = () => ({}), fixed = true, 
     return loaded[id]
   }
   need.m = modules
-  need.d = (out, get, set) => { for (const k in get) Object.defineProperty(out, k, { get: get[k] }); Object.assign(out, set) }
+  need.d = (out, get, set) => { for (const k in get) Object.defineProperty(out, k, { enumerable: true, get: get[k] }); Object.assign(out, set) }
   const page = { modules, need, used, looked: 0 }
   box.rspackChunkfluxer_app = { push: ([, , run]) => { page.looked++; run(need) } }
   box._mediaEngineFacade = { connected: true, channelId: '10', guildId: '5', getAllVoiceStatesInChannel: () => ({ c2: { user_id: '2', connection_id: 'c2' } }), ...call }

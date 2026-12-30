@@ -38,7 +38,8 @@ const said = ids => `${each(ids, id => `[data-user-id="${id}"]`)}[data-flx^="cha
 const bars = ids => `:is(:is(${member},${pocket},${dm}):has(${who(ids)}:is(${member} *,${friend})),${voice(ids)})`;
 // 名字出现的地方：聊天、成员名单、通话画面、私聊列表、资料卡、语音列表
 const named = ids => `:is(${said(ids)},:is(${member},${tile},${dm},${card}):has(${who(ids)}:is(${member} *,${tile} *,${dm} ${friend},header *,${portrait} *)) :is([data-flx="channel.member-list-item.name"],[data-flx$="participant-name-text"],[data-flx*="dm-item-name-text"],${heading}),${voice(ids)} ${spoken})`;
-const talking = '[class*="Speaking"]';
+// 通话里每个格子都一直挂着 liveKitSpeakingRing，没人说话也在，所以不算。:where 不改变规则的先后
+const talking = '[class*="Speaking"]:where(:not([class*="SpeakingRing"]))';
 
 // ---------- 头像框 ----------
 // 头像外面 3px 宽的一圈。画成 46 格：头像占中间 40 格，圆心在 23。

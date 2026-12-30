@@ -1,7 +1,7 @@
 // 登录前后我们自己加的六件事。
-// 一、没有账号的人要用注册链接。拿社区邀请链接来的人看到的也是登录页，会一直试密码，所以写明。
+// 一、没有账号的人要用注册链接。社区邀请链接注册不了，拿它来的人会一直试密码，所以写明。
 // 二、没关联过的 Discord 账号登录不了，Fluxer 只说“请向管理员申请”。这里改成回到登录页，说清楚该怎么做。
-// 三、只能用用户名（和通行密钥）登录时，直接打开填用户名和密码的那一页，少点一下。左上角的返回还能回去选通行密钥。
+// 三、没有注册链接就打开注册页的，Fluxer 只说“注册已关闭”，没有路可走。补一条去登录的链接。
 // 四、登录后提醒保存恢复工具包的那个框，换成说得清楚、不吓人的话。Fluxer 说不存就再也找不回账号，这里其实还能找管理员重设。刚用重设链接改完密码的人，先看到“密码改好了”。
 // 五、手机上打开网站，Fluxer 停在空的“消息”页，看不出朋友在哪聊。这里替人点一次 BabaCom，直接看到频道。
 // 六、登录页下面放一条去下载应用的链接。已经在应用里的不放。
@@ -10,7 +10,7 @@
   const find = name => document.querySelector(`[data-flx="auth.${name}"]`)
   const note = document.createElement('p')
   note.setAttribute('role', 'alert')
-  note.style.cssText = 'margin:0 0 20px;text-align:center;text-wrap:balance;line-height:1.6;color:var(--text-primary)'
+  note.style.cssText = 'margin:0 0 24px;font-size:16px;line-height:1.6;color:var(--text-primary)'
   let failed = false
   const hint = document.createElement('p')
   hint.style.cssText = 'margin:20px 0 0;white-space:pre-line;font-size:16px;line-height:1.6;color:var(--text-secondary)'
@@ -22,8 +22,10 @@
     link.style.cssText = 'display:inline-block;margin-top:8px;line-height:44px;color:var(--text-primary);text-decoration:underline!important;text-underline-offset:4px'
     hint.append('\n', link)
   }
-  const ways = '[data-flx^="auth.flow.auth-login-core.auth-login-method-picker.button."]'
-  let opened = false
+  const back = document.createElement('a')
+  back.href = '/login'
+  back.textContent = '已经有账号？去登录'
+  back.style.cssText = 'align-self:start;line-height:44px;font-size:20px;color:var(--text-primary);text-decoration:underline!important;text-underline-offset:4px'
   // Fluxer 的原话 → 我们的话。原话变了就不换，照样看得懂
   const kit = {
     '保存恢复工具包': '以后忘了密码怎么办？',
@@ -58,16 +60,16 @@
     // 从社区邀请链接进来时，登录页是另一个名字。
     const login = find('login-page.container-carousel') || document.querySelector('[data-flx="invite.invite-login-page.container-carousel"]')
     if (login) { home = clicked = false; tries = 0 }
-    if (!login) hint.remove()
-    else if (login.nextSibling !== hint) login.after(hint)
-    // 每次来登录页只替人点一次，点了返回就停在选择页。有 Discord 等别的登录方式时不点，让人自己选。
-    const all = login ? [...login.querySelectorAll(ways)] : []
-    if (!login) opened = false
-    else if (!opened && all.length) {
-      opened = true
-      const email = all.find(b => b.dataset.flx.endsWith('.email'))
-      if (email && all.every(b => /\.(email|passkey)$/.test(b.dataset.flx))) email.click()
+    // 退出登录后点社区邀请链接，看到的是“注册已关闭”。登录的网址要带着邀请，登录后才会进那个社区
+    const closed = find('flow.auth-register-form-core.closed-notice')
+    if (!closed) back.remove()
+    else if (closed.nextSibling !== back) {
+      back.href = (location.pathname.match(/^\/invite\/[^/]+/)?.[0] ?? '') + '/login'
+      closed.after(back)
     }
+    const above = login || closed && back
+    if (!above) hint.remove()
+    else if (above.nextSibling !== hint) above.after(hint)
     // 人自己先去了别处、动手点了什么或者按了返回，都不再管。
     // 刚登录时 Fluxer 收尾慢，会把我们点开的 BabaCom 又换回“消息”，所以被换回来就再点，最多三次
     if (!home && location.pathname.startsWith('/channels/')) {
@@ -78,9 +80,9 @@
       }
     }
     // 关联失败是另一张卡片，名字不同，不动它。网址里没有 code 是在 Discord 点了取消，也不动。
-    if (!failed && new URLSearchParams(location.search).has('code') && find('sso-callback-page.login-notice')) {
+    if (!failed && new URLSearchParams(location.search).has('code') && find('sso-callback-page.error')) {
       failed = true
-      find('sso-callback-page.sso-back-button.back-to-login').click()
+      ;(find('sso-callback-page.sso-back-button.back-to-login') || find('sso-callback-page.sso-back-button'))?.click()
     }
     if (!failed) return
     const form = find('login-page.container-carousel')
