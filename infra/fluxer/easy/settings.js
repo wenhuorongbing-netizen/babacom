@@ -1,20 +1,19 @@
-// 把音效板、打扮、一起玩、Windows 或安卓应用、管理和新手引导放进 Fluxer 的设置里，和它自己的设置页排在一起。
+// 把音效板、打扮、一起玩、下载应用、管理和新手引导放进 Fluxer 的设置里，和它自己的设置页排在一起。
 // 每一页还是 /easy/ 下面原来的网页，用同源的框放在右边。以前的链接频道和消息里的链接，点了也到这里。
 // p2p.js 加载它。它没加载，或者 Fluxer 改了设置窗口，那些链接照常打开网页。
 import { h, get, savedToken } from './apps/shell.js'
 
-const windows = /Windows/.test(navigator.userAgent) && !window.chrome?.webview // 已经在 Windows 应用里的不用再下载
-const android = /Android/.test(navigator.userAgent) && !window.babacom // 安卓壳会留下 window.babacom
+const app = window.chrome?.webview || window.babacom // 已经在 Windows 或安卓应用里的，不用再下载
 const PAGES = {
   sounds: ['音效板', 'M155.5 24.8a8 8 0 0 0-8.4.9L77.3 80H32a16 16 0 0 0-16 16v64a16 16 0 0 0 16 16h45.3l69.8 54.3A8 8 0 0 0 160 224V32a8 8 0 0 0-4.5-7.2ZM184 96h16v64h-16zM216 72h16v112h-16z'],
   looks: ['打扮', 'M248 84 192 40h-28a36 36 0 0 1-72 0H64L8 84l28 48 28-12v96h128v-96l28 12Z'],
   apps: ['一起玩', 'M80 60h96a56 56 0 0 1 56 56l8 52a36 36 0 0 1-64 28l-24-28h-48l-24 28a36 36 0 0 1-64-28l8-52a56 56 0 0 1 56-56ZM76 88v20H56v16h20v20h16v-20h20v-16H92V88ZM152 108v16h48v-16Z'],
-  ...windows && { windows: ['Windows 应用', 'M32 58l88-12v74H32zM136 44l88-12v88h-88zM32 136h88v74l-88-12zM136 136h88v88l-88-12z'] },
-  ...android && { android: ['安卓应用', 'M80 16h96a16 16 0 0 1 16 16v192a16 16 0 0 1-16 16H80a16 16 0 0 1-16-16V32a16 16 0 0 1 16-16ZM80 48v136h96V48ZM112 204v12h32v-12Z'] },
+  ...!app && { download: ['下载应用', 'M120 32h16v106l34-34 11 11-53 53-53-53 11-11 34 34ZM40 160h16v40h144v-40h16v56H40Z'], windows: ['下载应用'], android: ['下载应用'] },
   admin: ['管理', 'M32 72h88v16H32zM184 72h40v16h-40zM152 52a28 28 0 1 0 .1 0ZM32 168h40v16H32zM136 168h88v16h-88zM104 148a28 28 0 1 0 .1 0Z'],
 }
-// 目录里的每一项。新手引导没有自己的网页，点了就收起设置，去圈聊天界面
-const ROWS = { ...PAGES, guide: ['新手引导', 'M128 24a104 104 0 1 0 .1 0ZM176 80l-28 68-68 28 28-68Z'] }
+// 目录里的每一项。Windows 和安卓两页从“下载应用”里进。新手引导没有自己的网页，点了就收起设置，去圈聊天界面
+const { windows, android, ...listed } = PAGES
+const ROWS = { ...listed, guide: ['新手引导', 'M128 24a104 104 0 1 0 .1 0ZM176 80l-28 68-68 28 28-68Z'] }
 const $ = (name, from = document) => from.querySelector(`[data-flx="${name}"]`)
 const LAYOUT = 'app.settings-modal-layout.settings-modal-', LIST = 'app.mobile-settings-view.', CONTENT = LAYOUT + 'desktop-content-component.desktop-content'
 const KEYS = '#settings-tab-keybinds'
@@ -22,11 +21,10 @@ const box = () => $(LAYOUT + 'container.container')
 
 document.head.append(h('link', { rel: 'stylesheet', href: new URL('settings.css', import.meta.url).href }))
 
-// 管理只给站长看。安卓应用要有安装包了才显示，看 android.txt 有没有第二行
-let boss = false, apk = false
-const secret = name => name === 'admin' && !boss || name === 'android' && !apk
+// 管理只给站长看
+let boss = false
+const secret = name => name === 'admin' && !boss
 const reveal = name => { for (const e of document.querySelectorAll(`[data-bb=${name}]`)) e.hidden = secret(name) }
-if (android) get('/easy/android.txt', { cache: 'no-cache' }).then(t => { apk = !!t.split('\n')[1]; reveal('android') }).catch(() => {})
 // 换过账号也要对，所以每次打开设置都问一遍
 async function whoami() {
   const token = await savedToken()
@@ -246,9 +244,22 @@ new MutationObserver(() => {
   if (pane && !pane.isConnected) shut()
 }).observe(document, { childList: true, subtree: true })
 
+// ---------- 侧栏的下载图标 ----------
+// Fluxer 自己的，点了是它家的应用，换成开我们的下载页。custom.css 平时藏着它，这里说一声才显示
+if (!app) {
+  document.documentElement.dataset.bbDownload = ''
+  addEventListener('click', e => {
+    if (!e.target.closest?.('[data-flx="app.sidebar-nav.download-button.div"]')) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    show('download').then(ok => ok || open.call(window, new URL('download/', import.meta.url).href))
+  }, true)
+}
+
 // ---------- 以前的链接 ----------
-// 链接频道用 window.open，消息里的是普通链接。带着小程序名字的归 apps/loader.js 管
+// 链接频道用 window.open，消息里的是普通链接。带着小程序名字的归 apps/loader.js 管。登录页上没有设置，照常打开网页
 const ours = url => {
+  if (document.querySelector('[data-flx^="auth."]')) return
   const u = new URL(url, location.href), name = u.origin === location.origin && /^\/easy\/(\w+)\/$/.exec(u.pathname)?.[1]
   return name && Object.hasOwn(PAGES, name) && !(name === 'apps' && u.hash.includes('/')) && [name, u.hash]
 }
