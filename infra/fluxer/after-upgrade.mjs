@@ -174,6 +174,10 @@ for (const name of ['isValid', 'lastActive']) say(new RegExp(`userData:[^{}]*\\b
 say(/\bapiEndpoint\b/.test(js), '登录用到的 apiEndpoint')
 // 前四个换来电铃声，后三个认头像是谁的、在哪个社区、多大
 for (const name of ['FluxerCustomSounds', 'customSounds', 'entranceSound', 'incoming-ring', 'data-flx-user-id', 'data-flx-guild-id', 'data-flx-size']) say(js.includes(`"${name}"`), `打扮用到的 ${name}`)
+// 头像框和名字的光认名字里带 Speaking 的样式，除了 SpeakingRing。多出不认识的，要看它是不是没人说话也挂着
+const speaking = ['containerSpeaking', 'stackAvatarSpeaking', 'avatarRingSpeaking', 'participantRowSpeaking', 'participantNameSpeaking', 'participantButtonSpeaking', 'deviceIconSpeaking', 'previewTileSpeaking', 'liveKitSpeakingRing']
+const lights = new Set([...js.matchAll(/module__(\w*?Speaking[A-Za-z]*)/g)].map(m => m[1])), odd = [...lights].filter(name => !speaking.includes(name))
+say(lights.has('containerSpeaking') && lights.has('avatarRingSpeaking') && !odd.length, `说话时会亮的样式 ${lights.size} 种${odd.length ? `，不认识的：${odd.join('、')}` : ''}`)
 // 安卓壳靠这几个认来电、接听、挂断、看通话里还有谁
 for (const name of ['data-incoming-call', '_mediaEngineFacade', 'getAllVoiceStatesInChannel', 'connectToVoiceChannel', 'disconnectFromVoiceChannel']) say(js.includes(name), `安卓壳用到的 ${name}`)
 // noise.js 靠这几个把强力降噪设成默认。名字变了它就不起作用，降噪退回 Fluxer 自己的默认
