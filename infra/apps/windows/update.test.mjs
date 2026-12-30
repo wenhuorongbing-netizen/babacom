@@ -1,5 +1,5 @@
-// 真的编译两版壳，让旧的那版自己换成新的。只在 Windows 上跑，要先构建过一次（下载 WebView2 的包）。发新版前跑：node --test update.test.mjs
-// 公钥换成临时的，用的是正式的代码，不碰 Jack 的密钥。窗口都在屏幕外，见 README 的“测试”。
+// 真的编译两版壳，让旧的那版自己换成新的，再把安装、开机启动、未读数、卸载走一遍。只在 Windows 上跑，要先构建过一次（下载 WebView2 的包）。发新版前跑：node --test update.test.mjs
+// 公钥换成临时的，用的是正式的代码，不碰 Jack 的密钥。窗口都在屏幕外，注册表、桌面和开始菜单用的是另外一套，见 README 的“测试”。
 import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -19,13 +19,13 @@ const build = version => {
   fs.writeFileSync(src, fs.readFileSync(path.join(here, 'Program.cs'), 'utf8')
     .replace(/(?<=AssemblyVersion\(").+?(?="\))/, version).replace(/(?<=PublicKey = ").+?(?=")/, xy))
   execFileSync(bash, [path.join(here, 'build.sh').replaceAll('\\', '/'), out.replaceAll('\\', '/'), src.replaceAll('\\', '/')], { stdio: ['ignore', 'ignore', 'inherit'] })
-  return { zip: fs.readFileSync(path.join(out, 'BabaCom.zip')), txt: fs.readFileSync(path.join(out, 'windows.txt'), 'utf8').trim().split('\n') }
+  return { setup: path.join(out, 'BabaCom-Setup.exe'), zip: fs.readFileSync(path.join(out, 'BabaCom.zip')), txt: fs.readFileSync(path.join(out, 'windows.txt'), 'utf8').trimEnd().split('\n') }
 }
 const signed = ([version, page, sha, bytes]) => [version, page, sha, bytes,
   sign('sha256', `BabaCom Windows\n${version}\n${sha}\n${bytes}`, { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64')]
 const relabel = (txt, zip) => signed([txt[0], txt[1], createHash('sha256').update(zip).digest('hex'), String(zip.length)])
 
-let old, fresh, site, serve = {}, asked = []
+let old, fresh, site, serve = {}, asked = [], html = '<title>t</title>', down = false
 before(async () => {
   old = build('90.1')
   fresh = build('90.2')
@@ -33,8 +33,9 @@ before(async () => {
     asked.push(q.url)
     if (q.url === '/easy/windows.txt') return a.end(serve.txt.join('\n') + '\n')
     if (q.url === '/easy/windows/BabaCom.zip') return a.end(serve.zip)
+    if (down) return q.socket.destroy()
     a.setHeader('content-type', 'text/html')
-    a.end('<title>t</title>')
+    a.end(html)
   }).listen(0, '127.0.0.1')
   await new Promise(done => site.once('listening', done))
 }, { timeout: 120000 })
@@ -43,10 +44,13 @@ after(async () => {
   for (const p of running) p.kill()
   site?.close()
   await sleep(1500) // 浏览器进程退得慢
+  // 只删这一次的，别的测试可能同时在跑
+  ps(`$u=[Microsoft.Win32.Registry]::CurrentUser; $k=$u.OpenSubKey('Software\\BabaCom-test',$true); if($k){ foreach($n in $k.GetSubKeyNames()){ if($n.StartsWith('${work.replaceAll('\\', '/')}')){$k.DeleteSubKeyTree($n)} }; $left=$k.SubKeyCount; $k.Close(); if(!$left){$u.DeleteSubKey('Software\\BabaCom-test')} }`)
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
 })
 
-const version = file => execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Item -LiteralPath '${file}').VersionInfo.FileVersion`]).toString().trim()
+const ps = code => execFileSync('powershell.exe', ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8;' + code]).toString().trim()
+const version = file => ps(`(Get-Item -LiteralPath '${file}').VersionInfo.FileVersion`)
 let count = 0
 // 装一份旧版，打开，等日志里出现 wait
 function install(exe = 'BabaCom.exe') {
@@ -60,10 +64,10 @@ function install(exe = 'BabaCom.exe') {
   fs.writeFileSync(path.join(data, 'settings.txt'), 'key=F7\n')
   return { dir, data, log, exe: path.join(dir, exe), text: () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '' }
 }
-function open(app) {
-  const p = spawn(app.exe, ['--test', '--url', `http://127.0.0.1:${site.address().port}/`, '--data', app.data, '--log', app.log], { stdio: ['pipe', 'ignore', 'ignore'] })
+function open(app, ...more) {
+  const p = spawn(app.exe, [...more, '--test', '--url', `http://127.0.0.1:${site.address().port}/`, '--data', app.data, '--log', app.log], { env: { ...process.env, TMP: work, TEMP: work }, stdio: ['pipe', 'ignore', 'ignore'] })
   running.add(p)
-  p.done = new Promise(done => p.once('exit', () => { running.delete(p); done() }))
+  p.done = new Promise(done => p.once('exit', code => { running.delete(p); done(code) }))
   p.say = line => p.stdin.write(line + '\n')
   return p
 }
@@ -162,6 +166,155 @@ test('没有新版就不下载', { timeout: 60000 }, async () => {
   await sleep(1000)
   assert.ok(!asked.includes('/easy/windows/BabaCom.zip'))
   assert.doesNotMatch(app.text(), /tip|update/)
+  p.say('quit')
+  await p.done
+})
+
+// ---- 安装、开机启动、未读数、卸载 ----
+
+// 测试时壳用的那一套，和 Setup.cs 的 Place 一样
+function places(name) {
+  const data = path.join(work, name), root = data + '.places', reg = 'HKCU:\\Software\\BabaCom-test\\' + data.replaceAll('\\', '/')
+  const log = data + '.log', dir = path.join(root, 'Programs', 'BabaCom')
+  return { data, log, dir, exe: path.join(dir, 'BabaCom.exe'), links: ['DesktopDirectory', 'Programs'].map(f => path.join(root, f, 'BabaCom.lnk')),
+    text: () => fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '',
+    // 注册表里 '/' 会被 PowerShell 当成分隔，所以直接用 .NET 读
+    value: (key, name) => ps(`$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('${reg.slice(6)}\\${key}'); if($k){$v=$k.GetValue('${name}'); if($v -is [byte[]]){$v -join ','}else{$v}}`),
+    put: (key, name, bytes) => ps(`$k=[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('${reg.slice(6)}\\${key}'); $k.SetValue('${name}',[byte[]](${bytes}))`) }
+}
+const real = () => ps(`foreach($k in 'Uninstall\\BabaCom','Run','Explorer\\StartupApproved\\Run'){ $r=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\$k"); if($r){ if($k -like 'Un*'){'装过'}else{$r.GetValue('BabaCom')} } }
+  foreach($f in 'DesktopDirectory','Programs'){ $l=Join-Path ([Environment]::GetFolderPath($f)) 'BabaCom.lnk'; if(Test-Path $l){(Get-Item $l).LastWriteTime.Ticks} }`)
+const close = async app => { // 安装程序打开的那个，输入是断的，多半已经自己退了
+  ps(`Get-Process BabaCom -ErrorAction 0 | Where-Object Path -eq '${app.exe}' | Stop-Process -Force; exit 0`)
+  await sleep(500)
+}
+
+test('双击就装好：文件、两个快捷方式、应用列表都有，再开着装一次也行，卸载后只剩登录', { timeout: 120000 }, async () => {
+  serve = { txt: signed(old.txt), zip: old.zip }
+  const was = real(), app = places('装上 é中文')
+  assert.equal(await open({ ...app, exe: old.setup }).done, 0)
+  await until(app, 'webview2 ready') // 装完自己打开
+  await close(app)
+  assert.deepEqual(fs.readdirSync(app.dir).filter(f => !f.startsWith('.')).sort(), ['BabaCom.exe', 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2-LICENSE.txt', 'WebView2-NOTICE.txt', 'WebView2Loader.dll'])
+  for (const link of app.links) assert.equal(ps(`$s=New-Object -ComObject Shell.Application; $f=$s.Namespace('${path.dirname(link)}').ParseName('BabaCom.lnk').GetLink; $f.Path`), app.exe)
+  assert.equal(app.value('Uninstall\\BabaCom', 'DisplayVersion'), '90.1')
+  assert.equal(app.value('Uninstall\\BabaCom', 'UninstallString'), `"${app.exe}" --uninstall`)
+  assert.equal(app.value('Run', 'BabaCom'), '', '开机启动默认是关的')
+
+  // 开着的时候装新的：先关掉再装，登录和设置还在
+  fs.appendFileSync(path.join(app.data, 'settings.txt'), 'key=F7\n')
+  serve = { txt: signed(fresh.txt), zip: fresh.zip }
+  fs.rmSync(app.log)
+  const p = open(app)
+  await until(app, 'webview2 ready')
+  assert.equal(await open({ ...app, exe: fresh.setup }).done, 0)
+  await p.done
+  await until(app, 'webview2 ready', 2)
+  await close(app)
+  assert.equal(version(app.exe), '90.2.0.0')
+  assert.equal(app.value('Uninstall\\BabaCom', 'DisplayVersion'), '90.2')
+  assert.match(fs.readFileSync(path.join(app.data, 'settings.txt'), 'utf8'), /^key=F7/m)
+
+  fs.writeFileSync(path.join(app.dir, '我的.txt'), '')
+  assert.equal(await open(app, '--uninstall').done, 0)
+  assert.deepEqual(fs.readdirSync(app.dir), ['我的.txt'], '只删我们放的')
+  for (const link of app.links) assert.ok(!fs.existsSync(link))
+  assert.equal(app.value('Uninstall\\BabaCom', 'DisplayName'), '')
+  assert.ok(fs.existsSync(path.join(app.data, 'settings.txt')))
+  assert.equal(real(), was, '动到了真的注册表或桌面')
+})
+
+test('自己更新以后，应用列表里的版本也跟着变；开着卸载，登录一起删', { timeout: 120000 }, async () => {
+  serve = { txt: signed(fresh.txt), zip: fresh.zip }
+  const app = places('更新')
+  assert.equal(await open({ ...app, exe: old.setup }).done, 0)
+  await until(app, 'webview2 ready')
+  await close(app)
+  if (version(app.exe) !== '90.2.0.0') { const p = open(app); await until(app, 'updated 90.2'); p.say('quit'); await p.done }
+  const seen = app.text().split('navigation').length, p = open(app)
+  await until(app, 'navigation', seen)
+  assert.equal(app.value('Uninstall\\BabaCom', 'DisplayVersion'), '90.2')
+  assert.equal(await open(app, '--uninstall', '--wipe').done, 0)
+  await p.done
+  assert.ok(!fs.existsSync(app.dir), '程序文件夹还在')
+  assert.ok(!fs.existsSync(app.data), '登录还在')
+})
+
+test('不是装的，不给卸载', { timeout: 60000 }, async () => {
+  const app = install(), was = files(app)
+  assert.equal(await open(app, '--uninstall', '--wipe').done, 1)
+  assert.deepEqual(files(app), was)
+  assert.ok(fs.existsSync(path.join(app.data, 'settings.txt')))
+})
+
+test('开机启动：菜单里开关，任务管理器关掉的也认；装的时候改到新地方', { timeout: 120000 }, async () => {
+  serve = { txt: signed(old.txt), zip: old.zip }
+  const zip = install(), app = { ...places('data' + count), log: zip.log, text: zip.text }, off = 'Explorer\\StartupApproved\\Run'
+  const p = open(zip)
+  await until(app, 'webview2 ready')
+  p.say('boot')
+  await until(app, 'boot True')
+  assert.equal(app.value('Run', 'BabaCom'), `"${zip.exe}" --hidden`)
+  app.put(off, 'BabaCom', '3,0,0,0,0,0,0,0,0,0,0,0') // 任务管理器里点“禁用”，Windows 写的就是这个
+  p.say('quit')
+  await p.done
+  const q = open(zip)
+  await until(app, 'webview2 ready', 2)
+  q.say('boot')
+  await until(app, 'boot True', 2) // 本来是关的，点一下就开
+  assert.equal(app.value(off, 'BabaCom'), '')
+  assert.equal(await open({ ...zip, exe: old.setup }).done, 0) // 压缩包版还开着，装的时候会关掉它
+  await q.done
+  await until(app, 'webview2 ready', 3)
+  await close(app)
+  assert.equal(app.value('Run', 'BabaCom'), `"${app.exe}" --hidden`)
+  const r = open(app)
+  await until(app, 'webview2 ready', 4)
+  r.say('boot')
+  await until(app, 'boot False')
+  assert.equal(app.value('Run', 'BabaCom'), '')
+  r.say('quit')
+  await r.done
+})
+
+test('开机启动时不露面，没网就自己再试，连上后照常；再打开才出窗口', { timeout: 90000 }, async t => {
+  t.after(() => { down = false; html = '<title>t</title>' })
+  serve = { txt: signed(old.txt), zip: old.zip }
+  html = '<script>if (document.hidden) navigator.setAppBadge(7)</script>'
+  down = true
+  const app = install(), p = open(app, '--hidden')
+  await until(app, 'navigation False')
+  const visible = () => ps(`Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int p);'
+    $h=[IntPtr]::Zero; $n=0; while(($h=[W.U]::FindWindowEx([IntPtr]::Zero,$h,[NullString]::Value,'BabaCom')) -ne [IntPtr]::Zero){ $o=0; [void][W.U]::GetWindowThreadProcessId($h,[ref]$o); if($o -eq ${p.pid} -and [W.U]::IsWindowVisible($h)){$n++} } $n`)
+  assert.equal(visible(), '0')
+  down = false
+  await until(app, 'retry')
+  await until(app, 'navigation True')
+  await until(app, 'unread 7') // 网页知道自己没露面
+  assert.equal(await open(app, '--hidden').done, 0) // 又自动来一次，不该把窗口叫出来
+  await sleep(500)
+  assert.doesNotMatch(app.text(), /open window/)
+  assert.equal(await open(app).done, 0)
+  await until(app, 'open window')
+  await sleep(300)
+  assert.equal(visible(), '1')
+  assert.equal(app.text().split('webview2 ready').length, 2, '露面时不该再开始一次')
+  p.say('close')
+  await until(app, 'hidden')
+  p.say('quit')
+  await p.done
+})
+
+test('未读：有数字、只有点、读完就没，换一页也清掉', { timeout: 60000 }, async t => {
+  t.after(() => { html = '<title>t</title>' })
+  serve = { txt: signed(old.txt), zip: old.zip }
+  html = `<script>const n = navigator; if (location.hash) n.setAppBadge(5); else { n.setAppBadge(3); setTimeout(() => n.setAppBadge(), 300); setTimeout(() => n.clearAppBadge(), 600); setTimeout(() => n.setAppBadge(120), 900)
+    setTimeout(() => { location.href = '/two' }, 1200) }; if (location.pathname === '/two') { stop() }</script>`
+  const app = install(), p = open(app)
+  await until(app, 'unread 120')
+  await until(app, 'unread 0', 2)
+  assert.deepEqual(app.text().match(/unread -?\d+/g).slice(0, 5), ['unread 3', 'unread -1', 'unread 0', 'unread 120', 'unread 0'])
+  assert.doesNotMatch(app.text(), /badge failed/)
   p.say('quit')
   await p.done
 })

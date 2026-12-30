@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const at = path => new URL(path, new URL('easy/', import.meta.url))
 const read = path => fs.readFileSync(at(path), 'utf8')
-const later = /\/(BabaCom\.(zip|apk))$/ // 不入仓，发版时才上传
+const later = /\/BabaCom(-Setup\.exe|\.zip|\.apk)$/ // 不入仓，发版时才上传
 
 for (const page of ['download', 'windows', 'android']) test(`${page} 页里的相对链接都有文件`, () => {
   for (const [, link] of read(`${page}/index.html`).matchAll(/(?:href|src)="([^"/#:][^":]*)"/g)) {
@@ -19,7 +19,7 @@ test('四种设备各有一块，下载链接指向两个安装包', () => {
     assert.ok(html.includes(`<li id="${id}">`), id)
     assert.ok(js.includes(`'${id}'`), id)
   }
-  for (const file of ['../windows/BabaCom.zip', '../android/BabaCom.apk']) assert.ok(html.includes(`href="${file}" download`), file)
+  for (const file of ['../windows/BabaCom-Setup.exe', '../android/BabaCom.apk']) assert.ok(html.includes(`href="${file}" download`), file)
 })
 
 test('设置、侧栏和登录页都通到下载页', () => {

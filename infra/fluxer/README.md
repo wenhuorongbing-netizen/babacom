@@ -88,7 +88,7 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `1
 
 1. 先照[退掉一次更新](#退掉一次更新)备份，留一份旧文件。
 2. 新机器，或者第一次装打扮和小程序，先建两个目录：`install -d -m 700 -o 101 -g 101 looks apps-data`。它们要归 101（容器里的用户），否则谁都存不了。
-3. 没取过 A Dark Room 的游戏文件，先[取一次](docs/apps.md#a-dark-room)，Windows 壳的 zip [照它的说明](../apps/windows/README.md#发新版)放好。
+3. 没取过 A Dark Room 的游戏文件，先[取一次](docs/apps.md#a-dark-room)，Windows 壳的 zip 和安装程序[照它的说明](../apps/windows/README.md#发新版)放好。
 4. 按顺序传，改了什么传什么：
 
    | 改了 | 传完做什么 |

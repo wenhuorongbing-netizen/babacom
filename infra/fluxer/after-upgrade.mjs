@@ -38,7 +38,7 @@ for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/download
 }
 const release = fs.readFileSync(new URL('easy/windows.txt', import.meta.url), 'utf8')
 say((await get('/easy/windows.txt')).body.toString() === release, '/easy/windows.txt 和仓库里的一样')
-say(createHash('sha256').update((await get('/easy/windows/BabaCom.zip')).body).digest('hex') === release.split('\n')[2], 'Windows 壳的 zip 就是本机构建的那一份')
+for (const [file, line] of [['BabaCom.zip', 2], ['BabaCom-Setup.exe', 5]]) say(createHash('sha256').update((await get('/easy/windows/' + file)).body).digest('hex') === release.split('\n')[line], `Windows 壳的 ${file} 就是本机构建的那一份`)
 const phone = fs.readFileSync(new URL('easy/android.txt', import.meta.url), 'utf8')
 say((await get('/easy/android.txt')).body.toString() === phone, '/easy/android.txt 和仓库里的一样')
 if (phone.split('\n')[1]) {
@@ -185,6 +185,7 @@ for (const name of ['fluxer-app-storage', 'VoiceSettings', '__mps__', 'voiceProc
 say(/"fluxer-app-storage"[^{}]{0,200}"entries"/.test(js), '强力降噪用到的 entries，Fluxer 存设置的那张表')
 // Windows 壳通话时替人按这两个默认键
 for (const [what, key] of [['mute', 'm'], ['deafen', 'd']]) say(new RegExp(`action:"voice_toggle_${what}",label:[^{}]*combo:\\{key:"${key}",ctrlOrMeta:!0,shift:!0,`).test(js), `Windows 壳用到的 Ctrl+Shift+${key.toUpperCase()}`)
+for (const name of ['navigator.setAppBadge', 'navigator.clearAppBadge']) say(js.includes(name), `Windows 壳画未读数用到的 ${name}`)
 say(used.size > 0 && !lost.length, `data-flx ${used.size - lost.length}/${used.size}`)
 
 console.log(bad ? `${bad} 处有问题` : '全部正常')

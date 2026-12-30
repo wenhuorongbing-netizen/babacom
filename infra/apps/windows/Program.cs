@@ -29,11 +29,15 @@ static class Program
     {
         SetProcessDPIAware();
         Application.EnableVisualStyles();
+        Place.Init(args);
+        var pack = Assembly.GetExecutingAssembly().GetManifestResourceStream("BabaCom.zip");
+        if (pack != null) return Setup.Install(pack, args);
+        if (Array.IndexOf(args, "--uninstall") >= 0) return Setup.Remove(args);
         // 直接在压缩包里双击，Windows 只拿出这一个文件，旁边的 DLL 都不在。
         string here = Path.GetDirectoryName(Application.ExecutablePath);
         if (new[] { "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll" }.All(f => File.Exists(Path.Combine(here, f)))) return Run(args);
         const string say = "BabaCom 旁边少了几个文件，打不开。\n\n右键点下载的 BabaCom.zip，选“全部解压缩”，再打开解压出来的 BabaCom。里面的文件要留在一起。";
-        if (Array.IndexOf(args, "--test") >= 0) Console.Error.WriteLine(say);
+        if (Place.Test) Console.Error.WriteLine(say);
         else MessageBox.Show(say, "BabaCom");
         return 1;
     }
@@ -50,12 +54,15 @@ static class Program
             catch (ArgumentException) { } // 已经退了
             args = args.Take(old).Concat(args.Skip(old + 2)).ToArray();
         }
-        var form = new Shell(args);
+        bool hidden = Array.IndexOf(args, "--hidden") >= 0;
+        args = args.Where(a => a != "--hidden").ToArray(); // 换成新版是人点的，那时要看得见窗口
+        var form = new Shell(args, hidden);
         // 一个数据目录只开一个。已经开着就叫它出来，自己退掉。
         bool first;
-        var wake = new EventWaitHandle(false, EventResetMode.AutoReset, "BabaCom " + form.DataDir.ToLowerInvariant().Replace('\\', '/'), out first);
+        var wake = new EventWaitHandle(false, EventResetMode.AutoReset, Place.Instance, out first);
         if (!first)
         {
+            if (hidden) return 0; // 开机时自动来的，不用叫出窗口
             AllowSetForegroundWindow(-1);
             wake.Set();
             return 0;
@@ -63,11 +70,7 @@ static class Program
         form.WakeOn(wake);
         Application.Run(form);
         Monitor.Enter(Updater.Swap); // 正在换文件就等它换完。不放开，免得退出的时候又开始换
-        if (form.Restart)
-        {
-            string again = string.Concat(args.Select(a => "\"" + a + "\" "));
-            Process.Start(new ProcessStartInfo(Application.ExecutablePath, again + "--after " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
-        }
+        if (form.Restart) Place.Start(Application.ExecutablePath, args.Concat(new[] { "--after", Process.GetCurrentProcess().Id.ToString() }));
         return form.ExitCode;
     }
 
@@ -192,11 +195,10 @@ static class Updater
 // 测试时的窗口放在屏幕外，不抢前台。
 class Window : Form
 {
-    protected readonly bool test;
+    protected readonly bool test = Place.Test;
 
-    protected Window(bool test)
+    protected Window()
     {
-        this.test = test;
         Text = "BabaCom";
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         if (test) { StartPosition = FormStartPosition.Manual; Location = new Point(-20000, -20000); }
@@ -219,7 +221,7 @@ sealed class Popup : Window
 {
     public readonly WebView2 View = new WebView2 { Dock = DockStyle.Fill };
 
-    public Popup(bool test, CoreWebView2WindowFeatures want) : base(test)
+    public Popup(CoreWebView2WindowFeatures want)
     {
         ClientSize = want.HasSize ? new Size((int)want.Width, (int)want.Height) : new Size(960, 600);
         Controls.Add(View);
@@ -251,6 +253,10 @@ sealed class Shell : Window
     const now = !!window._mediaEngineFacade?.channelId
     if (now !== talking) chrome.webview.postMessage((talking = now) ? 'call' : 'idle')
   }, 1000)
+  // 未读数。网页本来就用浏览器的这两个公开接口报给系统，这里接过来画在任务栏图标上。没给数字就是只有一个点。
+  const badge = n => { chrome.webview.postMessage('badge ' + n); return Promise.resolve() }
+  navigator.setAppBadge = n => badge(n === undefined ? -1 : n)
+  navigator.clearAppBadge = () => badge(0)
   // 藏掉“按住说话要网页有焦点”和“下载桌面应用”，在壳里都不对。升级 Fluxer 后，infra/fluxer/after-upgrade.mjs 会查这些名字还在不在。
   const css = new CSSStyleSheet(), ptt = `[data-flx='app.confirm-modal.modal-root']:has([data-flx='user.voice-tab.set-push-to-talk-enabled.p'])`
   css.replaceSync(`
@@ -271,6 +277,10 @@ sealed class Shell : Window
     const int HotkeyId = 1, MuteId = 2, DeafId = 3;
     const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_SHIFT = 4, MOD_NOREPEAT = 0x4000;
 
+    static readonly int TaskbarButtonCreated = RegisterWindowMessage("TaskbarButtonCreated");
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int RegisterWindowMessage(string name);
     [DllImport("user32.dll", SetLastError = true)]
     static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
     [DllImport("user32.dll")]
@@ -297,27 +307,27 @@ sealed class Shell : Window
 
     readonly WebView2 view = new WebView2 { Dock = DockStyle.Fill };
     readonly NotifyIcon tray = new NotifyIcon();
-    readonly ToolStripMenuItem keyItem = new ToolStripMenuItem(), callItem = new ToolStripMenuItem();
-    readonly System.Windows.Forms.Timer releasePoll = new System.Windows.Forms.Timer(), updatePoll = new System.Windows.Forms.Timer();
+    readonly ToolStripMenuItem keyItem = new ToolStripMenuItem(), callItem = new ToolStripMenuItem(), bootItem = new ToolStripMenuItem("开机启动");
+    readonly System.Windows.Forms.Timer releasePoll = new System.Windows.Forms.Timer(), updatePoll = new System.Windows.Forms.Timer(), retry = new System.Windows.Forms.Timer();
     readonly Uri home;
     readonly string browserArgs, logFile;
-    public readonly string DataDir;
     readonly Dictionary<string, string> settings = new Dictionary<string, string>();
     Keys key = Keys.F8;
-    bool held, testHeld, quitting, inCall;
+    bool held, testHeld, quitting, inCall, begun, hidden;
+    int unread;
+    EventWaitHandle wake;
     Action tipClick; // 点了最近弹出的那条提示要做什么
     public int ExitCode;
     public bool Restart;
     Version have = Assembly.GetExecutingAssembly().GetName().Version; // 硬盘上的是哪一版。换好了还没重启时，比正在跑的新
     ToolStripMenuItem updateItem;
 
-    public Shell(string[] args) : base(Array.IndexOf(args, "--test") >= 0)
+    public Shell(string[] args, bool hidden)
     {
-        home = new Uri(Arg(args, "--url", "https://app.beidi.games/"));
-        DataDir = Path.GetFullPath(Arg(args, "--data", Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BabaCom")));
-        browserArgs = Arg(args, "--browser-args", "");
-        logFile = Arg(args, "--log", null);
+        this.hidden = hidden;
+        home = new Uri(Place.Arg(args, "--url", "https://app.beidi.games/"));
+        browserArgs = Place.Arg(args, "--browser-args", "");
+        logFile = Place.Arg(args, "--log", null);
         LoadSettings();
 
         PlaceWindow();
@@ -331,11 +341,19 @@ sealed class Shell : Window
             CallKeys(inCall);
         };
         CallKeys(false);
+        bootItem.Click += delegate
+        {
+            try { Autostart.Set(!Autostart.On); }
+            catch (Exception ex) { Log("autostart failed: " + ex.Message); Tip(Text, "没改成，这台电脑不让改开机启动。", OpenWindow); }
+            bootItem.Checked = Autostart.On;
+        };
         tray.ContextMenuStrip = new ContextMenuStrip();
         tray.ContextMenuStrip.Items.Add("打开", null, delegate { OpenWindow(); });
         tray.ContextMenuStrip.Items.Add(keyItem);
         tray.ContextMenuStrip.Items.Add(callItem);
+        tray.ContextMenuStrip.Items.Add(bootItem);
         tray.ContextMenuStrip.Items.Add("退出", null, delegate { Quit(); });
+        tray.ContextMenuStrip.Opening += delegate { bootItem.Checked = Autostart.On; }; // 任务管理器里也能关
         tray.BalloonTipClicked += delegate { ClickTip(); };
         tray.MouseClick += (s, a) => { if (a.Button == MouseButtons.Left) OpenWindow(); };
         tray.Icon = Icon;
@@ -343,15 +361,38 @@ sealed class Shell : Window
 
         releasePoll.Interval = 15;
         releasePoll.Tick += delegate { if (!IsHeld()) Forward(false); };
-        Load += OnLoad;
+        retry.Interval = 10000;
+        retry.Tick += delegate { retry.Stop(); Log("retry"); view.CoreWebView2.Reload(); };
+        if (hidden) view.Visible = false; // 网页才知道自己没露面，来消息会发通知
+        Load += delegate { Begin(); };
     }
 
-    async void OnLoad(object sender, EventArgs e)
+    // 开机启动时不露面，只待在托盘里。没露过面就不会有 Load，所以在这里开始。
+    protected override void SetVisibleCore(bool value)
     {
+        if (hidden)
+        {
+            hidden = value = false;
+            GC.KeepAlive(Handle);
+            GC.KeepAlive(view.Handle); // 读一下就建好了。藏着的控件不会自己建，WebView2 就一直等
+            Begin();
+        }
+        base.SetVisibleCore(value);
+    }
+
+    async void Begin()
+    {
+        if (begun) return;
+        begun = true;
+        ThreadPool.RegisterWaitForSingleObject(wake, delegate
+        {
+            try { BeginInvoke((Action)OpenWindow); }
+            catch (InvalidOperationException) { } // 窗口已经关了，正等着换完文件退出
+        }, null, -1, false);
         tray.Visible = !test;
         try
         {
-            var env = await CoreWebView2Environment.CreateAsync(null, DataDir, new CoreWebView2EnvironmentOptions(browserArgs));
+            var env = await CoreWebView2Environment.CreateAsync(null, Place.Data, new CoreWebView2EnvironmentOptions(browserArgs));
             await view.EnsureCoreWebView2Async(env);
             await view.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(PageScript.Replace("HOME", home.GetLeftPart(UriPartial.Authority)));
         }
@@ -377,11 +418,21 @@ sealed class Shell : Window
             Tip(n.Title, n.Body, delegate { OpenWindow(); n.ReportClicked(); });
             n.ReportShown();
         };
-        view.CoreWebView2.WebMessageReceived += (s, a) => { if (IsHome(a.Source)) CallKeys(a.TryGetWebMessageAsString() == "call"); };
-        view.CoreWebView2.ContentLoading += delegate { CallKeys(false); }; // 换了一页，通话也没了
+        view.CoreWebView2.WebMessageReceived += (s, a) =>
+        {
+            if (!IsHome(a.Source)) return;
+            string text = a.TryGetWebMessageAsString();
+            int n;
+            if (!text.StartsWith("badge ")) CallKeys(text == "call");
+            else if (int.TryParse(text.Substring(6), out n)) Unread(Math.Max(n, -1));
+        };
+        view.CoreWebView2.ContentLoading += delegate { CallKeys(false); Unread(0); }; // 换了一页，通话也没了，未读等新的一页再报
+        view.CoreWebView2.NavigationStarting += delegate { retry.Stop(); };
         view.CoreWebView2.NavigationCompleted += (s, a) =>
         {
             Log("navigation " + a.IsSuccess + " " + a.WebErrorStatus);
+            // 刚开机时常常还没连上网，服务器也可能正在重启。隔一会儿再试，不用人来点。
+            if (!a.IsSuccess && a.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled && (a.HttpStatusCode == 0 || a.HttpStatusCode >= 500) && IsHome(view.CoreWebView2.Source)) retry.Start();
         };
         if (test)
         {
@@ -392,6 +443,7 @@ sealed class Shell : Window
 
         Register(key);
         Updater.Clean();
+        Setup.Refresh();
         CheckUpdate();
         updatePoll.Interval = 6 * 60 * 60 * 1000; // 朋友常常几天不关
         updatePoll.Tick += delegate { CheckUpdate(); };
@@ -401,17 +453,20 @@ sealed class Shell : Window
 
     // ---- 窗口和托盘 ----
 
-    public void WakeOn(EventWaitHandle wake)
+    public void WakeOn(EventWaitHandle wake) { this.wake = wake; }
+
+    // 任务栏图标上写数字。窗口收到托盘里就没有任务栏图标了，所以托盘图标上也加一个点。
+    void Unread(int count)
     {
-        Load += delegate
-        {
-            ThreadPool.RegisterWaitForSingleObject(wake, delegate
-            {
-                try { BeginInvoke((Action)OpenWindow); }
-                catch (InvalidOperationException) { } // 窗口已经关了，正等着换完文件退出
-            }, null, -1, false);
-        };
+        if (count == unread) return;
+        unread = count;
+        Log("unread " + count);
+        tray.Text = Text + (count == 0 ? "" : count < 0 ? "，有未读" : "，" + count + " 条未读");
+        try { Badge.Tray(tray, Icon, count); Overlay(); }
+        catch (Exception ex) { Log("badge failed: " + ex.Message); } // 画不出来不要紧，网页里照样看得到
     }
+
+    void Overlay() { Badge.Overlay(Handle, unread, tray.Text); }
 
     void OpenWindow()
     {
@@ -580,7 +635,7 @@ sealed class Shell : Window
             if (!IsHome(a.Uri) && a.Uri != "about:blank" && !a.Uri.StartsWith("blob:")) { OpenOutside(a.Uri); return; }
             using (a.GetDeferral())
             {
-                var pop = new Popup(test, a.WindowFeatures);
+                var pop = new Popup(a.WindowFeatures);
                 pop.Show();
                 await pop.View.EnsureCoreWebView2Async(core.Environment);
                 Guard(pop.View.CoreWebView2, pop);
@@ -704,6 +759,10 @@ sealed class Shell : Window
             else if (!held) Forward(true);
         }
         base.WndProc(ref m);
+        // 任务栏图标是新的，上面的数字要重画：窗口从托盘回来，或者资源管理器重启过。
+        if (m.Msg == TaskbarButtonCreated && unread != 0)
+            try { Overlay(); }
+            catch (Exception ex) { Log("badge failed: " + ex.Message); }
     }
 
     bool IsHeld()
@@ -739,7 +798,7 @@ sealed class Shell : Window
 
     // ---- 设置，一行一个“名字=值” ----
 
-    string SettingsFile { get { return Path.Combine(DataDir, "settings.txt"); } }
+    string SettingsFile { get { return Path.Combine(Place.Data, "settings.txt"); } }
 
     void LoadSettings()
     {
@@ -758,7 +817,7 @@ sealed class Shell : Window
 
     void SaveSettings()
     {
-        Directory.CreateDirectory(DataDir);
+        Directory.CreateDirectory(Place.Data);
         File.WriteAllLines(SettingsFile, settings.Select(s => s.Key + "=" + s.Value));
     }
 
@@ -780,6 +839,7 @@ sealed class Shell : Window
             case "mute": TestHotkey(MuteId); break;
             case "deaf": TestHotkey(DeafId); break;
             case "callkeys": callItem.PerformClick(); break;
+            case "boot": bootItem.PerformClick(); Log("boot " + bootItem.Checked); break;
             case "up": testHeld = false; break;
             case "close": Close(); break;
             case "open": OpenWindow(); break;
@@ -808,11 +868,5 @@ sealed class Shell : Window
         if (logFile == null) return;
         var ms = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
         File.AppendAllText(logFile, ms.ToString("F0") + " ms  " + text + Environment.NewLine);
-    }
-
-    static string Arg(string[] args, string name, string fallback)
-    {
-        int i = Array.IndexOf(args, name);
-        return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
     }
 }
