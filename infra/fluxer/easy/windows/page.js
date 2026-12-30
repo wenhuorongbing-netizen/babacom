@@ -1,3 +1,4 @@
+import('../font.js').catch(() => {}) // 自己挑的界面字体，和聊天里一样
 // 版本、哈希和字节数只写在 ../windows.txt，壳看有没有新版本也读它。
 if (!/Windows/.test(navigator.userAgent)) {
   document.querySelector('#other').hidden = false

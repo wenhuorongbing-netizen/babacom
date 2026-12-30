@@ -1,3 +1,4 @@
+import('../font.js').catch(() => {}) // 自己挑的界面字体，和聊天里一样
 // 版本、哈希和字节数只写在 ../android.txt，壳看有没有新版本也读它。只有第一行，就是还没有能发的安装包。
 const $ = id => document.getElementById(id), get = $('get'), about = $('about'), hash = $('hash')
 const instead = text => {

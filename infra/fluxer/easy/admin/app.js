@@ -1,5 +1,6 @@
 // 管理页：把管理员常用的几件事放在一页，直接调 Fluxer 官方的管理接口。
 // 用的是你在聊天里的登录，页面里没有任何密钥。只给有全部权限的站长用，别人打开什么都读不到，这一条由服务器把关。
+import('../font.js').catch(() => {}); // 自己挑的界面字体，和聊天里一样
 const DAY = 864e5, view = $('main'), who = $('#who'), box = $('#ask'), made = $('#made'), toast = $('#toast');
 // 一次要读十几样，碰上限速就等一秒再读。改东西的不自动重来
 const admin = async (method, path, body, why, tries = 3) => {
