@@ -13,6 +13,7 @@
 | `fluxer.env.example`、`turnserver.conf.example`、`login.env.example` | 配置模板；真文件只在服务器上，权限 600 |
 | `nginx.conf.example` | 服务器共用的 nginx 里，属于我们的那一段 |
 | `easy/`、`easy.conf`、`looks-server.js` | 我们的网页，它们的 nginx 设置，“打扮”的读和存。`easy/` 里的文件谁都能下载 |
+| `fonts.mjs` | 下载大家能挑的[界面字体](docs/looks.md#字体图标和铃声)，放进 `easy/fonts/` |
 | `apps-server.js`、`apps-pack.mjs`；`login.conf`、`login-server.js` | 小程序的中继和打包；Discord 登录服务 |
 | `check.sh`、`backup-offsite.sh`、`backup-apps.sh`、`fluxer-*.service`、`fluxer-*.timer` | 每小时[检查](#检查)，每天[备份](#备份和恢复)，和它们的[定时任务](#装定时任务) |
 | `after-upgrade.mjs` | 上线或升级后在自己电脑上查一遍 |
@@ -88,7 +89,7 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `1
 
 1. 先照[退掉一次更新](#退掉一次更新)备份，留一份旧文件。
 2. 新机器，或者第一次装打扮和小程序，先建两个目录：`install -d -m 700 -o 101 -g 101 looks apps-data`。它们要归 101（容器里的用户），否则谁都存不了。
-3. 没取过 A Dark Room 的游戏文件，先[取一次](docs/apps.md#a-dark-room)，Windows 壳的 zip 和安装程序[照它的说明](../apps/windows/README.md#发新版)放好。
+3. 没取过 A Dark Room 的游戏文件，先[取一次](docs/apps.md#a-dark-room)。没取过界面字体，先执行 `node fonts.mjs`，不然挑哪款都说没取到。Windows 壳的 zip 和安装程序[照它的说明](../apps/windows/README.md#发新版)放好。
 4. 按顺序传，改了什么传什么：
 
    | 改了 | 传完做什么 |
@@ -191,7 +192,7 @@ docker compose -f compose.yaml -f compose.override.yaml up -d
 
 ### 异地备份
 
-`backup-offsite.sh` 传两个文件，传完核对大小。`….tar.zst.age` 是 Fluxer 的数据。`….config.tar.age` 是配置：两份 compose 文件、所有 `.env`、`.conf`、`.js` 和 `.sh`、`easy/`、大家选的打扮 `looks/`、共用的 `nginx.conf` 和备份密钥。不在里面的：小程序的房间和存档、`geoip/` 和定时任务。
+`backup-offsite.sh` 传两个文件，传完核对大小。`….tar.zst.age` 是 Fluxer 的数据。`….config.tar.age` 是配置：两份 compose 文件、所有 `.env`、`.conf`、`.js` 和 `.sh`、`easy/`、大家选的打扮 `looks/`、共用的 `nginx.conf` 和备份密钥。不在里面的：小程序的房间和存档、`geoip/`、定时任务和界面字体 `easy/fonts/`。
 
 用 `age` 加密，钥匙是 Jack 电脑上登录这台服务器的 SSH 公钥，**只有那台电脑上的私钥能解开**。服务器和那台电脑同时坏掉，备份就打不开了。
 
@@ -220,7 +221,7 @@ systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps 
 
 3. 改 IP：`fluxer.env` 的 `FLUXER_LIVEKIT_NODE_IP`，`turnserver.conf` 的 `listening-ip`、`relay-ip`、`external-ip`、`allowed-peer-ip`。新机器的 Docker 网关不是 `172.18.0.1` 时，`compose.override.yaml` 和 nginx 里也要改。
 4. 把 `app.beidi.games` 和 `rtc.beidi.games` 的 DNS 指到新机器，申请两张证书，照 `nginx.conf.example` 配好 nginx。解出来的 `nginx.conf` 是整台旧服务器的，只抄 `app`、`rtc` 两段和它们用到的三个 `map`：`$babacom_alpha_connection`、`$fluxer_encoding`、`$fluxer_etag`。少一个，nginx 起不来。把 `restart-coturn-on-renew.sh` 装到 `/etc/letsencrypt/renewal-hooks/deploy/`。
-5. 恢复：`docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < fluxer.tar.zst`。没有搬来 `apps-data/` 就照[上线](#上线)第 2 步建空的。最后 `up -d`。
+5. 把界面字体传回去：在仓库的 `infra/fluxer` 里执行 `node fonts.mjs`，把 `easy/fonts/` 传到新机器。再恢复：`docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < fluxer.tar.zst`。没有搬来 `apps-data/` 就照[上线](#上线)第 2 步建空的。最后 `up -d`。
 6. 备份不含搜索索引：在管理后台打开 Search Index，点 Reindex everything，否则搜不到旧消息。
 7. 用自己的账号登录，看一条旧消息和一张旧图片，再发一条新消息。都行才算恢复成功。
 8. 删掉解密出来的文件，再[装定时任务](#装定时任务)和[位置数据](docs/voice.md#位置数据)。
