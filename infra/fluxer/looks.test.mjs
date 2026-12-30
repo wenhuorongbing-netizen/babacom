@@ -205,6 +205,12 @@ test('图标只认名单里的', async () => {
   for (const v of [...EVIL, '../x', undefined, ['paper']]) assert.deepEqual(await icon(v), [])
 })
 
+test('通话格子上一直挂着的 liveKitSpeakingRing 不算在说话', () => {
+  const all = L.css(everyone, [[GUILD, fullGuild]]), any = all.split('[class*="Speaking"]').length
+  assert.ok(any > 1)
+  assert.equal(all.split('[class*="Speaking"]:where(:not([class*="SpeakingRing"]))').length, any)
+})
+
 test('没有循环动画，减少动态效果时不动', () => {
   const all = L.css(everyone, [[GUILD, fullGuild]])
   assert.deepEqual([...new Set(all.match(/animation:[^;}]*infinite[^;}]*/g))], ['animation:bb-breath .9s ease-in-out infinite alternate']) // 只有说话时的呼吸，下面查它
