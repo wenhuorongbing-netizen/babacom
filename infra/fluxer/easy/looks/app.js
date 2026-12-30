@@ -2,6 +2,7 @@
 // 选项和 Fluxer 里的样式规则在 looks.js，服务器用同一份给所有人生成样式。名字和说明在 names.js，铃声在 rings.js。
 import { badges, effects, borders, styles, fonts, icons, packs, sets, add, sheen, tint, has, chosen, clean, cleanGuild, css } from './looks.js';
 import * as names from './names.js';
+import * as face from '../font.js';
 
 const NAME = { style: 'solid', font: 'sans', a: '#e2b36a', b: '#7fc4b4' }, CARD = { a: '#c8a96e', b: '#4f6fae' }, TAG = { text: '', mark: 'star', color: '#c8a96e' };
 let look, saved, clubs = [], tab; // clubs 是我在的社区，带着它们的标签和渐变身份组。tab 是现在翻到的那套
@@ -129,9 +130,34 @@ function draw() {
 const save = () => act(async () => { const now = clean(look); await ours('mine', 'PUT', now); saved = now; });
 window.draw = draw; // wide.js 在出错和重试之后调用
 
-// ---------- 这台设备：应用图标、来电铃声 ----------
+// ---------- 这台设备：界面字体、应用图标、来电铃声 ----------
+async function lettersOf() {
+  const say = words => { $('#faces').textContent = words; }, file = $('#file');
+  const wear = async (k, own) => {
+    if (own?.size > 3e7) return say('这个文件太大了，最大 30 MB。');
+    try { await face.put(k, own); } catch (e) { return say(own && e.name !== 'QuotaExceededError' ? '这个文件用不了。要 ttf、otf、woff 或 woff2 的字体文件。' : '这个浏览器里没存上。'); }
+    if (own) $('#swap').hidden = false;
+    say(!k ? '换回原来的了。' : k === 'mine' ? '换好了。这个文件只存在这台设备上，没有上传。' : '换好了。第一次用，字会一点一点变过来。');
+    draw();
+  };
+  const sample = k => Object.assign(bold(k === 'mine' ? '自己的' : names.faces[k][0]), { className: 'sample' });
+  const own = titled('用自己手机或电脑里的字体文件', pick(() => face.read() === 'mine', () => ($('#swap').hidden ? file.click() : wear('mine')), sample('mine')));
+  own.querySelector('b').style.fontFamily = face.family('mine') + ', var(--sans)';
+  const list = face.fonts.map(k => titled(names.faces[k][1], pick(() => face.read() === k, () => wear(k), sample(k))));
+  $('#face').replaceChildren(pick(() => !face.read(), () => wear(), bold('原来的')), ...list, own);
+  // 滚到这里才下载样子，每款只下几个字
+  new IntersectionObserver(([e], eye) => {
+    if (!e.isIntersecting) return;
+    eye.disconnect();
+    face.fonts.forEach((k, i) => { face.sheet(k); list[i].firstChild.style.fontFamily = face.family(k) + ', var(--sans)'; });
+  }).observe($('#face'));
+  $('#swap').onclick = () => file.click();
+  file.onchange = () => { const [f] = file.files; file.value = ''; if (f) wear('mine', f); };
+  $('#swap').hidden = !await face.hasOwn();
+}
 const cookie = () => document.cookie.match(/(?:^|; )bb_icon=(\w+)/)?.[1];
 function device() {
+  lettersOf();
   const set = k => () => { document.cookie = `bb_icon=${k || ''}; path=/; max-age=${k ? 31536000 : 0}; secure; samesite=lax`; };
   const img = src => h('img', { src, alt: '', width: 48, height: 48 });
   $('#icon').replaceChildren(pick(() => !cookie(), set(), img('../icon.png'), bold('原来的')),

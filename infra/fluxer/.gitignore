@@ -8,6 +8,7 @@ compose.yaml
 /apps-backups/
 /easy/status.txt
 /easy/apps/adarkroom/game/
+/easy/fonts/
 login.env
 .local/
 /easy/windows/*.zip

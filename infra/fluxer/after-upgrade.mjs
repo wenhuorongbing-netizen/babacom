@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto'
 import dns from 'node:dns'
 import fs from 'node:fs'
+import * as faces from './easy/font.js'
 import { packs } from './easy/looks/looks.js'
 import { webPage } from './sound.check.mjs'
 const site = (process.argv[2] || '').replace(/\/$/, '')
@@ -20,7 +21,7 @@ const get = async path => {
   for (let attempt = 1; ; attempt++) {
     try {
       const r = await fetch(new URL(path, site), { redirect: 'manual', signal: AbortSignal.timeout(20000) })
-      return { status: r.status, type: r.headers.get('content-type') || '', body: Buffer.from(await r.arrayBuffer()) }
+      return { status: r.status, type: r.headers.get('content-type') || '', keep: /max-age=\d{7}/.test(r.headers.get('cache-control')), body: Buffer.from(await r.arrayBuffer()) }
     } catch (e) { if (attempt === 3) return { status: 0, type: String(e.cause?.code || e.message), body: Buffer.alloc(0) } }
   }
 }
@@ -32,7 +33,7 @@ const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
 const login = (await get('/login')).body
 say(['id="fluxer-boot-shell"', '#fluxer-boot-shell.fluxer-boot-auth{', `data-auth="'+`].every(s => login.includes(s)), '打开登录页时先显示的占位框还在（custom.css 往里写“正在打开”）')
-for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/download/', '/easy/windows/', '/easy/android/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/shrink.js', '/easy/noise.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
+for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/download/', '/easy/windows/', '/easy/android/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/shrink.js', '/easy/noise.js', '/easy/font.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -103,6 +104,14 @@ for (const f of fonts) {
   if (r.status !== 200 || r.body.subarray(0, 4).toString() !== 'wOF2') gone.push(f)
 }
 say(fonts.length > 0 && !gone.length, `字体 ${fonts.length - gone.length}/${fonts.length} ${gone.join(' ')}`)
+// 大家自己挑的界面字体。每款的样式要在，里面写的文件都要是字体，而且让浏览器存着，不然每次打开都要重新问几十次。
+for (const k of faces.fonts) {
+  const at = `${faces.base}${k}/`, css = await get(at + 'font.css')
+  const files = [...css.body.toString().matchAll(/url\(([^)]+)\)/g)].map(m => m[1])
+  let bad = 0
+  for (let i = 0; i < files.length; i += 10) for (const r of await Promise.all(files.slice(i, i + 10).map(f => get(at + f)))) if (r.body.subarray(0, 4).toString() !== 'wOF2') bad++
+  say(files.length > 0 && !bad && css.keep, `界面字体 ${k} ${files.length - bad}/${files.length}${css.keep ? '' : '，没让浏览器存着（nginx 里少了 /easy/fonts/ 那一段）'}`)
+}
 // 四套风格的插画，一套四张；素色里六款各一张。同样看文件头。
 const art = [...packs.flatMap(k => ['frame', 'plate', 'scene', 'front'].map(part => `${part}-${k}`)), 'plate-contour', 'plate-beam', 'effect-window', 'effect-rain', 'effect-ripple', 'effect-stars'], lostArt = []
 for (const k of art) if ((await get(`/easy/looks/art/${k}.webp`)).body.subarray(8, 12).toString() !== 'WEBP') lostArt.push(k)

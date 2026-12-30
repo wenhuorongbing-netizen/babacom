@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import * as L from './easy/looks/looks.js'
 import * as names from './easy/looks/names.js'
+import { fonts } from './easy/font.js'
 
 const disk = new Map()
 globalThis.fakeFs = {
@@ -267,6 +268,7 @@ test('每一款都有名字和一句说明，没有两款说得一样', () => {
     assert.equal(new Set(Object.values(names[k]).map(([, note]) => note)).size, Object.keys(L[k]).length, k)
   }
   assert.deepEqual(Object.keys(names.icons), L.icons)
+  assert.deepEqual(Object.keys(names.faces), fonts)
   // 这几张表在普通脚本里，import 不了，只把那一段对象取出来
   const keys = (path, name) => Object.keys(Function(`return {${file(path).match(new RegExp(`const ${name} = \\{([^]*?)\\n\\};`))[1]}}`)())
   for (const [path, name] of [['style/parts.js', 'frameNames'], ['style/voice.js', 'frames']]) assert.deepEqual(keys(path, name), Object.keys(L.frames), path)
