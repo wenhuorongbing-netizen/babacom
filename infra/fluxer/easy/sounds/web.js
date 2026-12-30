@@ -53,7 +53,7 @@
 
   // 官方那段代码的指纹。模块编号和压缩出来的短名字不算，别的改了一点都对不上，那就什么都不做。
   // 对不上时 after-upgrade.mjs 会报出新数字。先看官方改了什么，确认意思没变，再改这里和 sound.official.js。
-  const MARK = 2079957554
+  const MARK = 3188915800
   const print = code => {
     const names = new Map()
     const plain = code.slice(code.indexOf('(')).replace(/(\w\()\d+\)/g, '$1#)')
