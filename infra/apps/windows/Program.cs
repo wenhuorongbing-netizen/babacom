@@ -315,6 +315,7 @@ sealed class Shell : Window
     Keys key = Keys.F8;
     bool held, testHeld, quitting, inCall, begun, hidden;
     int unread;
+    ulong loaded; // 最近一次真的换了页面的那次打开
     EventWaitHandle wake;
     Action tipClick; // 点了最近弹出的那条提示要做什么
     public int ExitCode;
@@ -361,7 +362,7 @@ sealed class Shell : Window
 
         releasePoll.Interval = 15;
         releasePoll.Tick += delegate { if (!IsHeld()) Forward(false); };
-        retry.Interval = 10000;
+        retry.Interval = test ? 3000 : 10000;
         retry.Tick += delegate { retry.Stop(); Log("retry"); view.CoreWebView2.Reload(); };
         if (hidden) view.Visible = false; // 网页才知道自己没露面，来消息会发通知
         Load += delegate { Begin(); };
@@ -426,13 +427,14 @@ sealed class Shell : Window
             if (!text.StartsWith("badge ")) CallKeys(text == "call");
             else if (int.TryParse(text.Substring(6), out n)) Unread(Math.Max(n, -1));
         };
-        view.CoreWebView2.ContentLoading += delegate { CallKeys(false); Unread(0); }; // 换了一页，通话也没了，未读等新的一页再报
+        view.CoreWebView2.ContentLoading += (s, a) => { loaded = a.NavigationId; CallKeys(false); Unread(0); }; // 换了一页，通话也没了，未读等新的一页再报
         view.CoreWebView2.NavigationStarting += delegate { retry.Stop(); };
         view.CoreWebView2.NavigationCompleted += (s, a) =>
         {
             Log("navigation " + a.IsSuccess + " " + a.WebErrorStatus);
             // 刚开机时常常还没连上网，服务器也可能正在重启。隔一会儿再试，不用人来点。
-            if (!a.IsSuccess && a.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled && (a.HttpStatusCode == 0 || a.HttpStatusCode >= 500) && IsHome(view.CoreWebView2.Source)) retry.Start();
+            // 点了下载也算“没打开”，但原来那一页还在，不能刷新它。
+            if (!a.IsSuccess && loaded == a.NavigationId && a.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled && (a.HttpStatusCode == 0 || a.HttpStatusCode >= 500) && IsHome(view.CoreWebView2.Source)) retry.Start();
         };
         if (test)
         {
@@ -445,9 +447,7 @@ sealed class Shell : Window
         Updater.Clean();
         Setup.Refresh();
         CheckUpdate();
-        updatePoll.Interval = 6 * 60 * 60 * 1000; // 朋友常常几天不关
         updatePoll.Tick += delegate { CheckUpdate(); };
-        updatePoll.Start();
         view.CoreWebView2.Navigate(home.AbsoluteUri);
     }
 
@@ -501,6 +501,7 @@ sealed class Shell : Window
         {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             string text = await Task.Run(delegate { using (var web = new WebClient()) return web.DownloadString(new Uri(home, "/easy/windows.txt")); });
+            CheckAgain(6 * 60 * 60); // 朋友常常几天不关
             string[] line = text.Split('\n').Select(s => s.Trim()).ToArray();
             Version latest;
             Uri page;
@@ -520,7 +521,17 @@ sealed class Shell : Window
             else if (Uri.TryCreate(line[1], UriKind.Absolute, out page) && (page.Scheme == "https" || page.Scheme == "http"))
                 Offer("下载新版本 " + latest, "有新版本 " + latest + "，点这里去下载。", delegate { OpenOutside(page.AbsoluteUri); });
         }
-        catch (Exception ex) { Log("update check failed: " + ex.Message); }
+        catch (Exception ex)
+        {
+            Log("update check failed: " + ex.Message);
+            CheckAgain(test ? 5 : 60); // 刚开机常常还没连上网
+        }
+    }
+
+    void CheckAgain(int seconds)
+    {
+        updatePoll.Interval = seconds * 1000;
+        updatePoll.Start();
     }
 
     // 托盘菜单最上面的一项。同一句话只弹一次，过几小时再查到也不重复。

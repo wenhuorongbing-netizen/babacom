@@ -31,9 +31,10 @@ before(async () => {
   fresh = build('90.2')
   site = http.createServer((q, a) => {
     asked.push(q.url)
+    if (down) return q.socket.destroy()
+    if (q.url === '/204') return a.writeHead(204).end()
     if (q.url === '/easy/windows.txt') return a.end(serve.txt.join('\n') + '\n')
     if (q.url === '/easy/windows/BabaCom.zip') return a.end(serve.zip)
-    if (down) return q.socket.destroy()
     a.setHeader('content-type', 'text/html')
     a.end(html)
   }).listen(0, '127.0.0.1')
@@ -218,6 +219,7 @@ test('双击就装好：文件、两个快捷方式、应用列表都有，再�
   fs.writeFileSync(path.join(app.dir, '我的.txt'), '')
   assert.equal(await open(app, '--uninstall').done, 0)
   assert.deepEqual(fs.readdirSync(app.dir), ['我的.txt'], '只删我们放的')
+  assert.ok(fs.readdirSync(path.join(work, 'Temp')).some(f => f.endsWith('.old')), '要挪到同一个盘，不能用 TEMP')
   for (const link of app.links) assert.ok(!fs.existsSync(link))
   assert.equal(app.value('Uninstall\\BabaCom', 'DisplayName'), '')
   assert.ok(fs.existsSync(path.join(app.data, 'settings.txt')))
@@ -238,6 +240,25 @@ test('自己更新以后，应用列表里的版本也跟着变；开着卸载�
   await p.done
   assert.ok(!fs.existsSync(app.dir), '程序文件夹还在')
   assert.ok(!fs.existsSync(app.data), '登录还在')
+})
+
+test('装好的程序被拦下打不开：说没装好，不崩溃', { timeout: 60000 }, async () => {
+  const app = places('拦下')
+  fs.mkdirSync(app.dir, { recursive: true })
+  execFileSync('C:/Windows/System32/icacls.exe', [app.dir, '/deny', '*S-1-1-0:(OI)(IO)(X)'], { stdio: 'ignore' })
+  assert.equal(await open({ ...app, exe: old.setup }).done, 1)
+})
+
+test('点了没有换页的链接（比如下载），不刷新原来那一页', { timeout: 60000 }, async t => {
+  t.after(() => { html = '<title>t</title>' })
+  serve = { txt: signed(old.txt), zip: old.zip }
+  html = "<script>setTimeout(() => { location.href = '/204' }, 300)</script>"
+  const app = install(), p = open(app)
+  await until(app, 'navigation False')
+  await sleep(4000)
+  assert.doesNotMatch(app.text(), /retry/)
+  p.say('quit')
+  await p.done
 })
 
 test('不是装的，不给卸载', { timeout: 60000 }, async () => {
@@ -287,10 +308,14 @@ test('开机启动时不露面，没网就自己再试，连上后照常；再�
   const visible = () => ps(`Add-Type -Name U -Namespace W -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr p, IntPtr a, string c, string t); [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr h, out int p);'
     $h=[IntPtr]::Zero; $n=0; while(($h=[W.U]::FindWindowEx([IntPtr]::Zero,$h,[NullString]::Value,'BabaCom')) -ne [IntPtr]::Zero){ $o=0; [void][W.U]::GetWindowThreadProcessId($h,[ref]$o); if($o -eq ${p.pid} -and [W.U]::IsWindowVisible($h)){$n++} } $n`)
   assert.equal(visible(), '0')
+  await until(app, 'update check failed')
+  asked = []
   down = false
   await until(app, 'retry')
   await until(app, 'navigation True')
   await until(app, 'unread 7') // 网页知道自己没露面
+  for (let i = 0; i < 80 && !asked.includes('/easy/windows.txt'); i++) await sleep(100)
+  assert.ok(asked.includes('/easy/windows.txt'), '连上网以后没有再查新版')
   assert.equal(await open(app, '--hidden').done, 0) // 又自动来一次，不该把窗口叫出来
   await sleep(500)
   assert.doesNotMatch(app.text(), /open window/)

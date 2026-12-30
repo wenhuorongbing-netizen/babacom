@@ -83,6 +83,7 @@ static class Setup
                     Stamp(key);
                 }
                 Autostart.MoveTo(Place.Exe);
+                Place.Start(Place.Exe, args); // 可能被杀毒软件拦下
             }
             catch (Exception ex)
             {
@@ -90,7 +91,6 @@ static class Setup
                 return 1;
             }
         }
-        Place.Start(Place.Exe, args);
         return 0;
     }
 
@@ -125,14 +125,16 @@ static class Setup
         try
         {
             if (!CloseApp(null)) return 1;
-            Environment.CurrentDirectory = Path.GetTempPath(); // 待在里面，文件夹就删不掉
+            // 临时文件夹可能被改到别的盘，那样挪不过去，所以不问系统，用同一个盘上原来的那个。
+            string temp = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Place.Data), "Temp")).FullName;
+            Environment.CurrentDirectory = temp; // 待在里面，文件夹就删不掉
             foreach (string name in Files) Retry(delegate { File.Delete(Path.Combine(Place.Home, name)); });
             string work = Path.Combine(Place.Home, ".babacom-update");
             Retry(delegate { if (Directory.Exists(work)) Directory.Delete(work, true); });
             foreach (string file in Place.Shortcuts) if (File.Exists(file)) File.Delete(file);
             Autostart.Set(false);
             // 正在跑的程序删不掉自己，但可以挪走。挪到临时文件夹，由 Windows 以后清理。
-            Retry(delegate { File.Move(Application.ExecutablePath, Path.Combine(Path.GetTempPath(), "BabaCom-" + Guid.NewGuid().ToString("N") + ".old")); });
+            Retry(delegate { File.Move(Application.ExecutablePath, Path.Combine(temp, "BabaCom-" + Guid.NewGuid().ToString("N") + ".old")); });
             Registry.CurrentUser.DeleteSubKeyTree(Place.Reg + Uninstall, false);
             try { Directory.Delete(Place.Home); }
             catch (IOException) { } // 里面还有别人放的东西
@@ -203,7 +205,8 @@ static class Setup
     static bool Alive()
     {
         EventWaitHandle it;
-        if (!EventWaitHandle.TryOpenExisting(Place.Instance, out it)) return false;
+        try { if (!EventWaitHandle.TryOpenExisting(Place.Instance, out it)) return false; }
+        catch (UnauthorizedAccessException) { return true; } // 它是以管理员身份开的
         it.Dispose();
         return true;
     }
