@@ -3,7 +3,7 @@
    The colours are those of ../easy/style/tokens.css. */
 
 /* ---- Sign-in pages ---- */
-/* The dark colours of /easy/ on one flat sheet. Fluxer draws these pages dark for everyone. */
+/* The dark colours of /easy/ on one flat sheet */
 html.auth-page {
 	--background-secondary: #090a0c;
 	--form-surface-background: #17191e;
@@ -87,6 +87,13 @@ html.auth-page flx-auth-step[data-flx] {
 .auth-page flx-auth-card-surface [class*="AuthLayout.module__"] {
 	background: transparent !important;
 }
+/* On a computer set to light, Fluxer turns the boxes for the two-step code and the birthday white, under our white digits */
+.auth-page :is(flx-auth-card-surface, [class*="AuthLayout.module__"], [data-flx="ui.form.combobox.popup"]) {
+	--form-surface-background: #17191e !important;
+}
+.auth-page flx-auth-card-surface :is(input, select, textarea):not([class*="FormInput.module__"]) {
+	background-color: transparent !important;
+}
 /* The name instead of the small icon. The picture is Public App Identity > Wordmark */
 .auth-page [data-flx="auth.components.auth-brand-panel.mark"] {
 	content: url("/media/branding/0/99c30aed.png");
@@ -136,11 +143,6 @@ html.auth-page flx-auth-step[data-flx] {
 	border-radius: 0.5rem;
 	font-size: 1.25rem;
 	line-height: 1.5;
-}
-/* Registration is closed, so the plain register link leads nowhere. Delete this rule if it opens again.
-   Links from the admin panel open the register page directly */
-.auth-page [data-flx="auth.login-page.auth-router-link"] {
-	display: none;
 }
 .auth-page [data-flx$="auth-register-form-core.closed-notice"] {
 	padding: 0;
