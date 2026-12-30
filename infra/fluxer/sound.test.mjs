@@ -95,13 +95,13 @@ const official = readFileSync(new URL('sound.official.js', import.meta.url), 'ut
 const alice = { userId: '2', channelId: '10' }
 function browser(options = {}, code = [official]) {
   const chimes = []
-  const others = () => ({ A: { shouldSuppressRejoinSounds: () => false }, Wo: { UserJoin: 'join' }, u$: async x => (chimes.push(x), true) })
+  const others = () => ({ A: { shouldSuppressRejoinSounds: () => false }, Wo: { UserJoin: 'join' }, S: () => false, u$: async x => (chimes.push(x), true) })
   const p = webPage(code, { others, ...options })
   p.chimes = chimes
   const book = Object.keys(p.modules).map(p.need).find(m => m.gV)
   p.used.length = 0
   // 下面三个照抄官方收到消息时的做法：有人进来，有人走，有人放声音
-  p.join = (id, who = alice) => book.Ou(who, id, stop => book.qN(id, 'gateway', stop))
+  p.join = (id, who = alice) => book.Ou(who, id, stop => book.qN(id, stop))
   p.leave = (who = alice) => book.cg(who)
   p.press = d => { p.hear(d); return book.gV(alice) }
   return p
@@ -125,7 +125,7 @@ test('网页版：放的人早就进来了也放；没有 web.js 时官方会丢
 })
 test('网页版：模块换了编号照样认得', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
-  const p = browser({}, [official.replace('658653', '12').replace('899181', '34').replace('311705', '5678')])
+  const p = browser({}, [official.replace('315721', '12').replace('983626', '34').replace('247137', '5678')])
   assert.equal(await verdict(t, p.press()), 'started')
 })
 test('网页版：官方内容变了、有两份、整个没了，都不动，也不出错', async t => {
@@ -135,7 +135,7 @@ test('网页版：官方内容变了、有两份、整个没了，都不动，�
     const p = browser({}, [code])
     assert.equal(await verdict(t, p.press()), 'expired-before-start')
   }
-  const two = browser({}, [official, official.replace('658653', '12')])
+  const two = browser({}, [official, official.replace('315721', '12')])
   assert.equal(await verdict(t, two.press()), 'expired-before-start')
   const none = webPage([])
   none.hear()

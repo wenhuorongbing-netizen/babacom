@@ -121,8 +121,8 @@ for (const [file, text] of Object.entries(ours))
 for (const name of ['voice.voice-p2p-consent-modal.modal-root', 'voice.voice-p2p-consent-modal.button.p2p', 'voice.voice-p2p-consent-modal.button.standard', 'voice.voice-p2p-peer-failed-modal.modal-root',
   'voice.voice-p2p-peer-failed-modal.button.switch', 'voice.incoming-call-ui.card', 'ui.form.switch.container', 'ui.form.switch.label', 'ui.form.switch.description', 'ui.form.switch.switch-thumb']) used.set(name, ['p2p.js'])
 for (const name of ['messaging.image-crop-modal.cropper-container', 'messaging.image-crop-modal.image.mouse-down']) used.set(name, ['crop.js'])
-for (const name of ['auth.sso-callback-page.login-notice', 'auth.sso-callback-page.sso-back-button.back-to-login', 'auth.login-page.container-carousel', 'invite.invite-login-page.container-carousel',
-  'auth.flow.auth-login-core.auth-login-method-picker.button.email', 'auth.flow.auth-login-core.auth-login-method-picker.button.passkey', 'app.confirm-modal.modal-root',
+for (const name of ['auth.sso-callback-page.error', 'auth.sso-callback-page.sso-back-button', 'auth.sso-callback-page.sso-back-button.back-to-login', 'auth.login-page.container-carousel', 'invite.invite-login-page.container-carousel',
+  'auth.flow.auth-register-form-core.closed-notice', 'app.confirm-modal.modal-root',
   'app.mobile-bottom-nav.container', 'app.sidebar-nav.guild-list-item-presentation.guild-list-item.click']) used.set(name, ['login.js'])
 // settings.js 把名字拆开拼，所以这里也写全名。
 for (const name of ['settings-modal-container.container', 'settings-modal-desktop-sidebar.desktop-sidebar', 'settings-modal-sidebar-sub-items.sidebar-sub-items', ...['content', 'content-pad', 'content-card'].map(part => `settings-modal-desktop-content-component.desktop-${part}`)]) used.set(`app.settings-modal-layout.${name}`, ['settings.js'])
