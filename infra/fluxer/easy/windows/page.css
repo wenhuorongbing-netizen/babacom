@@ -24,4 +24,5 @@ code { overflow-wrap: anywhere; user-select: all; }
 .ghost { color: var(--text-primary); }
 #get, #other, #other .main { margin-top: 20px; }
 #about { margin-top: 12px; font-size: 14px; }
+.more { display: inline-block; line-height: 44px; color: var(--text-primary); }
 header a { line-height: 44px; }

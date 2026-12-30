@@ -1,0 +1,24 @@
+/* 下载页：四种设备各一块，正在用的那种排最前。版式在 ../wide.css。 */
+main { padding-top: 56px; }
+h1 { margin-bottom: 32px; font-size: 28px; font-weight: 600; }
+ol { list-style: none; }
+ul { display: grid; gap: 40px 72px; }
+ul > li { padding-top: 24px; border-top: 1px solid var(--border-hairline); }
+h2 { margin-bottom: 8px; font-size: 20px; font-weight: 600; color: var(--text-primary); }
+p, ol { font-size: 16px; }
+b { font-weight: 500; color: var(--text-primary); }
+.about { margin-top: 4px; font-size: 14px; }
+ol { display: grid; gap: 8px; margin-top: 12px; counter-reset: step; }
+ol li { counter-increment: step; }
+ol li::before { content: counter(step) ". "; color: var(--accent-titanium); }
+li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-top: 16px; }
+li > div a { line-height: 44px; color: var(--text-primary); }
+li > div .get { display: inline-flex; align-items: center; height: 44px; padding: 0 20px; font-size: 16px; text-decoration: none; }
+li > div .main { height: 52px; padding: 0 28px; font-size: 18px; color: var(--on-button); }
+header a { line-height: 44px; }
+.inside .mine { padding-top: 0; border-top: 0; }
+.inside #web div { display: none; } /* 已经在网页版里了 */
+@media (min-width: 860px) {
+  :root:not(.inside) ul { grid-template-columns: repeat(3, 1fr); }
+  :root:not(.inside) .mine { grid-column: 1 / -1; }
+}
