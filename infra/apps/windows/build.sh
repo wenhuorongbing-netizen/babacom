@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# 用法：build.sh <输出目录>
+# 用法：build.sh <输出目录> [Program.cs]，第二个只给 update.test.mjs 用
 # 怎么发新版，见 README.md。
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 webview2=1.0.4443.33
 sha=a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b
-out=$1; pkg=$here/../../fluxer/.local/webview2/microsoft.web.webview2.$webview2.nupkg
+out=$1; src=${2:-$here/Program.cs}; pkg=$here/../../fluxer/.local/webview2/microsoft.web.webview2.$webview2.nupkg
 csc=/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe
 
 # 微软的 WebView2 包，约 9.9 MB，只下一次。
@@ -35,21 +35,27 @@ n=$(wc -c < "$png")
   printf '\26\0\0\0'
   cat "$png"
 } > "$out/BabaCom.ico"
-MSYS_NO_PATHCONV=1 "$csc" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /utf8output \
-  "/win32icon:$(cygpath -w "$out")\\BabaCom.ico" "/out:$(cygpath -w "$out")\\BabaCom.exe" \
-  "/r:$(cygpath -w "$out")\\Microsoft.Web.WebView2.Core.dll" \
-  "/r:$(cygpath -w "$out")\\Microsoft.Web.WebView2.WinForms.dll" \
-  "$(cygpath -w "$here/Program.cs")"
-rm "$out/BabaCom.ico"
+src=$(cygpath -w "$src"); setup=$(cygpath -w "$here/Setup.cs")
 cd "$out"
+compile() {
+  MSYS_NO_PATHCONV=1 "$csc" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /utf8output /win32icon:BabaCom.ico "$@" \
+    /r:Microsoft.Web.WebView2.Core.dll /r:Microsoft.Web.WebView2.WinForms.dll /r:System.IO.Compression.dll "$src" "$setup"
+}
+compile /out:BabaCom.exe
 /c/Windows/System32/tar.exe -a -cf BabaCom.zip BabaCom.exe Microsoft.Web.WebView2.{Core,WinForms}.dll WebView2Loader.dll WebView2-{LICENSE,NOTICE}.txt
+# 同一份代码带上这个 zip，就是安装程序。
+compile /out:BabaCom-Setup.exe /resource:BabaCom.zip
+rm BabaCom.ico
 
-# 版本、下载页、zip 的哈希和字节数。壳读前两行，下载页全读。
+# 版本、下载页、zip 的哈希和字节数、签名（先空着，由 sign.sh 填）、安装程序的哈希和字节数。
 {
-  sed -n 's/^\[assembly: AssemblyVersion("\(.*\)")\]$/\1/p' "$here/Program.cs"
+  sed -n 's/^\[assembly: AssemblyVersion("\(.*\)")\]$/\1/p' "$(cygpath -u "$src")"
   echo https://app.beidi.games/easy/windows/
   sha256sum < BabaCom.zip | cut -c1-64
   wc -c < BabaCom.zip
+  echo
+  sha256sum < BabaCom-Setup.exe | cut -c1-64
+  wc -c < BabaCom-Setup.exe
 } > windows.txt
 ls -l
 cat windows.txt

@@ -5,8 +5,8 @@ if (!/Windows/.test(navigator.userAgent)) {
 }
 const about = document.querySelector('#about'), hash = document.querySelector('#hash')
 fetch('../windows.txt').then(r => r.text()).then(text => {
-  const [version, , sha256, bytes] = text.split('\n')
+  const [version, , , , , sha256, bytes] = text.split('\n')
   if (!/^[0-9a-f]{64}$/.test(sha256)) throw 0
-  about.textContent = `Windows 10 和 11 能用 · ZIP · ${Math.ceil(bytes / 1024)} KB · ${version} 版`
+  about.textContent = `Windows 10 和 11 能用 · ${Math.ceil(bytes / 1024)} KB · ${version} 版`
   hash.textContent = sha256
 }).catch(() => { about.textContent = hash.textContent = '没读到，刷新一下再看' })
