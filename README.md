@@ -14,7 +14,7 @@ BabaCom 是给分布在中国大陆和欧洲的一群朋友用的 Discord 式聊
 | 部署、升级、备份、恢复、回滚服务器 | [部署说明](infra/fluxer/README.md) |
 | 活怎么干：步骤、任务书、规矩 | [AGENTS.md](AGENTS.md) |
 | 旧版（Element 和 Matrix，已停用）的服务器 | [旧版部署说明](infra/alpha/README.md) |
-| 实时进度 | [Issues](https://github.com/wenhuorongbing-netizen/babacom/issues) 和[里程碑](https://github.com/wenhuorongbing-netizen/babacom/milestones) |
+| 实时进度 | [PRD 的“下一轮做什么”](docs/PRD.md#下一轮做什么) |
 
 旧的范围文档、迁移规格、门禁、旧原型规格和 24 个模块清单已归档，用 git 标签 `archive/2026-12-docs` 查看。
 
