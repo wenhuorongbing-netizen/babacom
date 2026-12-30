@@ -136,8 +136,13 @@ static class Updater
                 foreach (string name in Enumerable.Reverse(done))
                 {
                     string to = Path.Combine(Here, name), from = Path.Combine(fresh, name), old = Path.Combine(backup, name);
-                    if (!File.Exists(from)) Move(to, from); // 新的已经放过去了
-                    if (File.Exists(old)) Move(old, to);
+                    try
+                    {
+                        if (!File.Exists(from) && File.Exists(to)) Move(to, from); // 新的已经放过去了；也可能被杀毒软件删了，那就只管放回旧的
+                        if (File.Exists(old)) Move(old, to);
+                    }
+                    catch (IOException) { } // 这个退不回去，别的照样退
+                    catch (UnauthorizedAccessException) { }
                 }
                 throw;
             }
@@ -400,7 +405,11 @@ sealed class Shell : Window
     {
         Load += delegate
         {
-            ThreadPool.RegisterWaitForSingleObject(wake, delegate { BeginInvoke((Action)OpenWindow); }, null, -1, false);
+            ThreadPool.RegisterWaitForSingleObject(wake, delegate
+            {
+                try { BeginInvoke((Action)OpenWindow); }
+                catch (InvalidOperationException) { } // 窗口已经关了，正等着换完文件退出
+            }, null, -1, false);
         };
     }
 

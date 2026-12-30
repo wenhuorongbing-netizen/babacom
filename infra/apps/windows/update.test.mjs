@@ -141,6 +141,8 @@ for (const quit of [false, true]) test('换到一半换不动：换过的都退�
     // 旧 DLL 挪走了，接着换程序要试 2 秒，趁这时候退出
     while (!fs.existsSync(path.join(app.dir, '.babacom-update', '90.2', 'old', dll))) await sleep(20)
     p.say('quit')
+    await sleep(500)
+    await open(app).done // 这时又去打开它，也不能把换到一半的那个弄崩
     await p.done
   } else await until(app, 'update failed: ')
   assert.doesNotMatch(app.text(), /InvalidData/)
