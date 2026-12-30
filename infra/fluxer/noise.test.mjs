@@ -17,4 +17,5 @@ test('只改过音量的人：别的设置不动', () => {
 test('自己选过的人：不动', () => {
   for (const old of [{ voiceProcessingMode: 'studio' }, { voiceProcessingMode: 'custom' }, { noiseSuppressionBackendPrefV1: 'none' }, { voiceProcessingModeByDeviceLabel: { 麦克风: 'voice' } }]) assert.equal(strong(JSON.stringify(old)), null)
 })
+test('存坏了的记录：不动，也不报错', () => { for (const bad of ['{不是 JSON', 'null']) assert.equal(strong(bad), null) })
 test('改过一次就不再改', () => { assert.equal(strong(strong()), null) })

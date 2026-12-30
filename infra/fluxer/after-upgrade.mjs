@@ -178,6 +178,7 @@ for (const name of ['FluxerCustomSounds', 'customSounds', 'entranceSound', 'inco
 for (const name of ['data-incoming-call', '_mediaEngineFacade', 'getAllVoiceStatesInChannel', 'connectToVoiceChannel', 'disconnectFromVoiceChannel']) say(js.includes(name), `安卓壳用到的 ${name}`)
 // noise.js 靠这几个把强力降噪设成默认。名字变了它就不起作用，降噪退回 Fluxer 自己的默认
 for (const name of ['fluxer-app-storage', 'VoiceSettings', '__mps__', 'voiceProcessingMode', 'voiceProcessingModeByDeviceLabel', 'noiseSuppressionBackendPrefV1', 'deepFilterDefaultRetiredMigratedV1', 'deep_filter', 'vadAutoSensitivity']) say(new RegExp(`\\b${name}\\b`).test(js), `强力降噪用到的 ${name}`)
+say(/"fluxer-app-storage"[^{}]{0,200}"entries"/.test(js), '强力降噪用到的 entries，Fluxer 存设置的那张表')
 // Windows 壳通话时替人按这两个默认键
 for (const [what, key] of [['mute', 'm'], ['deafen', 'd']]) say(new RegExp(`action:"voice_toggle_${what}",label:[^{}]*combo:\\{key:"${key}",ctrlOrMeta:!0,shift:!0,`).test(js), `Windows 壳用到的 Ctrl+Shift+${key.toUpperCase()}`)
 say(used.size > 0 && !lost.length, `data-flx ${used.size - lost.length}/${used.size}`)
