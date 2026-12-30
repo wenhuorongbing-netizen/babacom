@@ -170,5 +170,7 @@
   - 开机启动默认关、一个程序一把密钥，是 Claude 选的。
 - **2026-12-30**　管理页要能看到每台服务器的负载图（[N15](PRD.md#服务器负载图)）。来源：Jack“我的管理员board能看到各个服务器的可视化负载”。
   - Claude 把这句理解为要做，不是在问有没有。画哪几样、怎么记，是 Claude 选的，做法还没点头（[A14](ARCHITECTURE.md#a14-服务器负载每台自己记只有站长能看)）。
+- **2026-12-30**　降噪要默认打开，像 Discord 的 Krisp 那样（[N16](PRD.md#下一轮做什么)）。来源：Jack“降噪做了默认自动打开,用discord的那个krisp自动降噪模式”。
+  - 真的 Krisp 用不了，换成 Fluxer 自带的 DeepFilterNet，手机和平板不改，是 Claude 选的（[A15](ARCHITECTURE.md#a15-降噪用-fluxer-自带的强的那种只改默认值)）。
 
 旧裁决、签认和证据出处（含 G0–G6 门禁、迁移规格、旧原型规格）已归档，用 git 标签 `archive/2026-12-docs` 查：`git show archive/2026-12-docs:docs/archive/04-open-decisions.md`。
