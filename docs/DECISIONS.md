@@ -155,5 +155,9 @@
 - **2026-12-28**　自己加的功能放进 Fluxer 的设置，不做成外部链接（[PRD](PRD.md#放在设置里)，[#289](https://github.com/wenhuorongbing-netizen/babacom/pull/289)）。来源：Jack“babacom这些所有的东西,声音版这些,不应该做成external link ,应该integrate 进入设置里,你这个违反了软件的integrity”。
   - 合成一组叫 BabaCom、用 iframe 显示原来的网页、老人版仍然单独一页，是 Claude 选的。
 - **2026-12-28**　删掉社区里“音效板”“打扮”“管理”三个链接频道，入口只留设置里的（[PRD](PRD.md#放在设置里)）。来源：Claude 问要不要删，并说明用官方应用的人以后只能自己输网址打开，Jack“删掉”。
+- **2026-12-30**　做下载页，网页版里能下载应用，应用自己更新（[PRD](PRD.md#下载页)）。来源：Jack“我需要你开始着手制作下载页面,网页端支持下载 自动更新”。
+  - 合成一页、三个入口、先做 Windows 再做安卓、更新包要 Jack 签名（[A11](ARCHITECTURE.md#a11-windows-应用只装-jack-签过名的更新)），是 Claude 选的。
+- **2026-12-30**　Element 时期留下的 18 个 Issue 关掉。来源：Claude 问要不要逐个核对后关掉，Jack“2可以关掉”。
+  - 还有用的先记进 PRD：[#86](https://github.com/wenhuorongbing-netizen/babacom/issues/86) 对自动更新的要求在 [N10](PRD.md#自动更新)。
 
 旧裁决、签认和证据出处（含 G0–G6 门禁、迁移规格、旧原型规格）已归档，用 git 标签 `archive/2026-12-docs` 查：`git show archive/2026-12-docs:docs/archive/04-open-decisions.md`。
