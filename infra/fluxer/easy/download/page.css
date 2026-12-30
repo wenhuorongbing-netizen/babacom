@@ -17,6 +17,7 @@ li > div .get { display: inline-flex; align-items: center; height: 44px; padding
 li > div .main { height: 52px; padding: 0 28px; font-size: 18px; color: var(--on-button); }
 header a { line-height: 44px; }
 .inside .mine { padding-top: 0; border-top: 0; }
+.inside #web div { display: none; } /* 已经在网页版里了 */
 @media (min-width: 860px) {
   :root:not(.inside) ul { grid-template-columns: repeat(3, 1fr); }
   :root:not(.inside) .mine { grid-column: 1 / -1; }
