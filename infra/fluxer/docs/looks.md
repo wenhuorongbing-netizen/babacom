@@ -1,6 +1,6 @@
 # 打扮
 
-头像框、铭牌、徽章、名字样式、社区标签，资料卡的特效、边框和颜色，每个人在[设置的“打扮”](easy.md#设置里的-babacom)里自己选，单独的地址是 <https://app.beidi.games/easy/looks/>。Fluxer 没有这些功能，我们用样式做。网页在 `easy/looks/`，读和存在 `looks-server.js`。
+头像框、铭牌、徽章、名字样式、社区标签，资料卡的特效、边框和颜色，每个人在[设置的“打扮”](easy.md#设置里的几项)里自己选，单独的地址是 <https://app.beidi.games/easy/looks/>。Fluxer 没有这些功能，我们用样式做。网页在 `easy/looks/`，读和存在 `looks-server.js`。
 
 ## 怎么做到的
 
