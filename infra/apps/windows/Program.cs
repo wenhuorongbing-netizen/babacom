@@ -62,6 +62,7 @@ static class Program
         }
         form.WakeOn(wake);
         Application.Run(form);
+        Monitor.Enter(Updater.Swap); // 正在换文件就等它换完。不放开，免得退出的时候又开始换
         if (form.Restart)
         {
             string again = string.Concat(args.Select(a => "\"" + a + "\" "));
@@ -82,6 +83,7 @@ static class Updater
     // Jack 的公钥，P-256 的 X 和 Y。和安卓安装包里的是同一把，windows.test.mjs 会核对。
     const string PublicKey = "+glIrR5Wwa2mZDOazme5+RCXt+0H5a+KwMUbFB6cz3ZMnmX2ES4llKyGzI1qMe8QQM1VXaoHbfEHeE4lQB2ceQ==";
     const int MaxBytes = 20 * 1024 * 1024;
+    public static readonly object Swap = new object(); // 换文件时拿着
     static readonly string Here = Path.GetDirectoryName(Application.ExecutablePath), Work = Path.Combine(Here, ".babacom-update");
 
     // line 是 windows.txt 的每一行：版本、下载页、zip 的 SHA-256、字节数、签名。
@@ -113,26 +115,42 @@ static class Updater
         if (exe != "BabaCom.exe") File.Move(Path.Combine(fresh, "BabaCom.exe"), Path.Combine(fresh, exe)); // 朋友改过名字，照他的名字换
         names.Add(exe); // 程序自己最后换
 
+        // 正在用的程序和 DLL 不能覆盖，也不能删，但可以挪开。所以换和退都只用挪的。
+        // 不用 File.Replace：它会把旧文件“从网上下载的”标记抄给新文件，Windows 又要拦一次。
         var done = new List<string>();
-        try
-        {
-            foreach (string name in names)
+        lock (Swap)
+            try
             {
-                string to = Path.Combine(Here, name), from = Path.Combine(fresh, name);
-                if (!File.Exists(to)) File.Move(from, to);
-                else if (File.ReadAllBytes(from).SequenceEqual(File.ReadAllBytes(to))) continue;
-                else File.Replace(from, to, Path.Combine(backup, name)); // 正在用的程序不能覆盖，但可以挪开
-                done.Add(name);
+                foreach (string name in names)
+                {
+                    string to = Path.Combine(Here, name), from = Path.Combine(fresh, name);
+                    bool had = File.Exists(to);
+                    if (had && File.ReadAllBytes(from).SequenceEqual(File.ReadAllBytes(to))) continue;
+                    done.Add(name);
+                    if (had) Move(to, Path.Combine(backup, name));
+                    Move(from, to);
+                }
             }
-        }
-        catch (Exception)
-        {
-            foreach (string name in Enumerable.Reverse(done))
+            catch (Exception)
             {
-                string to = Path.Combine(Here, name), old = Path.Combine(backup, name);
-                if (File.Exists(old)) File.Replace(old, to, null); else File.Delete(to);
+                foreach (string name in Enumerable.Reverse(done))
+                {
+                    string to = Path.Combine(Here, name), from = Path.Combine(fresh, name), old = Path.Combine(backup, name);
+                    if (!File.Exists(from)) Move(to, from); // 新的已经放过去了
+                    if (File.Exists(old)) Move(old, to);
+                }
+                throw;
             }
-            throw;
+    }
+
+    // 杀毒软件会把刚写好的文件占住一会儿，多试几次，最多 2 秒。
+    static void Move(string from, string to)
+    {
+        for (int i = 0; ; i++)
+        {
+            try { File.Move(from, to); return; }
+            catch (IOException) { if (i == 10) throw; }
+            Thread.Sleep(200);
         }
     }
 
@@ -411,7 +429,7 @@ sealed class Shell : Window
         click();
     }
 
-    // 有新版就在后台换好，下次打开就是新的。换不成，就提示去下载页自己装。
+    // 有新版就在后台换好，退出后再打开就是新的。换不成，就提示去下载页自己装。
     // windows.txt 第一行是版本，第二行是下载页的地址。读不到、看不懂都当作没有新版本。
     async void CheckUpdate()
     {
@@ -432,7 +450,7 @@ sealed class Shell : Window
             if (failed == null)
             {
                 have = latest;
-                Offer("重启，换成新版 " + latest, "新版 " + latest + " 装好了，下次打开就是新的。点这里马上重启。", RestartNow);
+                Offer("重启，换成新版 " + latest, "新版 " + latest + " 装好了，退出后再打开就是新的。点这里马上重启。", RestartNow);
             }
             // 下载页不是网址就不提示，免得托盘里多一个点了没反应的菜单。
             else if (Uri.TryCreate(line[1], UriKind.Absolute, out page) && (page.Scheme == "https" || page.Scheme == "http"))

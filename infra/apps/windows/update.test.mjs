@@ -75,9 +75,12 @@ const files = app => Object.fromEntries(fs.readdirSync(app.dir).filter(f => !f.s
 
 test('签过名的新版：换好文件，点提示就重启成新版，设置还在，旧文件删掉', { timeout: 90000 }, async () => {
   serve = { txt: signed(fresh.txt), zip: fresh.zip }
-  const app = install(), p = open(app)
+  const app = install(), mark = app.exe + ':Zone.Identifier'
+  fs.writeFileSync(mark, '[ZoneTransfer]\r\nZoneId=3\r\n')
+  const p = open(app)
   await until(app, 'updated 90.2')
   assert.equal(version(app.exe), '90.2.0.0')
+  assert.ok(!fs.existsSync(mark), '新程序不该带着“从网上下载的”标记')
   assert.ok(fs.existsSync(path.join(app.dir, '.babacom-update', '90.2', 'old', 'BabaCom.exe')))
   await until(app, 'tip BabaCom')
   p.say('click')
@@ -123,20 +126,27 @@ for (const [name, make, why] of [
   await p.done
 })
 
-test('换到一半换不动：换过的都退回去', { timeout: 60000 }, async t => {
+for (const quit of [false, true]) test('换到一半换不动：换过的都退回去' + (quit ? '，这时退出也一样' : ''), { timeout: 60000 }, async t => {
   serve = { txt: signed(fresh.txt), zip: fresh.zip }
   const app = install()
-  // 让一个文件看起来要换，再把程序锁住，不让挪开：前面的换成了，最后一个失败
-  fs.appendFileSync(path.join(app.dir, 'WebView2-NOTICE.txt'), '旧')
+  // 让一个正在用的 DLL 和一个文件看起来要换，再把程序锁住，不让挪开：前面的换成了，最后一个失败
+  const dll = 'Microsoft.Web.WebView2.Core.dll'
+  for (const f of [dll, 'WebView2-NOTICE.txt']) fs.appendFileSync(path.join(app.dir, f), '旧')
   const was = files(app)
   const lock = spawn('powershell.exe', ['-NoProfile', '-Command', `$f=[IO.File]::Open('${app.exe}','Open','Read','Read'); 'ok'; [Console]::In.ReadLine()`], { stdio: ['pipe', 'pipe', 'ignore'] })
   t.after(() => lock.kill())
   await new Promise(done => lock.stdout.once('data', done))
   const p = open(app)
-  await until(app, 'update failed: ')
+  if (quit) {
+    // 旧 DLL 挪走了，接着换程序要试 2 秒，趁这时候退出
+    while (!fs.existsSync(path.join(app.dir, '.babacom-update', '90.2', 'old', dll))) await sleep(20)
+    p.say('quit')
+    await p.done
+  } else await until(app, 'update failed: ')
   assert.doesNotMatch(app.text(), /InvalidData/)
   assert.deepEqual(files(app), was)
-  p.say('quit')
+  lock.kill()
+  if (!quit) p.say('quit')
   await p.done
 })
 

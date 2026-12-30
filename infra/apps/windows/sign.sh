@@ -14,5 +14,6 @@ if [ -z "${KEY_PASS:-}" ]; then
   export KEY_PASS
 fi
 java "$(cygpath -w "$here/Sign.java")" "$(cygpath -w "$key")" "$(cygpath -w "$easy/windows.txt")" 2>/dev/null || { echo "没签成，多半是口令不对，再跑一次" >&2; exit 1; }
+unset KEY_PASS
 node --test --test-reporter=dot "$(cygpath -w "$here/../../fluxer/windows.test.mjs")"
 echo "签好了，回去告诉 Claude。"
