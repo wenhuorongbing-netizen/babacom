@@ -109,7 +109,21 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `1
 
 ### 升级 Fluxer
 
-先确认硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。备份，换成新版官方 `compose.yaml`，再 `up -d`。[官方说明](https://docs.fluxer.com/operator/upgrades/)
+一直跟着官方最新版走（[A16](../../docs/ARCHITECTURE.md#a16-跟着官方最新版每次先在测试站试)）。看有没有新版：
+
+```sh
+docker exec fluxer-trial-fluxer-1 fluxerd version --check
+```
+
+`fluxer.env` 里写 `FLUXER_UPDATE_CHECK=true`，Fluxer 就每天自己看一次，有新版时在官方后台的 Users 页顶上提示。
+
+1. 先在测试站（自己电脑上的一份 Fluxer，用测试数据）升级，执行 `node after-upgrade.mjs <测试站网址>`。官方改了名字的，先改好我们的代码。
+2. 硬盘至少有 8 GB 空闲，新旧镜像会同时占地方。
+3. **首尔和斯德哥尔摩都没有人在通话再升。** 重启时大家会断开十几秒，走首尔的通话会断。只查首尔不够，欧洲的朋友多半在斯德哥尔摩。
+4. 备份，改 `compose.yaml` 里 `image:` 那一行的版本号，再 `up -d`。Fluxer 启动时会自己再备份一次。[官方说明](https://docs.fluxer.com/operator/upgrades/)
+5. 换上改好的 `easy/` 文件。`custom.css` 改过的话，马上到官方后台的 Custom CSS 粘贴新的，不然登录页可能看不清字。
+
+退回去：改回旧版本号启动，再恢复升级前的备份，升级后发的消息会丢。
 
 升完执行 `node after-upgrade.mjs https://app.beidi.games`。它不登录，也不改东西（开着 Discord 登录时，会拿一个假的登录码走一遍）。它查不了的自己试：网页版和老人版的收发消息、通话，[自动建号是不是真的关着](docs/login.md#自动建号是不是真的关着)，[Windows 壳](../apps/windows/README.md)的按住说话和通知。
 
