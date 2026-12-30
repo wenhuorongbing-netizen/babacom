@@ -147,7 +147,7 @@ async function lettersOf() {
   own.querySelector('b').style.fontFamily = face.family('mine') + ', var(--sans)';
   const list = face.fonts.map(k => titled(names.faces[k][1], pick(() => face.read() === k, () => wear(k), sample(k))));
   $('#face').replaceChildren(pick(() => !face.read(), () => wear(), bold('原来的')), ...list, own);
-  // 滚到这里才下载样子，六款一共约 1 MB
+  // 滚到这里才下载样子，六款一共约 1.5 MB
   new IntersectionObserver(([e], eye) => {
     if (!e.isIntersecting) return;
     eye.disconnect();

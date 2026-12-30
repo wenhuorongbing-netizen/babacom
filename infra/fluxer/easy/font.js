@@ -59,10 +59,12 @@ let bell, turn = 0
 // 等文件的时候又点了别的，就听后点的，这次返回 false。
 export async function put(k, file) {
   const my = ++turn
-  if (file) {
-    await open(await file.arrayBuffer())
-    if (my === turn) await (await box()).put(MINE, new Response(file))
-  } else if (k && k !== 'mine') await sheet(k)
+  try {
+    if (file) {
+      await open(await file.arrayBuffer())
+      if (my === turn) await (await box()).put(MINE, new Response(file))
+    } else if (k && k !== 'mine') await sheet(k)
+  } catch (e) { if (my === turn) throw e }
   if (my !== turn) return false
   save(k)
   await wear()
