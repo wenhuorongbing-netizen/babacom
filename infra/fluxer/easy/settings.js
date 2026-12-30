@@ -4,7 +4,7 @@
 import { h, get, savedToken } from './apps/shell.js'
 
 const app = window.chrome?.webview || window.babacom // 已经在 Windows 或安卓应用里的，不用再下载
-// 名字、图标，有的还有搜设置时也认的词
+// 名字、图标，有的还有搜设置时也认的词。加一页，下面的 PLACES 也要加
 const PAGES = {
   sounds: ['音效板', 'M155.5 24.8a8 8 0 0 0-8.4.9L77.3 80H32a16 16 0 0 0-16 16v64a16 16 0 0 0 16 16h45.3l69.8 54.3A8 8 0 0 0 160 224V32a8 8 0 0 0-4.5-7.2ZM184 96h16v64h-16zM216 72h16v112h-16z', '声音 soundboard'],
   looks: ['打扮', 'M248 84 192 40h-28a36 36 0 0 1-72 0H64L8 84l28 48 28-12v96h128v-96l28 12Z', '头像框 名字 界面字体 图标 铃声'],
@@ -16,7 +16,7 @@ const PAGES = {
 const { windows, android, ...listed } = PAGES
 const ROWS = { ...listed, guide: ['新手引导', 'M128 24a104 104 0 1 0 .1 0ZM176 80l-28 68-68 28 28-68Z'] }
 // 每一项插在 Fluxer 的哪一项前面。都不放在一组的最后，这样手机上的分隔线不用另外管。
-// 手机上的项没有编号，只能数：第几组、第几项，从 0 数起，-1 是最后一项。Fluxer 多了或少了一项，顶多排得差一位
+// 手机上的项没有编号，只能数：第几组、第几项，从 0 数起，-1 是最后一项。Fluxer 多了或少了一项，会排得差一位；多了或少了一组，会进错组
 const PLACES = { admin: ['linked_accounts', 0, -1], looks: ['notifications', 1, 2], sounds: ['accessibility', 1, 6], apps: ['accessibility', 1, 6], download: ['advanced_settings', 1, -1], guide: ['advanced_settings', 1, -1] }
 const $ = (name, from = document) => from.querySelector(`[data-flx="${name}"]`)
 const LAYOUT = 'app.settings-modal-layout.settings-modal-', LIST = 'app.mobile-settings-view.', CONTENT = LAYOUT + 'desktop-content-component.desktop-content'
@@ -174,7 +174,8 @@ function mark(b) {
 }
 function sidebar(b) {
   if (!b.rows) {
-    const row = b.querySelector('button[data-settings-tab][aria-selected=false]:not([data-expandable])')
+    // 社区设置和频道设置用同一个外框，那里的编号是 guild-settings-tab- 和 channel-settings-tab- 开头，不往里放
+    const row = b.querySelector('button[id^="settings-tab-"][aria-selected=false]:not([data-expandable])')
     if (!row) return
     b.rows = copies(row, (item, name) => {
       for (const a of ['id', 'aria-controls', 'data-tab-id', 'data-selected']) item.removeAttribute(a)
