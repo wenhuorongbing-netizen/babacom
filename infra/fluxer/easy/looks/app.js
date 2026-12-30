@@ -135,25 +135,28 @@ async function lettersOf() {
   const say = words => { $('#faces').textContent = words; }, file = $('#file');
   const wear = async (k, own) => {
     if (own?.size > 3e7) return say('这个文件太大了，最大 30 MB。');
-    try { await face.put(k, own); } catch (e) { return say(own && e.name !== 'QuotaExceededError' ? '这个文件用不了。要 ttf、otf、woff 或 woff2 的字体文件。' : '这个浏览器里没存上。'); }
+    try { if (!await face.put(k, own)) return; } catch (e) {
+      return say(!own ? '这款字体没取到。检查一下网络，再点一次。' : e.message === 'font' ? '这个文件用不了。要 ttf、otf、woff 或 woff2 的字体文件。' : '这个浏览器里没存上。');
+    }
     if (own) $('#swap').hidden = false;
     say(!k ? '换回原来的了。' : k === 'mine' ? '换好了。这个文件只存在这台设备上，没有上传。' : '换好了。第一次用，字会一点一点变过来。');
     draw();
   };
-  const sample = k => Object.assign(bold(k === 'mine' ? '自己的' : names.faces[k][0]), { className: 'sample' });
+  const sample = k => Object.assign(bold(k === 'mine' ? '自己的字体' : names.faces[k][0]), { className: 'sample' });
   const own = titled('用自己手机或电脑里的字体文件', pick(() => face.read() === 'mine', () => ($('#swap').hidden ? file.click() : wear('mine')), sample('mine')));
   own.querySelector('b').style.fontFamily = face.family('mine') + ', var(--sans)';
   const list = face.fonts.map(k => titled(names.faces[k][1], pick(() => face.read() === k, () => wear(k), sample(k))));
   $('#face').replaceChildren(pick(() => !face.read(), () => wear(), bold('原来的')), ...list, own);
-  // 滚到这里才下载样子，每款只下几个字
+  // 滚到这里才下载样子，六款一共约 1 MB
   new IntersectionObserver(([e], eye) => {
     if (!e.isIntersecting) return;
     eye.disconnect();
-    face.fonts.forEach((k, i) => { face.sheet(k); list[i].firstChild.style.fontFamily = face.family(k) + ', var(--sans)'; });
+    face.fonts.forEach((k, i) => { face.sheet(k).catch(() => {}); list[i].firstChild.style.fontFamily = face.family(k) + ', var(--sans)'; });
   }).observe($('#face'));
   $('#swap').onclick = () => file.click();
   file.onchange = () => { const [f] = file.files; file.value = ''; if (f) wear('mine', f); };
   $('#swap').hidden = !await face.hasOwn();
+  if (face.read() === 'mine' && $('#swap').hidden) say('浏览器把你的字体文件清掉了，点“自己的字体”再选一次。');
 }
 const cookie = () => document.cookie.match(/(?:^|; )bb_icon=(\w+)/)?.[1];
 function device() {

@@ -12,11 +12,13 @@ export const read = (cookie = document.cookie) => {
 }
 const save = k => { document.cookie = `bb_font=${k || ''}; path=/; max-age=${k ? 31536000 : 0}; secure; samesite=lax` }
 
-// 样式里按字分成很多小块，屏幕上出现哪个字才下哪一块。
-export function sheet(k) {
-  const href = `${base}${k}/font.css`
-  if (!document.querySelector(`link[href="${href}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href }))
-}
+// 样式里按字分成很多小块，屏幕上出现哪个字才下哪一块。没取到就去掉，下次再取。
+const sheets = {}
+export const sheet = k => sheets[k] ??= new Promise((done, fail) => {
+  const link = document.createElement('link')
+  const onerror = () => { link.remove(); delete sheets[k]; fail(new Error('css')) }
+  document.head.append(Object.assign(link, { rel: 'stylesheet', href: `${base}${k}/font.css`, onload: done, onerror }))
+})
 
 let room
 async function box() {
@@ -28,7 +30,7 @@ async function box() {
   }
   return room
 }
-const open = data => new FontFace('BabaCom mine', data).load() // 不是字体就报错
+const open = data => new FontFace('BabaCom mine', data).load().catch(() => { throw new Error('font') }) // 不是字体
 let mine // 现在加载着的那份自己的字体
 async function own() {
   const file = await (await box()).match(MINE)
@@ -43,7 +45,7 @@ export const hasOwn = () => own().catch(() => false)
 async function wear() {
   const k = read(), ready = k && (k !== 'mine' || await hasOwn()) // 自己的那份可能被浏览器清掉了
   if (read() !== k) return // 等的时候又换了
-  if (ready && k !== 'mine') sheet(k)
+  if (ready && k !== 'mine') sheet(k).catch(() => {})
   const root = document.documentElement
   for (const [name, rest] of [['--font-sans-primary', '"Fluxer Sans"'], ['--sans']]) {
     root.style.removeProperty(name)
@@ -52,16 +54,20 @@ async function wear() {
   }
 }
 
-let bell
+let bell, turn = 0
 // 换字体。k 不写就是原来的，file 是自己的字体文件。开着的别的网页一起换。
+// 等文件的时候又点了别的，就听后点的，这次返回 false。
 export async function put(k, file) {
+  const my = ++turn
   if (file) {
     await open(await file.arrayBuffer())
-    await (await box()).put(MINE, new Response(file))
-  }
+    if (my === turn) await (await box()).put(MINE, new Response(file))
+  } else if (k && k !== 'mine') await sheet(k)
+  if (my !== turn) return false
   save(k)
   await wear()
   bell.postMessage(0)
+  return true
 }
 
 if (globalThis.document) {
