@@ -91,6 +91,9 @@ html.auth-page flx-auth-step[data-flx] {
 .auth-page :is(flx-auth-card-surface, [class*="AuthLayout.module__"], [data-flx="ui.form.combobox.popup"]) {
 	--form-surface-background: #17191e !important;
 }
+.auth-page [data-flx="ui.form.combobox.popup"] {
+	background-color: #17191e !important;
+}
 .auth-page flx-auth-card-surface :is(input, select, textarea):not([class*="FormInput.module__"]) {
 	background-color: transparent !important;
 }
