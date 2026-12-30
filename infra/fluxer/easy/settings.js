@@ -4,11 +4,12 @@
 import { h, get, savedToken } from './apps/shell.js'
 
 const app = window.chrome?.webview || window.babacom // 已经在 Windows 或安卓应用里的，不用再下载
+// 名字、图标，有的还有搜设置时也认的词
 const PAGES = {
   sounds: ['音效板', 'M155.5 24.8a8 8 0 0 0-8.4.9L77.3 80H32a16 16 0 0 0-16 16v64a16 16 0 0 0 16 16h45.3l69.8 54.3A8 8 0 0 0 160 224V32a8 8 0 0 0-4.5-7.2ZM184 96h16v64h-16zM216 72h16v112h-16z'],
   looks: ['打扮', 'M248 84 192 40h-28a36 36 0 0 1-72 0H64L8 84l28 48 28-12v96h128v-96l28 12Z'],
   apps: ['一起玩', 'M80 60h96a56 56 0 0 1 56 56l8 52a36 36 0 0 1-64 28l-24-28h-48l-24 28a36 36 0 0 1-64-28l8-52a56 56 0 0 1 56-56ZM76 88v20H56v16h20v20h16v-20h20v-16H92V88ZM152 108v16h48v-16Z'],
-  ...!app && { download: ['下载应用', 'M120 32h16v106l34-34 11 11-53 53-53-53 11-11 34 34ZM40 160h16v40h144v-40h16v56H40Z'], windows: ['下载应用'], android: ['下载应用'] },
+  ...!app && { download: ['下载应用', 'M120 32h16v106l34-34 11 11-53 53-53-53 11-11 34 34ZM40 160h16v40h144v-40h16v56H40Z', 'windows 安卓 android'], windows: ['下载应用'], android: ['下载应用'] },
   admin: ['管理', 'M32 72h88v16H32zM184 72h40v16h-40zM152 52a28 28 0 1 0 .1 0ZM32 168h40v16H32zM136 168h88v16h-88zM104 148a28 28 0 1 0 .1 0Z'],
 }
 // 目录里的每一项。Windows 和安卓两页从“下载应用”里进。新手引导没有自己的网页，点了就收起设置，去圈聊天界面
@@ -158,8 +159,9 @@ function group(section, row, fill) {
   return mine
 }
 function mark(b) {
+  const at = b.dataset.bbOpen, row = at in ROWS ? at : at && 'download' // 旧链接直接打开的 Windows 和安卓两页，算在“下载应用”里
   for (const e of b.querySelectorAll('button[data-bb]')) {
-    const on = e.dataset.bb === 'keys' ? !b.dataset.bbOpen && b.querySelector(KEYS)?.ariaSelected === 'true' : b.dataset.bbOpen === e.dataset.bb
+    const on = e.dataset.bb === 'keys' ? !at && b.querySelector(KEYS)?.ariaSelected === 'true' : row === e.dataset.bb
     e.setAttribute('aria-selected', on)
     e.className = e.plain + (on ? ' ' + e.plain.replace('sidebarItem_', 'sidebarItemSelected_') : '')
   }
@@ -229,7 +231,7 @@ function search(b) {
   if (words) shut() // 让出右边，给它放搜索结果
   let left = 0
   for (const e of mine.querySelectorAll('[data-bb]')) {
-    e.hidden = secret(e.dataset.bb) || !((e.dataset.bb === 'keys' ? '' : 'babacom ') + e.textContent).toLowerCase().includes(words)
+    e.hidden = secret(e.dataset.bb) || !((e.dataset.bb === 'keys' ? '' : `babacom ${ROWS[e.dataset.bb][2] ?? ''} `) + e.textContent).toLowerCase().includes(words)
     left += !e.hidden
   }
   mine.hidden = !left

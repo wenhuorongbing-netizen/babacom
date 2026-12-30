@@ -19,7 +19,7 @@
     const link = document.createElement('a')
     link.href = '/easy/download/'
     link.textContent = '下载 Windows 或安卓应用'
-    link.style.cssText = 'display:inline-block;margin-top:8px;line-height:44px;color:var(--text-primary);text-decoration:underline;text-underline-offset:4px'
+    link.style.cssText = 'display:inline-block;margin-top:8px;line-height:44px;color:var(--text-primary);text-decoration:underline!important;text-underline-offset:4px'
     hint.append('\n', link)
   }
   const ways = '[data-flx^="auth.flow.auth-login-core.auth-login-method-picker.button."]'

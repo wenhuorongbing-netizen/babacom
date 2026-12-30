@@ -7,6 +7,10 @@ mine.classList.add('mine')
 mine.parentElement.prepend(mine) // 按 Tab 和读屏的顺序也跟着变
 for (const a of document.querySelectorAll('.get')) a.classList.add(mine.contains(a) ? 'main' : 'ghost')
 for (const name of ['windows', 'android']) fetch(`../${name}.txt`).then(r => r.text()).then(text => {
-  const [version, , sha256, bytes] = text.split('\n')
-  if (/^[0-9a-f]{64}$/.test(sha256)) document.querySelector(`#${name} .about span`).textContent = ` · ${Math.ceil(bytes / 1024)} KB · ${version} 版`
+  const [version, page, sha256, bytes] = text.split('\n'), about = document.querySelector(`#${name} .about span`)
+  if (/^[0-9a-f]{64}$/.test(sha256)) about.textContent = ` · ${Math.ceil(bytes / 1024)} KB · ${version} 版`
+  else if (version && !page) { // 只有第一行，就是还没有能发的安装包
+    about.textContent = ' · 还没有安装包'
+    document.querySelector(`#${name} .get`).hidden = true
+  }
 }).catch(() => {}) // 读不到就不写，照样能下载
