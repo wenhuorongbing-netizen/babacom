@@ -3,8 +3,7 @@
 [data-bb-open] button[data-settings-tab][aria-selected=true]:not([data-bb]) { background: none !important; color: #A6ABB5 !important; }
 [data-bb-open] button[data-settings-tab][aria-selected=true]:not([data-bb]) * { color: inherit !important; }
 [data-bb-open] [data-flx$="sidebar-sub-items"] { display: none !important; }
-[data-bb]:not(:has(~ [data-bb]:not([hidden]))) [data-flx$="divider"] { display: none; }
-[data-bb][hidden], [data-bb-group][hidden] { display: none !important; }
+[data-bb][hidden] { display: none !important; }
 #bb-pane iframe { display: block; flex: 1; width: 100%; min-height: 0; border: 0; color-scheme: dark; background: #101114; opacity: 0; }
 #bb-pane iframe[data-ready] { opacity: 1; }
 #bb-pane [data-flx$="desktop-content-card"] { display: flex; flex-direction: column; }

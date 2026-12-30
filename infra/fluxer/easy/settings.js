@@ -1,23 +1,25 @@
-// 把音效板、打扮、一起玩、下载应用、管理和新手引导放进 Fluxer 的设置里，和它自己的设置页排在一起。
+// 把打扮、音效板、一起玩、下载应用、新手引导和管理放进 Fluxer 设置自己的那几组里，和它原来的设置页混着排，不单开一组。
 // 每一页还是 /easy/ 下面原来的网页，用同源的框放在右边。以前的链接频道和消息里的链接，点了也到这里。
 // p2p.js 加载它。它没加载，或者 Fluxer 改了设置窗口，那些链接照常打开网页。
 import { h, get, savedToken } from './apps/shell.js'
 
 const app = window.chrome?.webview || window.babacom // 已经在 Windows 或安卓应用里的，不用再下载
-// 名字、图标，有的还有搜设置时也认的词
+// 名字、图标，有的还有搜设置时也认的词。加一页，下面的 PLACES 也要加
 const PAGES = {
-  sounds: ['音效板', 'M155.5 24.8a8 8 0 0 0-8.4.9L77.3 80H32a16 16 0 0 0-16 16v64a16 16 0 0 0 16 16h45.3l69.8 54.3A8 8 0 0 0 160 224V32a8 8 0 0 0-4.5-7.2ZM184 96h16v64h-16zM216 72h16v112h-16z'],
-  looks: ['打扮', 'M248 84 192 40h-28a36 36 0 0 1-72 0H64L8 84l28 48 28-12v96h128v-96l28 12Z'],
-  apps: ['一起玩', 'M80 60h96a56 56 0 0 1 56 56l8 52a36 36 0 0 1-64 28l-24-28h-48l-24 28a36 36 0 0 1-64-28l8-52a56 56 0 0 1 56-56ZM76 88v20H56v16h20v20h16v-20h20v-16H92V88ZM152 108v16h48v-16Z'],
+  sounds: ['音效板', 'M155.5 24.8a8 8 0 0 0-8.4.9L77.3 80H32a16 16 0 0 0-16 16v64a16 16 0 0 0 16 16h45.3l69.8 54.3A8 8 0 0 0 160 224V32a8 8 0 0 0-4.5-7.2ZM184 96h16v64h-16zM216 72h16v112h-16z', '声音 soundboard'],
+  looks: ['打扮', 'M248 84 192 40h-28a36 36 0 0 1-72 0H64L8 84l28 48 28-12v96h128v-96l28 12Z', '头像框 名字 界面字体 图标 铃声'],
+  apps: ['一起玩', 'M80 60h96a56 56 0 0 1 56 56l8 52a36 36 0 0 1-64 28l-24-28h-48l-24 28a36 36 0 0 1-64-28l8-52a56 56 0 0 1 56-56ZM76 88v20H56v16h20v20h16v-20h20v-16H92V88ZM152 108v16h48v-16Z', '游戏 小程序 棋'],
   ...!app && { download: ['下载应用', 'M120 32h16v106l34-34 11 11-53 53-53-53 11-11 34 34ZM40 160h16v40h144v-40h16v56H40Z', 'windows 安卓 android'], windows: ['下载应用'], android: ['下载应用'] },
   admin: ['管理', 'M32 72h88v16H32zM184 72h40v16h-40zM152 52a28 28 0 1 0 .1 0ZM32 168h40v16H32zM136 168h88v16h-88zM104 148a28 28 0 1 0 .1 0Z'],
 }
 // 目录里的每一项。Windows 和安卓两页从“下载应用”里进。新手引导没有自己的网页，点了就收起设置，去圈聊天界面
 const { windows, android, ...listed } = PAGES
 const ROWS = { ...listed, guide: ['新手引导', 'M128 24a104 104 0 1 0 .1 0ZM176 80l-28 68-68 28 28-68Z'] }
+// 每一项插在 Fluxer 的哪一项前面。都不放在一组的最后，这样手机上的分隔线不用另外管。
+// 手机上的项没有编号，只能数：第几组、第几项，从 0 数起，-1 是最后一项。Fluxer 多了或少了一项，会排得差一位；多了或少了一组，会进错组
+const PLACES = { admin: ['linked_accounts', 0, -1], looks: ['notifications', 1, 2], sounds: ['accessibility', 1, 6], apps: ['accessibility', 1, 6], download: ['advanced_settings', 1, -1], guide: ['advanced_settings', 1, -1] }
 const $ = (name, from = document) => from.querySelector(`[data-flx="${name}"]`)
 const LAYOUT = 'app.settings-modal-layout.settings-modal-', LIST = 'app.mobile-settings-view.', CONTENT = LAYOUT + 'desktop-content-component.desktop-content'
-const KEYS = '#settings-tab-keybinds'
 const box = () => $(LAYOUT + 'container.container')
 
 document.head.append(h('link', { rel: 'stylesheet', href: new URL('settings.css', import.meta.url).href }))
@@ -135,113 +137,89 @@ function put(name, hash, keys) {
 }
 
 // ---------- 左边的目录 ----------
-// 照着旁边现成的一组复制，外观就一直和 Fluxer 一样
+// 照着旁边现成的一项复制，外观就一直和 Fluxer 一样
+function copies(row, fill) {
+  const rows = {}
+  for (const name in ROWS) {
+    const item = rows[name] = row.cloneNode(true)
+    item.dataset.bb = name
+    item.hidden = secret(name)
+    fill(item, name)
+  }
+  whoami().catch(() => {})
+  return rows
+}
 function icon(svg, name) {
   svg.setAttribute('viewBox', '0 0 256 256')
   svg.innerHTML = `<path fill-rule="evenodd" d="${ROWS[name][1]}"/>`
 }
-function group(section, row, fill) {
-  const mine = section.cloneNode(false), keep = section.querySelector('h2').cloneNode(true)
-  mine.removeAttribute('aria-labelledby')
-  mine.ariaLabel = keep.textContent = 'BabaCom'
-  keep.removeAttribute('id')
-  const list = row.parentElement === section ? mine : row.parentElement.cloneNode(false)
-  mine.append(keep)
-  for (const name in ROWS) {
-    const item = row.cloneNode(true)
-    item.dataset.bb = name
-    item.hidden = secret(name)
-    fill(item, name)
-    list.append(item)
+// 放到各自的位置。搜索时 Fluxer 会拿走再放回它自己的项，所以每次都对一遍，已经对的不动
+function place(rows, find) {
+  const next = new Map()
+  for (const name of Object.keys(rows).reverse()) {
+    const spot = find(...PLACES[name])
+    if (!spot) continue
+    const after = next.get(spot) ?? spot
+    if (rows[name].nextElementSibling !== after) after.before(rows[name])
+    next.set(spot, rows[name])
   }
-  mine.dataset.bbGroup = ''
-  if (list !== mine) mine.append(list)
-  return mine
 }
 function mark(b) {
   const at = b.dataset.bbOpen, row = at in ROWS ? at : at && 'download' // 旧链接直接打开的 Windows 和安卓两页，算在“下载应用”里
   for (const e of b.querySelectorAll('button[data-bb]')) {
-    const on = e.dataset.bb === 'keys' ? !at && b.querySelector(KEYS)?.ariaSelected === 'true' : row === e.dataset.bb
+    const on = row === e.dataset.bb
     e.setAttribute('aria-selected', on)
     e.className = e.plain + (on ? ' ' + e.plain.replace('sidebarItem_', 'sidebarItemSelected_') : '')
   }
 }
 function sidebar(b) {
-  const row = b.querySelector('button[data-settings-tab][aria-selected=false]:not([data-expandable]):not([data-bb])'), section = row?.closest('section')
-  if (!section?.querySelector('h2')) return
-  const first = b.querySelector('section[role=group]')
-  const bare = item => {
-    for (const a of ['id', 'aria-controls', 'data-tab-id', 'data-selected']) item.removeAttribute(a)
-    item.plain = item.className.split(' ').find(c => /sidebarItem_/.test(c)) ?? item.className
-    item.tabIndex = -1
+  if (!b.rows) {
+    // 社区设置和频道设置用同一个外框，那里的编号是 guild-settings-tab- 和 channel-settings-tab- 开头，不往里放
+    const row = b.querySelector('button[id^="settings-tab-"][aria-selected=false]:not([data-expandable])')
+    if (!row) return
+    b.rows = copies(row, (item, name) => {
+      for (const a of ['id', 'aria-controls', 'data-tab-id', 'data-selected']) item.removeAttribute(a)
+      item.plain = item.className.split(' ').find(c => /sidebarItem_/.test(c)) ?? item.className
+      item.tabIndex = -1
+      icon(item.querySelector('svg'), name)
+      $('app.desktop-settings-view.span', item).textContent = ROWS[name][0]
+      item.onclick = e => { if (name === 'guide') tour(); else if (b.dataset.bbOpen !== name && !put(name, '', e.detail > 0)) open.call(window, new URL(name + '/', import.meta.url).href) }
+    })
+    b.addEventListener('input', () => search(b)) // 从一个搜不到的词换到另一个，它的画面不变，下面的观察器看不到
+    $(LAYOUT + 'desktop-sidebar.desktop-sidebar', b).addEventListener('click', e => { if (pane && !e.target.closest('[data-bb], input')) shut() }, true)
   }
-  first.after(group(section, row, (item, name) => {
-    bare(item)
-    icon(item.querySelector('svg'), name)
-    $('app.desktop-settings-view.span', item).textContent = ROWS[name][0]
-    item.onclick = e => { if (name === 'guide') tour(); else if (b.dataset.bbOpen !== name && !put(name, '', e.detail > 0)) open.call(window, new URL(name + '/', import.meta.url).href) }
-  }))
-  // 它自己的“快捷键”排在很下面，在我们这组最上面多放一个。点了还是开它那一页
-  const keys = b.querySelector(KEYS)?.cloneNode(true)
-  if (keys) {
-    bare(keys)
-    keys.dataset.bb = 'keys'
-    keys.dataset.autoSelectOnKeyboardNavigation = 'false' // 用方向键经过时不点，不然焦点会被带去下面那一项
-    keys.onclick = () => {
-      const real = b.querySelector(KEYS)
-      let list = keys.parentElement
-      while (list && !/auto|scroll/.test(getComputedStyle(list).overflowY)) list = list.parentElement
-      const top = list?.scrollTop
-      shut()
-      real?.click()
-      // 它会把焦点和列表都带到下面那一项，带回来
-      const back = () => {
-        if (document.activeElement === real) keys.focus({ preventScroll: true })
-        if (list) list.scrollTop = top
-      }
-      requestAnimationFrame(() => { back(); requestAnimationFrame(back) })
-    }
-    b.querySelector('[data-bb]').before(keys)
-  }
+  // 搜索时，要挨着的那一项可能不在，就放在它搜到的几组后面
+  const theirs = [...b.querySelector('[data-settings-sidebar-list]')?.firstElementChild?.children ?? []].filter(e => !e.dataset.bb)
+  const rest = theirs[theirs.findLastIndex(e => e.matches('section')) + 1]
+  place(b.rows, tab => b.querySelector('#settings-tab-' + tab) ?? rest)
+  search(b)
   mark(b)
-  whoami().catch(() => {})
-  b.addEventListener('input', () => search(b)) // 从一个搜不到的词换到另一个，它的画面不变，下面的观察器看不到
-  $(LAYOUT + 'desktop-sidebar.desktop-sidebar', b).addEventListener('click', e => { if (pane && !e.target.closest('[data-bb-group], input')) shut() }, true)
 }
 function phoneList(list) {
-  const sections = list.querySelectorAll(`[data-flx="${LIST}mobile-settings-list.category-section"]`), section = sections[0]
-  const row = $(LIST + 'mobile-settings-list.div', section)
-  section.after(group(section, row, (item, name) => {
+  const row = e => $(LIST + 'mobile-settings-list.div', e)
+  list.rows ??= copies(row(list), (item, name) => {
     $(LIST + 'pressable-settings-item.attention-dot', item)?.remove()
     icon($(LIST + 'pressable-settings-item.settings-item-icon', item), name)
     $(LIST + 'pressable-settings-item.settings-item-label', item).textContent = ROWS[name][0]
     const press = item.firstElementChild, go = () => name === 'guide' ? tour() : onPhone(name, '')
     Object.assign(press, { role: 'button', tabIndex: 0, ariaLabel: ROWS[name][0], onclick: go, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go() } } })
-  }))
-  whoami().catch(() => {})
+  })
+  const groups = [...list.querySelectorAll(`[data-flx="${LIST}mobile-settings-list.category-section"]`)].map(e => [...row(e)?.parentElement.children ?? []].filter(r => !r.dataset.bb))
+  place(list.rows, (tab, group, at) => groups[group]?.at(at))
 }
 // 搜设置的时候，只留名字对得上的
 function search(b) {
-  const words = b.querySelector('input')?.value.trim().toLowerCase() ?? '', mine = b.querySelector('[data-bb-group]')
-  if (!mine) return
-  const first = b.querySelector('section[role=group]:not([data-bb-group], [data-bb-group] *)')
-  if (first && !words && first.nextElementSibling !== mine) first.after(mine) // 搜完清空，它那几组会重新插到前面
-  if (mine.words === words) return
-  mine.words = words
+  const words = b.querySelector('input')?.value.trim().toLowerCase() ?? ''
+  if (!b.rows || b.words === words) return
+  b.words = words
   if (words) shut() // 让出右边，给它放搜索结果
-  let left = 0
-  for (const e of mine.querySelectorAll('[data-bb]')) {
-    e.hidden = secret(e.dataset.bb) || !((e.dataset.bb === 'keys' ? '' : `babacom ${ROWS[e.dataset.bb][2] ?? ''} `) + e.textContent).toLowerCase().includes(words)
-    left += !e.hidden
-  }
-  mine.hidden = !left
+  for (const name in b.rows) b.rows[name].hidden = secret(name) || !`babacom ${ROWS[name][0]} ${ROWS[name][2] ?? ''}`.toLowerCase().includes(words)
 }
 new MutationObserver(() => {
   const b = box(), list = $(LIST + 'mobile-settings-list.scroller-container')
   try {
-    if (b && !b.querySelector('[data-bb-group]')) sidebar(b)
-    if (b) { search(b); mark(b) }
-    if (list && !list.querySelector('[data-bb-group]')) phoneList(list)
+    if (b) sidebar(b)
+    if (list) phoneList(list)
   } catch (e) { console.error('加不进设置', e) }
   if (pane && !pane.isConnected) shut()
 }).observe(document, { childList: true, subtree: true })

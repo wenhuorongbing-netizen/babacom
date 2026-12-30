@@ -1,4 +1,4 @@
-// 新手引导：几步提示，圈出要点的地方。注册不到 7 天的人第一次进社区时自己出来，设置的“BabaCom”那一组里能再看一遍。
+// 新手引导：几步提示，圈出要点的地方。注册不到 7 天的人第一次进社区时自己出来，设置里能再看一遍。
 // settings.js 加载它。样式在 settings.css。
 import { h, get, savedToken } from './apps/shell.js'
 
@@ -15,8 +15,8 @@ const STEPS = [
   [texts, '打字聊天', '点一个频道，就能看消息、发消息、发图片。'],
   [voices, '语音聊天', '点一下就进去了，能直接说话。朋友点同一个，就在一起了。'],
   [() => all('app.user-area.user-area-inner.control-button.mute'), '闭麦', '不想让人听见，就点话筒。再点一次打开。'],
-  [() => all('app.user-area.user-area-inner.control-button.settings-click'), '设置', '音效板、打扮和一起玩，都在设置的“BabaCom”那一组。想再看一遍引导，也在那里。'],
-  [() => all(NAV + 'navigation--2'), '设置', '点“你”，再点齿轮，找到“BabaCom”那一组。音效板、打扮、一起玩和这份引导都在里面。要是先打开了“隐私”，点一下返回。'],
+  [() => all('app.user-area.user-area-inner.control-button.settings-click'), '设置', '打扮、音效板和一起玩都在设置里。想再看一遍引导，点设置里的“新手引导”。'],
+  [() => all(NAV + 'navigation--2'), '设置', '点“你”，再点齿轮，往下滑。打扮、音效板、一起玩和新手引导都在里面。要是先打开了“隐私”，点一下返回。'],
 ]
 // 来电话了，或者有别的窗口、小程序开着
 const busy = () => document.querySelector('[data-flx^="voice.incoming-call-ui"], [role=dialog], [role=alertdialog], dialog[open]:not(#bb-guide), babacom-app')
