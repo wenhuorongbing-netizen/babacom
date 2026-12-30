@@ -1,9 +1,10 @@
-// 登录前后我们自己加的五件事。
+// 登录前后我们自己加的六件事。
 // 一、没有账号的人要用注册链接。拿社区邀请链接来的人看到的也是登录页，会一直试密码，所以写明。
 // 二、没关联过的 Discord 账号登录不了，Fluxer 只说“请向管理员申请”。这里改成回到登录页，说清楚该怎么做。
 // 三、只能用用户名（和通行密钥）登录时，直接打开填用户名和密码的那一页，少点一下。左上角的返回还能回去选通行密钥。
 // 四、登录后提醒保存恢复工具包的那个框，换成说得清楚、不吓人的话。Fluxer 说不存就再也找不回账号，这里其实还能找管理员重设。刚用重设链接改完密码的人，先看到“密码改好了”。
 // 五、手机上打开网站，Fluxer 停在空的“消息”页，看不出朋友在哪聊。这里替人点一次 BabaCom，直接看到频道。
+// 六、登录页下面放一条去下载应用的链接。已经在应用里的不放。
 // nginx 把这个文件加进 Fluxer 的每个网页。它没加载时，还是进不来，只是停在 Fluxer 自己的提示上。
 (() => {
   const find = name => document.querySelector(`[data-flx="auth.${name}"]`)
@@ -14,6 +15,13 @@
   const hint = document.createElement('p')
   hint.style.cssText = 'margin:20px 0 0;white-space:pre-line;font-size:16px;line-height:1.6;color:var(--text-secondary)'
   hint.textContent = '没有账号？找邀请你的人要一条注册链接。\n社区邀请链接注册不了。'
+  if (!window.chrome?.webview && !window.babacom) {
+    const link = document.createElement('a')
+    link.href = '/easy/download/'
+    link.textContent = '下载 Windows 或安卓应用'
+    link.style.cssText = 'display:inline-block;margin-top:8px;line-height:44px;color:var(--text-primary);text-decoration:underline!important;text-underline-offset:4px'
+    hint.append('\n', link)
+  }
   const ways = '[data-flx^="auth.flow.auth-login-core.auth-login-method-picker.button."]'
   let opened = false
   // Fluxer 的原话 → 我们的话。原话变了就不换，照样看得懂

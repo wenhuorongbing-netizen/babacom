@@ -335,10 +335,13 @@ html.theme-dark [class*="VoiceCallView.module__lkParticipantPlaceholder"] {
 [style*="--brand-primary"]:has([data-flx^="app.nagbar-button"] ~ [data-flx^="app.nagbar-button"]) {
 	display: none;
 }
+/* settings.js opens our own download page from this button and sets the mark. Without it, or inside our apps, it stays hidden */
+html:not([data-bb-download]) [data-flx="app.sidebar-nav.download-button.div"] {
+	display: none;
+}
 /* Shown twice, or never needed among friends */
 :is(
 	[data-flx="app.guilds-layout.render-guild-navigation-list-item.listitem"]:has([data-flx="app.sidebar-nav.favorites-button.relative"]),
-	[data-flx="app.sidebar-nav.download-button.div"],
 	[data-flx="channel.direct-message.dm-list.dm-list-header-shortcut"],
 	[data-flx="channel.active-now.active-now-sidebar.sidebar"]:has([data-flx="channel.active-now.active-now-sidebar.empty-state"]),
 	[data-flx="channel.friends.empty-state-view.subtitle"],
