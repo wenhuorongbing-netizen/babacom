@@ -88,7 +88,9 @@ test('签过名的新版：换好文件，点提示就重启成新版，设置�
   await until(app, 'webview2 ready', 2) // 新版自己打开了
   for (let i = 0; i < 50 && fs.existsSync(path.join(app.dir, '.babacom-update')); i++) await sleep(100)
   assert.ok(!fs.existsSync(path.join(app.dir, '.babacom-update')), '旧文件还在')
-  assert.match(fs.readFileSync(path.join(app.data, 'settings.txt'), 'utf8'), /^key=F7/m)
+  const kept = () => /^key=F7/m.test(fs.readFileSync(path.join(app.data, 'settings.txt'), 'utf8'))
+  for (let i = 0; i < 50 && !kept(); i++) await sleep(100) // 新版退出时正好在存，那一下文件是空的
+  assert.ok(kept(), '设置丢了')
   assert.equal(app.text().split('updated').length, 2, '新版不该再更新一次')
   execFileSync('powershell.exe', ['-NoProfile', '-Command', `Get-Process BabaCom -ErrorAction 0 | Where-Object Path -eq '${app.exe}' | Stop-Process; exit 0`]) // 测试的输入断了，它多半已经自己退了
 })
