@@ -497,6 +497,7 @@ sealed class Shell : Window
     // windows.txt 第一行是版本，第二行是下载页的地址。读不到、看不懂都当作没有新版本。
     async void CheckUpdate()
     {
+        updatePoll.Stop(); // 查完再定下次，不让两次撞在一起
         try
         {
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
