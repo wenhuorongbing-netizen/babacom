@@ -151,7 +151,7 @@ flowchart LR
   - 照官方用 Electron，也就是自己带一个浏览器。包一样大，浏览器的安全更新还要我们自己跟着发。
   - 薄壳里加自己的语音和画面。那要照 LiveKit 写，而官方正要[换掉 LiveKit](https://fluxer.com/help/new-voice-system)，可能白写。按键、未读数这种小零件可以加。
   - 界面也自己写。等于再写一个客户端，官方每加一个功能都要补，小程序和打扮也要重做。
-  - 自己写浏览器内核。[Ladybird](https://ladybird.org/) 从 2019 年写起，有全职团队，2026 年 11 月才出第一个测试版。
+  - 自己写浏览器内核。[Ladybird](https://ladybird.org/) 从 [2019 年](https://awesomekling.github.io/Ladybird-a-new-cross-platform-browser-project/)写起，有全职团队，2026 年 11 月才出第一个测试版。
 - **好处：** Windows 包 0.29 MB，网页更新了应用就跟着新，不用重装。浏览器内核由微软和谷歌更新。
 - **代价：** 没买签名，Windows 会弹警告。少数 Windows 10 要先装 WebView2。内存和开一个网页差不多，省不下来。官方应用另写了一套抓游戏画面的程序，我们没有，需要的人装官方的。
 - **什么时候换：** 官方的新桌面应用出来以后重新比一次。
