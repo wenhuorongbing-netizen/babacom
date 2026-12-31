@@ -1,0 +1,321 @@
+diff --git a/fluxer_app/index.html b/fluxer_app/index.html
+index bb35b9f5..3aefaf34 100644
+--- a/fluxer_app/index.html
++++ b/fluxer_app/index.html
+@@ -3,7 +3,7 @@
+ <html lang="en">
+ <head>
+ <meta charset="utf-8">
+-<title>Fluxer</title>
++<title>BabaCom</title>
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content, maximum-scale=1">
+ <meta name="description" content="Fluxer is a free and open source instant messaging and VoIP chat app built for friends, groups, and communities.">
+ <link rel="preconnect" href="{{STATIC_CDN_ENDPOINT}}">
+@@ -14,7 +14,7 @@
+ <link rel="apple-touch-icon" sizes="180x180" href="{{STATIC_CDN_ENDPOINT}}/web/apple-touch-icon.png">
+ <meta name="apple-mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-status-bar-style" content="default">
+-<meta name="apple-mobile-web-app-title" content="Fluxer">
++<meta name="apple-mobile-web-app-title" content="BabaCom">
+ <meta name="mobile-web-app-capable" content="yes">
+ <meta name="theme-color" content="#1a181e">
+ <meta name="darkreader-lock">
+diff --git a/fluxer_app/src/features/app/components/dialogs/components/ClientInfo.tsx b/fluxer_app/src/features/app/components/dialogs/components/ClientInfo.tsx
+index 3a60b9f0..a8c17352 100644
+--- a/fluxer_app/src/features/app/components/dialogs/components/ClientInfo.tsx
++++ b/fluxer_app/src/features/app/components/dialogs/components/ClientInfo.tsx
+@@ -92,17 +92,30 @@ export const ClientInfo = observer(() => {
+ 		TextCopyCommands.copy(i18n, formatClientBuildInfo(clientInfo, {unknownLabel}));
+ 	};
+ 	return (
+-		<Tooltip text={i18n._(CLICK_TO_COPY_DESCRIPTOR)} data-flx="app.client-info.tooltip">
+-			<FocusRing data-flx="app.client-info.focus-ring">
+-				<button type="button" onClick={onClick} className={styles.button} data-flx="app.client-info.button.click">
+-					{desktopBuildLabel && <span data-flx="app.client-info.span">{desktopBuildLabel}</span>}
+-					<span data-flx="app.client-info.span--2">{buildLabel}</span>
+-					<span data-flx="app.client-info.span--4">
+-						{browserName} {browserVersion}
+-					</span>
+-					<span data-flx="app.client-info.span--5">{osDescription}</span>
+-				</button>
+-			</FocusRing>
+-		</Tooltip>
++		<>
++			{isDesktopApp && (
++				<a
++					className={styles.button}
++					href="https://github.com/wenhuorongbing-netizen/babacom"
++					target="_blank"
++					rel="noreferrer"
++					data-flx="app.client-info.source-link"
++				>
++					BabaCom 源代码
++				</a>
++			)}
++			<Tooltip text={i18n._(CLICK_TO_COPY_DESCRIPTOR)} data-flx="app.client-info.tooltip">
++				<FocusRing data-flx="app.client-info.focus-ring">
++					<button type="button" onClick={onClick} className={styles.button} data-flx="app.client-info.button.click">
++						{desktopBuildLabel && <span data-flx="app.client-info.span">{desktopBuildLabel}</span>}
++						<span data-flx="app.client-info.span--2">{buildLabel}</span>
++						<span data-flx="app.client-info.span--4">
++							{browserName} {browserVersion}
++						</span>
++						<span data-flx="app.client-info.span--5">{osDescription}</span>
++					</button>
++				</FocusRing>
++			</Tooltip>
++		</>
+ 	);
+ });
+diff --git a/fluxer_app/src/features/app/config/I18nDisplayConstants.ts b/fluxer_app/src/features/app/config/I18nDisplayConstants.ts
+index c48c5412..41ab02da 100644
+--- a/fluxer_app/src/features/app/config/I18nDisplayConstants.ts
++++ b/fluxer_app/src/features/app/config/I18nDisplayConstants.ts
+@@ -37,8 +37,8 @@ export const VISIONARY_LIFETIME_BADGE_LABEL = 'Visionary #42';
+ export const LINK_PREVIEW_EXAMPLE_URL = 'https://fluxer.com';
+ export const THE_OTHER_PLATFORM_TEMPLATE_EXAMPLE_URL = `https://${THE_OTHER_PLATFORM.toLowerCase()}.new/abcd1234`;
+ const DESKTOP_DOWNLOAD_URLS: Record<string, string> = {
+-	stable: 'https://fluxer.com/download',
+-	canary: 'https://canary.fluxer.com/download',
++	stable: 'https://app.beidi.games/easy/',
++	canary: 'https://app.beidi.games/easy/',
+ 	development: 'http://localhost:8088/download',
+ };
+ 
+diff --git a/fluxer_app/src/features/app/config/ProductConstants.ts b/fluxer_app/src/features/app/config/ProductConstants.ts
+index 3b55a1f1..c29e7e24 100644
+--- a/fluxer_app/src/features/app/config/ProductConstants.ts
++++ b/fluxer_app/src/features/app/config/ProductConstants.ts
+@@ -1,4 +1,4 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ 
+-export const PRODUCT_NAME = 'Fluxer';
++export const PRODUCT_NAME = 'BabaCom';
+ export const DEFAULT_PREMIUM_PRODUCT_NAME = 'Premium';
+diff --git a/fluxer_app/src/features/platform/utils/Autostart.ts b/fluxer_app/src/features/platform/utils/Autostart.ts
+index d3e84cab..74151c85 100644
+--- a/fluxer_app/src/features/platform/utils/Autostart.ts
++++ b/fluxer_app/src/features/platform/utils/Autostart.ts
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ 
+ import {Logger} from '@app/features/platform/utils/AppLogger';
+-import {getElectronAPI, isNativeLinux} from '@app/features/ui/utils/NativeUtils';
++import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
+ 
+ const logger = new Logger('AutostartUtils');
+ 
+@@ -47,14 +47,8 @@ export async function ensureAutostartDefault(): Promise<boolean | null> {
+ 	if (!electronApi) return null;
+ 	try {
+ 		const initialized = await electronApi.autostartIsInitialized();
+-		let enabled = await electronApi.autostartIsEnabled();
+-		if (!initialized && !enabled && !isNativeLinux()) {
+-			const desktopInfo = await electronApi.getDesktopInfo().catch(() => null);
+-			if (!desktopInfo?.portable) {
+-				await electronApi.autostartEnable();
+-				enabled = await electronApi.autostartIsEnabled();
+-			}
+-		}
++		// BabaCom: starting with the computer is off until the user turns it on in settings.
++		const enabled = await electronApi.autostartIsEnabled();
+ 		if (!initialized) {
+ 			await electronApi.autostartMarkInitialized();
+ 		}
+diff --git a/fluxer_app/src/features/ui/components/icons/FluxerWordmark.tsx b/fluxer_app/src/features/ui/components/icons/FluxerWordmark.tsx
+index fd247a22..9434b3d9 100644
+--- a/fluxer_app/src/features/ui/components/icons/FluxerWordmark.tsx
++++ b/fluxer_app/src/features/ui/components/icons/FluxerWordmark.tsx
+@@ -1,6 +1,6 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ 
+-import {DEFAULT_APP_SHELL_BRANDING, resolveAppShellBranding} from '@app/features/app/state/AppShellBranding';
++import {resolveAppShellBranding} from '@app/features/app/state/AppShellBranding';
+ import RuntimeConfig from '@app/features/app/state/RuntimeConfig';
+ import {type BrandSvgProps, getDataFlx, getImageSizingProps} from '@app/features/ui/components/icons/BrandImageUtils';
+ import FluxerWordmarkMonochromeAsset from '@app/media/images/fluxer-logo-wordmark-monochrome.svg?react';
+@@ -52,7 +52,8 @@ export const FluxerWordmark = observer(
+ 				/>
+ 			);
+ 		}
+-		if (productName !== DEFAULT_APP_SHELL_BRANDING.productName) {
++		// BabaCom: the built-in drawing spells Fluxer, any other name is written out.
++		if (productName !== 'Fluxer') {
+ 			const style: React.CSSProperties = {
+ 				alignItems: 'center',
+ 				display: 'inline-flex',
+diff --git a/fluxer_desktop/electron-builder.config.cjs b/fluxer_desktop/electron-builder.config.cjs
+index c3024d8e..e0745661 100644
+--- a/fluxer_desktop/electron-builder.config.cjs
++++ b/fluxer_desktop/electron-builder.config.cjs
+@@ -18,16 +18,16 @@ const {
+ const execFileAsync = promisify(execFile);
+ const CHANNELS = {
+ 	stable: {
+-		productName: 'Fluxer',
++		productName: 'BabaCom',
+ 		linuxOptDirName: 'Fluxer',
+-		artifactProductName: 'Fluxer',
+-		appId: 'app.fluxer',
++		artifactProductName: 'BabaComDesktop',
++		appId: 'games.beidi.babacom.desktop',
+ 		iconDirectory: 'icons-stable',
+ 		packageName: 'fluxer_desktop',
+ 		linuxPackageName: 'fluxer',
+ 		linuxDesktopId: 'app.fluxer.FluxerDesktop',
+ 		linuxComment: 'Instant messaging and VoIP',
+-		protocolScheme: 'fluxer',
++		protocolScheme: 'babacom',
+ 		macEntitlements: 'build_resources/entitlements.mac.stable.plist',
+ 		notarize: true,
+ 		provisioningProfile: 'build_resources/profiles/Fluxer.provisionprofile',
+@@ -1733,9 +1733,11 @@ module.exports = {
+ 	extraMetadata: {
+ 		main: 'dist/main/index.js',
+ 		name: metadataName,
++		author: {name: 'BabaCom'}, // company name in the exe properties
+ 		...(shellVersion ? {version: shellVersion} : {}),
+ 		...(targetPlatform === 'linux' ? {desktopName: `${linuxDesktopId}.desktop`} : {}),
+ 	},
++	extraFiles: [{from: '../LICENSE', to: 'LICENSE.AGPL.txt'}],
+ 	extraResources: [
+ 		{
+ 			from: `build_resources/${iconDir}/`,
+@@ -1890,6 +1892,7 @@ module.exports = {
+ 		],
+ 	},
+ 	win: {
++		executableName: 'BabaComDesktop',
+ 		icon: `build_resources/${iconDir}/icon.ico`,
+ 		target: winTargets,
+ 	},
+diff --git a/fluxer_desktop/src/common/Constants.ts b/fluxer_desktop/src/common/Constants.ts
+index d07988ee..3bf45f21 100644
+--- a/fluxer_desktop/src/common/Constants.ts
++++ b/fluxer_desktop/src/common/Constants.ts
+@@ -9,7 +9,7 @@ import {
+ } from '@fluxer/desktop_ipc/src/LocalAppRouteContract';
+ 
+ const CHANNEL_APP_PROTOCOLS: Record<BuildChannel, string> = {
+-	stable: 'fluxer',
++	stable: 'babacom',
+ 	canary: 'fluxer',
+ 	development: 'fluxer-development',
+ };
+@@ -24,8 +24,8 @@ export const CHANNEL_APP_URLS: Record<BuildChannel, string> = {
+ };
+ export const LOCAL_DEVELOPMENT_INSTANCE_URL = BUILD_CHANNEL === 'development' ? DEVELOPMENT_APP_URL : null;
+ export const DOWNLOAD_PAGE_URLS: Record<BuildChannel, string> = {
+-	stable: 'https://fluxer.com/download',
+-	canary: 'https://canary.fluxer.com/download',
++	stable: 'https://app.beidi.games/easy/',
++	canary: 'https://app.beidi.games/easy/',
+ 	development: 'http://localhost:8088/download',
+ };
+ export const STABLE_MIGRATED_APP_ORIGIN = 'https://fluxer.com';
+diff --git a/fluxer_desktop/src/common/DesktopIdentity.ts b/fluxer_desktop/src/common/DesktopIdentity.ts
+index 328b00c3..be78fbf2 100644
+--- a/fluxer_desktop/src/common/DesktopIdentity.ts
++++ b/fluxer_desktop/src/common/DesktopIdentity.ts
+@@ -3,7 +3,7 @@
+ import {BUILD_CHANNEL, type BuildChannel} from '@electron/common/BuildChannel';
+ 
+ const DESKTOP_APP_NAMES: Record<BuildChannel, string> = {
+-	stable: 'Fluxer',
++	stable: 'BabaCom',
+ 	canary: 'Fluxer Canary',
+ 	development: 'Fluxer Development',
+ };
+@@ -28,17 +28,17 @@ const LINUX_PORTAL_SESSION_TOKENS: Record<BuildChannel, string> = {
+ 	development: 'fluxer_development_global_shortcuts',
+ };
+ const WINDOWS_VELOPACK_IDS: Record<BuildChannel, string> = {
+-	stable: 'fluxer_desktop',
++	stable: 'BabaComDesktop',
+ 	canary: 'fluxer_desktop_canary',
+ 	development: 'fluxer_desktop_development',
+ };
+ const WINDOWS_APP_USER_MODEL_IDS: Record<BuildChannel, string> = {
+-	stable: 'Fluxer.Fluxer',
++	stable: 'games.beidi.babacom.desktop',
+ 	canary: 'Fluxer.Fluxer.Canary',
+ 	development: 'Fluxer.Fluxer.Development',
+ };
+ const WINDOWS_TOAST_ACTIVATOR_CLSIDS: Record<BuildChannel, string> = {
+-	stable: '{48EEF21B-F3AE-431E-8CF2-386FFB2143F2}',
++	stable: '{6F3C1E52-8B0D-4C57-9A41-2D7A5E9B1C84}',
+ 	canary: '{9CEDB5C0-3552-43B0-A279-2232E0CDF74C}',
+ 	development: '{B277AB5D-371C-4098-A76D-1DAE00AC0863}',
+ };
+diff --git a/fluxer_desktop/src/common/UserDataPath.ts b/fluxer_desktop/src/common/UserDataPath.ts
+index c84d691d..183072a9 100644
+--- a/fluxer_desktop/src/common/UserDataPath.ts
++++ b/fluxer_desktop/src/common/UserDataPath.ts
+@@ -3,7 +3,6 @@
+ import fs from 'node:fs';
+ import path from 'node:path';
+ import {BUILD_CHANNEL, type BuildChannel} from '@electron/common/BuildChannel';
+-import {IS_OFFLINE_BUILD} from '@electron/common/OfflineBuild';
+ import {getPortableDataRoot} from '@electron/main/LaunchOptions';
+ import {app} from 'electron';
+ 
+@@ -17,7 +16,7 @@ interface UserDataPaths {
+ type ChannelStorageDirectoryMap = Record<BuildChannel, string>;
+ 
+ const channelStorageDirectoryMap: ChannelStorageDirectoryMap = {
+-	stable: 'fluxer',
++	stable: 'BabaComDesktop',
+ 	canary: 'fluxercanary',
+ 	development: 'fluxerdevelopment',
+ };
+@@ -76,9 +75,7 @@ function resolveUserDataPaths(channel: BuildChannel): {
+ 	base: string;
+ 	portable: boolean;
+ } {
+-	const directoryName = IS_OFFLINE_BUILD
+-		? `${channelStorageDirectoryMap[channel]}-distro`
+-		: channelStorageDirectoryMap[channel];
++	const directoryName = channelStorageDirectoryMap[channel];
+ 	const portable = detectPortableMode();
+ 	if (portable) {
+ 		const base = path.join(getPortableBasePath(), directoryName);
+diff --git a/fluxer_desktop/src/main/Autostart.ts b/fluxer_desktop/src/main/Autostart.ts
+index 9140caca..c7bf5ab8 100644
+--- a/fluxer_desktop/src/main/Autostart.ts
++++ b/fluxer_desktop/src/main/Autostart.ts
+@@ -158,7 +158,8 @@ function getAutoLaunchConfig(): AutoLaunchConfig {
+ }
+ 
+ function getWindowsLoginItemNames(): Array<string> {
+-	const names = [WINDOWS_APP_USER_MODEL_ID, ...WINDOWS_LEGACY_APP_USER_MODEL_IDS, APP_NAME];
++	// BabaCom: not APP_NAME, the Run entry called BabaCom belongs to the lite app.
++	const names = [WINDOWS_APP_USER_MODEL_ID, ...WINDOWS_LEGACY_APP_USER_MODEL_IDS];
+ 	return [...new Set(names)];
+ }
+ 
+diff --git a/fluxer_desktop/src/preload/splash.cjs b/fluxer_desktop/src/preload/splash.cjs
+index 65c4309e..3103dcc2 100644
+--- a/fluxer_desktop/src/preload/splash.cjs
++++ b/fluxer_desktop/src/preload/splash.cjs
+@@ -63,7 +63,7 @@ const ACTION_CHANNELS = new Map([
+ 	['quit', SPLASH_QUIT_CHANNEL],
+ ]);
+ const DEFAULT_STRINGS = Object.freeze({
+-	windowTitle: 'Fluxer Updater',
++	windowTitle: 'BabaCom',
+ 	checkingForUpdates: 'Checking for updates…',
+ 	downloadingUpdates: 'Downloading update {current} of {total}…',
+ 	installingUpdates: 'Installing update {current} of {total}…',
+diff --git a/fluxer_desktop/src/splash/index.html b/fluxer_desktop/src/splash/index.html
+index 8c7eb935..02a5d458 100644
+--- a/fluxer_desktop/src/splash/index.html
++++ b/fluxer_desktop/src/splash/index.html
+@@ -2,7 +2,7 @@
+ <html lang="en">
+ 	<head>
+ 		<meta charset="utf-8" />
+-		<title>Fluxer Updater</title>
++		<title>BabaCom</title>
+ 		<link rel="stylesheet" href="./index.css" />
+ 	</head>
+ 	<body>
