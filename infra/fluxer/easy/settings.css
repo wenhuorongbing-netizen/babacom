@@ -15,13 +15,12 @@
 #bb-dock { position: fixed; z-index: 100; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #2B2D33; border-radius: 12px; background: #101114; color: #F3F4F6; box-shadow: 0 12px 32px rgb(0 0 0 / .5); }
 #bb-dock .bb-head { height: 48px; }
 #bb-dock .bb-head button { left: auto; right: 2px; }
-#bb-menu { position: fixed; inset: auto; box-sizing: border-box; width: 288px; max-width: calc(100vw - 16px); margin: 0; padding: 8px; border: 1px solid #2B2D33; border-radius: 12px; background: #17191E; color: #F3F4F6; box-shadow: 0 12px 32px rgb(0 0 0 / .5); }
+#bb-menu { position: fixed; inset: auto; overflow-y: auto; box-sizing: border-box; width: 288px; max-width: calc(100vw - 16px); margin: 0; padding: 8px; border: 1px solid #2B2D33; border-radius: 12px; background: #17191E; color: #F3F4F6; box-shadow: 0 12px 32px rgb(0 0 0 / .5); }
 #bb-menu:focus { outline: none; }
 #bb-menu h2 { padding: 8px 12px; font-size: 14px; font-weight: 600; }
 #bb-menu button { position: relative; display: block; width: 100%; padding: 10px 36px 10px 12px; border-radius: 8px; text-align: left; cursor: pointer; }
 #bb-menu button:hover { background: #22252C; }
 #bb-menu button:focus-visible { outline: 2px solid #F3F4F6; outline-offset: -2px; }
-#bb-menu button:disabled { opacity: .5; }
 #bb-menu button[aria-pressed=true]::after { content: '✓'; position: absolute; right: 12px; top: 50%; translate: 0 -50%; color: #D8B574; font-weight: 700; }
 #bb-menu b { display: block; font-size: 15px; font-weight: 600; }
 #bb-menu :is(span, p) { font-size: 13px; line-height: 1.5; color: #A6ABB5; }

@@ -35,19 +35,20 @@ function button(icon, words, onclick) {
   b.innerHTML = `<svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="${icon}"/></svg>${words}`
   return b
 }
+const name = (b, now) => {
+  b.lastChild.data = now || '服务器'
+  b.ariaLabel = b.title = `换语音服务器${now && '，现在是' + now}`
+}
 function server() {
-  const now = region.place() || '服务器', b = button(GLOBE, now, () => region.open(b))
+  const b = button(GLOBE, '服务器', () => region.open(b))
   b.id = 'bb-server'
-  b.ariaLabel = b.title = `换语音服务器，现在是${now}`
+  name(b, region.place())
   return b
 }
 region.watch(now => {
-  if (!now) region.shut()
-  const old = document.querySelector('#bb-server')
-  if (!old) return
-  const b = server()
-  b.className = old.className
-  old.replaceWith(b)
+  region.shut() // 别人换了，菜单里的勾就不对了
+  const b = document.querySelector('#bb-server')
+  if (b) name(b, now)
 })
 // Fluxer 重画面板时会把我们的一行丢掉，所以每次都看一眼，已经在的不动
 function put() {
