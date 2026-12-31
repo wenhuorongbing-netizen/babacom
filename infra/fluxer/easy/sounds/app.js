@@ -3,7 +3,7 @@
 // 平时在通话里直接送，不限次数，见 line.js。送不了的时候（比如直连的私聊通话）才走 Fluxer 的接口。
 const MOST = 8, SECONDS = 5, TIMES = 3, PER = 30000; // Fluxer 的限制：每人 8 个，每个约 5 秒，接口 30 秒放 3 次
 const HEAVY = 30e6;
-let sounds = [], joins = {}, sent = [], limited, loaded, editing, sure, hint = '';
+let sounds = [], joins = {}, sent = [], limited = true, loaded, editing, sure, hint = '';
 
 // ---------- 听 ----------
 let playing;
@@ -38,7 +38,7 @@ async function fetched(s) {
 let wire, dm; // dm：正在通话的私聊。服务器只在打来的那一刻告诉这一页，所以问开着通话的那个标签页
 import('./line.js').then(l => {
   wire = l;
-  const look = async () => { const at = await l.where(); if (at !== dm) { dm = at; draw(); } };
+  const look = async () => { const at = await l.where(); if (at?.channel !== dm || limited !== !at?.sends) { dm = at?.channel; limited = !at?.sends; draw(); } };
   look(); setInterval(look, 2000);
 }).catch(() => {});
 function room() {
@@ -65,13 +65,13 @@ async function play(s, button) {
     });
   }
   const send = async () => {
-    limited = !await wire?.hand(at.id, s);
-    if (!limited && rest()) return; // 大家已经听到了，接口那边歇着
+    const heard = !limited && await wire.hand(at.id, s);
+    if (heard && rest()) return; // 大家已经听到了，接口那边歇着
     sent.push(Date.now());
     draw();
     try { await api('POST', `/voice/channels/${at.id}/entrance-sound`, { sound_id: s.id }); } catch (e) {
       if (e.status === 429) { sent = Array(TIMES).fill(Date.now()); e.words = '放得太勤，别人没听到'; }
-      if (limited) throw e;
+      if (!heard) throw e;
     }
   };
   let sound, missed;

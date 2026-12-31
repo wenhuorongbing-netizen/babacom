@@ -195,7 +195,7 @@ const say = (o, who = 'user_2_abc', topic = 'bb-sound') => [new TextEncoder().en
 const good = { path: '/media/entrance-sounds/2/abc.wav', hash: 'abc', ms: 900 }
 function hearer() {
   const room = new Map(), heard = []
-  line.listen({ on: (name, f) => room.set(name, f) }, d => heard.push(d.hash))
+  line.listen({ on: (name, f) => room.set(name, f), localParticipant: { identity: 'user_1_x' } }, d => heard.push(d.hash))
   return { heard, get: (...x) => room.get('dataReceived')(...x) }
 }
 test('不限次数：同一声从两条路来，只放先到的；连放几次就响几次', t => {
@@ -212,21 +212,37 @@ test('不限次数：只放本人自己的声音文件，别的都不理', () =>
   p.get(...say(good, 'agent_2')); p.get(...say(good, null)); p.get(...say(good, 'user_2_abc', 'other'))
   p.get(new Uint8Array([1, 2]), { identity: 'user_2_abc' }, undefined, 'bb-sound')
   assert.deepEqual(p.heard, [])
-  p.get(...say(good)); p.get(...say(good))
+  p.get(...say(good)); p.get(...say({ ...good, id: '2' }))
   assert.deepEqual(p.heard, ['abc', 'abc'])
+})
+test('不限次数：两个标签页都送来的同一下只放一次，自己的不放，5 秒里最多放一个人 30 下', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 10000 })
+  const p = hearer(), at = { path: '/media/entrance-sounds/4/abc.wav', hash: 'abc', ms: 900 }
+  p.get(...say({ ...at, id: '1' }, 'user_4_a')); p.get(...say({ ...at, id: '1' }, 'user_4_b'))
+  assert.equal(p.heard.length, 1)
+  p.get(...say({ ...at, path: '/media/entrance-sounds/1/abc.wav', id: '1' }, 'user_1_y'))
+  assert.equal(p.heard.length, 1)
+  for (let i = 0; i < 200; i++) p.get(...say({ ...at, id: 'n' + i }, 'user_4_a'))
+  assert.equal(p.heard.length, 30)
+  t.mock.timers.tick(5001)
+  p.get(...say({ ...at, id: 'later' }, 'user_4_a'))
+  assert.equal(p.heard.length, 31)
 })
 test('不限次数：隔着标签页交出去；频道对不上、送不了消息，就说没人接', async t => {
   const sent = []
-  let now = { channel: '10', room: { localParticipant: { publishData: async (b, o) => sent.push([JSON.parse(new TextDecoder().decode(b)), o]) } } }
+  let now = { channel: '10', room: { engine: { sendDataPacket() {} }, localParticipant: { publishData: async (b, o) => { const { id, ...sound } = JSON.parse(new TextDecoder().decode(b)); assert.ok(id); sent.push([sound, o]) } } } }
   const s = { url: 'https://cdn.test/media/entrance-sounds/2/abc.wav', hash: 'abc', duration_ms: 900 }
   t.mock.method(globalThis, 'BroadcastChannel', class extends BroadcastChannel { constructor(name) { super(name); this.unref() } }) // 不然测试跑完退不出去
   line.carry(() => now)
-  assert.equal(await line.where(), '10')
-  assert.equal(await line.hand('10', s), '10')
+  assert.partialDeepStrictEqual(await line.where(), { channel: '10', sends: true })
+  assert.equal((await line.hand('10', s)).channel, '10')
   assert.deepEqual(sent, [[good, { reliable: true, topic: 'bb-sound' }]])
   assert.equal(await line.hand('11', s), undefined)
-  now = { channel: '10' } // 直连的私聊通话
-  assert.equal(await line.where(), '10')
+  // 直连的私聊通话；Fluxer 自己的新语音引擎，publishData 是空的；只能听不能说的人
+  for (const room of [undefined, { engine: 'v2', localParticipant: now.room.localParticipant }, { ...now.room, localParticipant: { ...now.room.localParticipant, permissions: { canPublishData: false } } }]) {
+    now = { channel: '10', room }
+    assert.partialDeepStrictEqual(await line.where(), { channel: '10', sends: false })
+  }
   assert.equal(await line.hand('10', s), undefined)
   now = undefined
   assert.equal(await line.where(), undefined)

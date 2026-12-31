@@ -16,14 +16,14 @@ function shut() {
   if (b) b.ariaExpanded = false
   if (on) b?.focus()
 }
-// 贴在通话面板上面，和它一样宽。窗口太矮时盖住一点频道列表，不超出屏幕
+// 贴在通话面板上面，和它一样宽。窗口矮了就跟着矮，不超出屏幕
 function open(button) {
   if (dock) return shut()
-  const { left, top, width } = $(STATUS + 'voice-connection-container').getBoundingClientRect()
+  const { left, top, width } = $(STATUS + 'voice-connection-container').getBoundingClientRect(), bottom = innerHeight - top + 8
   const close = h('button', { type: 'button', ariaLabel: '关掉音效板', onclick: shut })
   close.innerHTML = '<svg viewBox="0 0 256 256" aria-hidden="true"><path d="m139 128 63 63-11 11-63-63-63 63-11-11 63-63-63-63 11-11 63 63 63-63 11 11Z"/></svg>'
   dock = h('div', { id: 'bb-dock', role: 'dialog', ariaLabel: '音效板' }, h('div', { className: 'bb-head' }, close, h('h1', {}, '音效板')), frame('sounds', '', true, shut))
-  Object.assign(dock.style, { left: `${left}px`, bottom: `${innerHeight - top + 8}px`, width: `${Math.max(width, 340)}px`, height: `${Math.min(480, top - 16)}px` })
+  Object.assign(dock.style, { left: `${left}px`, bottom: `${bottom}px`, width: `${Math.max(width, 340)}px`, height: `min(480px, calc(100vh - ${bottom + 8}px))` })
   document.body.append(dock)
   button.ariaExpanded = true
 }
