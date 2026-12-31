@@ -25,7 +25,8 @@ test('不是我们改的：不动', () => {
 test('没存过或存坏了：不动，也不报错', () => { for (const bad of [undefined, '{不是 JSON', 'null']) assert.equal(undo(bad), null) })
 
 // 下面是换上去的降噪。声音好不好、快不快，在真的浏览器里量过，数字在架构文档 A15。
-const { HOP, LAG, fft, start, stream } = await import('./easy/noise/stream.js')
+const { HOP, LAG, fft, queue, start, stream } = await import('./easy/noise/stream.js')
+const wait = () => new Promise(done => setImmediate(done))
 const noise = n => Float32Array.from({ length: n }, (_, i) => Math.sin(i * i * .7) * .5)
 const near = (a, b, most) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < most, `第 ${i} 个：${x} 和 ${b[i]}`))
 
@@ -60,6 +61,34 @@ test('模型开始的状态从模型文件里读；读不出就报错', () => {
   assert.equal(state.length, 1000)
   assert.deepEqual([state[0], state[480], state[481], state[576], state[577]], [-1.5, -1.5, .25, .25, 0])
   assert.throws(() => start(file.subarray(0, 70500)))
+})
+test('排队：来不及就丢旧的，送出去的每一段都标对时间；坏了只说一次', async () => {
+  const past = Array(LAG).fill(-1), posted = []
+  let free = () => {}, slow = false, broken = false
+  const push = async samples => { // 假的模型：还回 LAG 段以前的那段
+    if (broken) throw Error('坏了')
+    if (slow) await new Promise(done => { free = done })
+    past.push(samples[0])
+    return Float32Array.of(past.shift())
+  }
+  const next = queue(push, message => posted.push(message))
+  let block = 0
+  const send = async n => { while (n--) { next({ block, samples: Float32Array.of(block++) }); await wait() } }
+  await send(20)
+  slow = true
+  await send(9) // 只算着一段，后面的排四段，中间丢了四段
+  slow = false
+  free()
+  await wait()
+  await send(20)
+  const times = posted.map(m => m.block)
+  assert.ok(posted.every(m => m.samples[0] === m.block), JSON.stringify(posted.map(m => [m.block, m.samples[0]])))
+  assert.deepEqual(times, [...Array(16).keys(), ...Array(19).keys().map(i => i + 25)])
+  posted.length = 0
+  broken = true
+  await send(9)
+  assert.equal(posted.length, 1)
+  assert.match(posted[0].error, /坏了/)
 })
 
 const pipe = () => ({ sent: [], postMessage(m) { this.sent.push(m) } })
@@ -104,32 +133,86 @@ test('一直赶不上：告诉 Fluxer 坏了；静音时不再送，也不算没
   assert.deepEqual(q.port.sent, [])
 })
 
-test('换降噪：只换电脑上 48 kHz 的 RNNoise；坏过一次就交还给 Fluxer', async () => {
+test('换降噪：只换电脑上 48 kHz 的 RNNoise；坏了就交还给 Fluxer', async () => {
   const workers = [], jar = {}
+  let broken = false, now = 0
   globalThis.document = { get cookie() { return Object.entries(jar).map(x => x.join('=')).join('; ') }, set cookie(c) { const [k, v] = c.split(';')[0].split('='); jar[k] = v } }
+  globalThis.location = { pathname: '/channels/x' }
   globalThis.matchMedia = () => ({ matches: false })
-  globalThis.Worker = class { constructor() { workers.push(this) } postMessage() {} terminate() { this.gone = true } }
+  globalThis.Worker = class { constructor() { if (broken) throw Error('开不了'); workers.push(this) } postMessage() {} terminate() { this.gone = true } }
   globalThis.AudioWorklet = class { got = []; async addModule(url) { this.got.push(String(url)) } }
   globalThis.AudioWorkletNode = class { constructor(context, name) { this.name = name; this.port = Object.assign(new EventTarget(), pipe()) } }
-  const later = globalThis.setTimeout
-  globalThis.setTimeout = () => 0 // 试跑那一段在真的浏览器里测
-  jar.bb_noise2 = 'ok'
-  await import('./easy/noise/swap.js')
-  globalThis.setTimeout = later
   const THEIRS = '@sapphi-red/web-noise-suppressor/rnnoise'
+  const real = { AudioWorkletNode, addModule: AudioWorklet.prototype.addModule, setTimeout, fetch, now: performance.now }
+  // 每次像重新打开网页一样
+  const open = async (state, answer = async () => new Response('worklet')) => {
+    globalThis.AudioWorkletNode = real.AudioWorkletNode
+    AudioWorklet.prototype.addModule = real.addModule
+    if (state !== undefined) jar.bb_noise2 = state
+    let trial
+    globalThis.setTimeout = f => { trial = f; return 0 }
+    globalThis.fetch = answer
+    await import('./easy/noise/swap.js?' + Math.random())
+    Object.assign(globalThis, { setTimeout: real.setTimeout, fetch: real.fetch })
+    for (let i = 0; i < 5; i++) await wait()
+    return trial
+  }
   const context = async (sampleRate = 48000) => { const c = Object.assign(new EventTarget(), { sampleRate, state: 'running', audioWorklet: new AudioWorklet() }); await c.audioWorklet.addModule('/assets/rnnoise.js'); return c }
-  const c = await context()
-  assert.deepEqual(c.audioWorklet.got.map(u => u.split('/').pop()), ['rnnoise.js', 'worklet.js'])
-  assert.equal(new AudioWorkletNode(c, 'fluxer-voice-gate').name, 'fluxer-voice-gate')
-  assert.equal(new AudioWorkletNode(await context(44100), THEIRS).name, THEIRS)
-  assert.equal(workers.length, 0)
-  const node = new AudioWorkletNode(c, THEIRS)
-  assert.equal(node.name, 'babacom-noise')
-  assert.ok(node instanceof AudioWorkletNode)
-  node.port.sent[0].worker.close()
-  node.port.postMessage('destroy')
-  assert.ok(workers[0].gone && node.port.sent.includes('destroy'))
-  node.port.dispatchEvent(new MessageEvent('message', { data: { type: 'error' } }))
-  assert.equal(new AudioWorkletNode(c, THEIRS).name, THEIRS)
-  assert.equal(jar.bb_noise2, '')
+  const say = (node, type) => node.port.dispatchEvent(new MessageEvent('message', { data: { type } }))
+  const end = node => { node.port.sent.find(m => m.worker)?.worker.close(); node.port.postMessage('destroy') }
+  const name = c => new AudioWorkletNode(c, THEIRS).name
+  performance.now = () => now
+  try {
+    await open('ok')
+    const c = await context()
+    assert.equal(c.audioWorklet.got.length, 2)
+    assert.equal(new AudioWorkletNode(c, 'fluxer-voice-gate').name, 'fluxer-voice-gate')
+    assert.equal(name(await context(44100)), THEIRS)
+    assert.equal(workers.length, 0)
+    const node = new AudioWorkletNode(c, THEIRS)
+    assert.equal(node.name, 'babacom-noise')
+    assert.ok(node instanceof AudioWorkletNode)
+    say(node, 'ready')
+    now += 60000
+    end(node)
+    assert.ok(workers[0].gone && node.port.sent.includes('destroy'))
+    const next = new AudioWorkletNode(c, THEIRS)
+    assert.equal(next.name, 'babacom-noise', '好好用完的，下次还换')
+    say(next, 'ready')
+    say(next, 'error')
+    end(next)
+    assert.equal(name(c), THEIRS)
+    assert.equal(jar.bb_noise2, 'bad')
+    assert.equal(await open(), undefined, '通话中途坏过的，重新打开也不再试')
+    assert.equal(name(await context()), THEIRS)
+
+    await open('ok')
+    const late = await context(), slow = new AudioWorkletNode(late, THEIRS)
+    now += 4000
+    end(slow)
+    assert.equal(name(late), THEIRS, '等不到就下次给 RNNoise')
+    assert.equal(jar.bb_noise2, '')
+
+    await open('ok')
+    const none = await context()
+    broken = true
+    assert.equal(name(none), THEIRS, '后台线程开不了')
+    broken = false
+
+    await open('ok', () => new Promise(() => {})) // 我们的文件一直下不来
+    const stuck = await context()
+    assert.equal(stuck.audioWorklet.got.length, 1)
+    assert.equal(name(stuck), THEIRS)
+
+    for (const [took, state] of [[3, 'ok'], [9, '']]) {
+      const trial = await open('')
+      const soon = globalThis.setTimeout
+      globalThis.setTimeout = () => 0
+      trial()
+      workers.at(-1).onmessage({ data: { took } })
+      globalThis.setTimeout = soon
+      assert.equal(jar.bb_noise2, state)
+      assert.ok(workers.at(-1).gone)
+    }
+  } finally { performance.now = real.now }
 })

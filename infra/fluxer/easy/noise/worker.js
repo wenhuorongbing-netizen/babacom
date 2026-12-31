@@ -1,6 +1,6 @@
 // 在后台线程里跑降噪模型。swap.js 开它：先试一次够不够快，通话时再开一个，和 worklet.js 直接来往。
 import * as ort from './model/ort.js'
-import { HOP, LAG, start, stream } from './stream.js'
+import { HOP, queue, start, stream } from './stream.js'
 
 const get = async name => {
   const r = await fetch(new URL('./model/' + name, import.meta.url))
@@ -35,21 +35,8 @@ onmessage = async ({ data: port }) => {
       took.push(performance.now() - at)
     }
     if (!port) return postMessage({ took: took.slice(20).sort((a, b) => a - b)[50] })
-    const waiting = []
-    let busy = false
-    port.onmessage = async ({ data }) => {
-      waiting.push(data)
-      if (waiting.length > 4) waiting.shift() // 来不及了，太旧的不算，算出来也过了播放的时候
-      if (busy) return
-      busy = true
-      try {
-        while (waiting.length) {
-          const { block, samples } = waiting.shift(), out = await push(samples)
-          port.postMessage({ block: block - LAG, samples: out }, [out.buffer])
-        }
-      } catch (e) { port.postMessage({ error: String(e) }) }
-      busy = false
-    }
+    const next = queue(push, (message, move) => port.postMessage(message, move))
+    port.onmessage = ({ data }) => next(data)
     port.postMessage({ ready: true })
   } catch (e) { (port ?? self).postMessage({ error: String(e) }) }
 }

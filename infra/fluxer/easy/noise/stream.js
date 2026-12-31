@@ -76,3 +76,24 @@ export function stream(run, keep = KEEP) {
     return out
   }
 }
+
+// 排队算。来不及时丢掉太旧的，丢过之后要再连着算满 LAG+1 段才往外送：前几段里混着丢之前的，对不上时间，播原声更好。
+export function queue(push, post) {
+  const waiting = []
+  let busy = false, last = -1, row = 0
+  return async data => {
+    waiting.push(data)
+    if (waiting.length > 4) waiting.shift()
+    if (busy) return
+    busy = true // 出错就不放开，只报一次
+    try {
+      while (waiting.length) {
+        const { block, samples } = waiting.shift(), out = await push(samples)
+        row = block === last + 1 ? row + 1 : 1
+        last = block
+        if (row > LAG) post({ block: block - LAG, samples: out }, [out.buffer])
+      }
+      busy = false
+    } catch (e) { post({ error: String(e) }) }
+  }
+}
