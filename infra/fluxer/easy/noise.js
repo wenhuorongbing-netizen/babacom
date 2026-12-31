@@ -1,28 +1,22 @@
-// 电脑上默认用 Fluxer 自带的强力降噪（DeepFilterNet）。Fluxer 自己默认用的是弱一些的 RNNoise。
-// 只改没选过的人的默认值。在“设置 → 语音和视频”里选过处理方式的，不动；以后再选，Fluxer 按麦克风另外记，那个优先。
-// 有时 Fluxer 启动得比这里早，那就从下次打开开始生效。
-// 手机和平板不改：模型要下载约 11 MB，也更费电。
+// 撤回强力降噪（DeepFilterNet）：2026-12-30 我们把它设成电脑上的默认，人声会变怪，2026-12-31 换回 Fluxer 自己的默认。
+// 只改我们当时写进去的那种记录，手机当时没改过。自己给麦克风选过的不动：Fluxer 按麦克风另外记，那个优先。
+// 有时 Fluxer 启动得比这里早，会把旧的写回来，所以下次打开再看一眼；看到已经换回来了，这台设备就不再查。
 // p2p.js 加载它。官方应用不加载我们的脚本。
 const id = '["global","VoiceSettings"]'
+const DONE = 'bb_noise=back'
 
 // 给出新的设置；不该改就给 null。
-export function strong(value) {
-  let old = { __mps__: { version: 1 } } // 没有 __mps__ 的，Fluxer 会当成坏的删掉
-  if (value) try { old = JSON.parse(value) } catch { return null }
-  if (!old) return null // 存坏了的，留给 Fluxer 自己处理
-  const chosen = (old.voiceProcessingMode ?? 'voice') !== 'voice' || old.noiseSuppressionBackendPrefV1 || Object.keys(old.voiceProcessingModeByDeviceLabel ?? {}).length
-  if (chosen) return null
-  return JSON.stringify({
-    ...old,
-    voiceProcessingMode: 'custom', // 只有“自定义”能选降噪的种类
-    noiseSuppressionBackendPrefV1: 'deep_filter',
-    deepFilterDefaultRetiredMigratedV1: true, // 没有它，Fluxer 会把 deep_filter 清掉
-    echoCancellation: true, // 这两样“专注人声”一直开着，换成“自定义”也要开着
-    vadAutoSensitivity: true,
-  })
+export function undo(value) {
+  let old
+  try { old = JSON.parse(value) } catch { return null } // 没存过，或者存坏了：不碰
+  const ours = old?.voiceProcessingMode === 'custom' && old.noiseSuppressionBackendPrefV1 === 'deep_filter'
+  if (!ours) return null
+  // 给哪支麦克风选过“自定义”，它用的降噪就是这一项，留着
+  const custom = Object.values(old.voiceProcessingModeByDeviceLabel ?? {}).includes('custom')
+  return JSON.stringify({ ...old, voiceProcessingMode: 'voice', noiseSuppressionBackendPrefV1: custom ? 'deep_filter' : null })
 }
 
-if (globalThis.document && !matchMedia('(pointer: coarse)').matches) {
+if (globalThis.document && !matchMedia('(pointer: coarse)').matches && !document.cookie.includes(DONE)) {
   // Fluxer 启动后会把 indexedDB 从网页上拿掉，空白的内嵌页里还有。
   const frame = document.createElement('iframe')
   frame.hidden = true
@@ -38,8 +32,9 @@ if (globalThis.document && !matchMedia('(pointer: coarse)').matches) {
     const entries = change.objectStore('entries')
     const get = entries.get(id)
     get.onsuccess = () => {
-      const value = strong(get.result?.value)
-      if (value) entries.put({ id, scope: 'global', key: 'VoiceSettings', value, updatedAt: { wall: Date.now(), seq: 0 } })
+      const value = undo(get.result?.value)
+      if (!value) document.cookie = `${DONE}; path=/; max-age=31536000; secure; samesite=lax`
+      else entries.put({ id, scope: 'global', key: 'VoiceSettings', value, updatedAt: { wall: Date.now(), seq: 0 } })
     }
     change.oncomplete = change.onabort = done
   }

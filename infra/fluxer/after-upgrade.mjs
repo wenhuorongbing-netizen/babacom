@@ -189,9 +189,9 @@ const lights = new Set([...js.matchAll(/module__(\w*?Speaking[A-Za-z]*)/g)].map(
 say(lights.has('containerSpeaking') && lights.has('avatarRingSpeaking') && !odd.length, `说话时会亮的样式 ${lights.size} 种${odd.length ? `，不认识的：${odd.join('、')}` : ''}`)
 // 安卓壳靠这几个认来电、接听、挂断、看通话里还有谁
 for (const name of ['data-incoming-call', '_mediaEngineFacade', 'getAllVoiceStatesInChannel', 'connectToVoiceChannel', 'disconnectFromVoiceChannel']) say(js.includes(name), `安卓壳用到的 ${name}`)
-// noise.js 靠这几个把强力降噪设成默认。名字变了它就不起作用，降噪退回 Fluxer 自己的默认
-for (const name of ['fluxer-app-storage', 'VoiceSettings', '__mps__', 'voiceProcessingMode', 'voiceProcessingModeByDeviceLabel', 'noiseSuppressionBackendPrefV1', 'deepFilterDefaultRetiredMigratedV1', 'deep_filter', 'vadAutoSensitivity']) say(new RegExp(`\\b${name}\\b`).test(js), `强力降噪用到的 ${name}`)
-say(/"fluxer-app-storage"[^{}]{0,200}"entries"/.test(js), '强力降噪用到的 entries，Fluxer 存设置的那张表')
+// noise.js 靠这几个把强力降噪换回默认。名字变了，还没换回来的人就一直是强力降噪
+for (const name of ['fluxer-app-storage', 'VoiceSettings', 'voiceProcessingMode', 'voiceProcessingModeByDeviceLabel', 'noiseSuppressionBackendPrefV1', 'deep_filter']) say(new RegExp(`\\b${name}\\b`).test(js), `撤回降噪用到的 ${name}`)
+say(/"fluxer-app-storage"[^{}]{0,200}"entries"/.test(js), '撤回降噪用到的 entries，Fluxer 存设置的那张表')
 // Windows 壳通话时替人按这两个默认键
 for (const [what, key] of [['mute', 'm'], ['deafen', 'd']]) say(new RegExp(`action:"voice_toggle_${what}",label:[^{}]*combo:\\{key:"${key}",ctrlOrMeta:!0,shift:!0,`).test(js), `Windows 壳用到的 Ctrl+Shift+${key.toUpperCase()}`)
 for (const name of ['navigator.setAppBadge', 'navigator.clearAppBadge']) say(js.includes(name), `Windows 壳画未读数用到的 ${name}`)
