@@ -15,10 +15,13 @@ new file mode 100644
 index 00000000..a674a734
 --- /dev/null
 +++ b/fluxer_desktop/src/common/SignedUpdateConfig.ts
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,17 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +import {IS_OFFLINE_BUILD} from '@electron/common/OfflineBuild';
++
++// Set by the build (2-server.patch); absent means the real site.
++declare const __BABACOM_SERVER__: string | undefined;
 +
 +export const SIGNED_UPDATE_URL = 'https://app.beidi.games/easy/desktop/';
 +// Base64 of X||Y (ECDSA P-256) of the signing key "BabaCom Desktop". Empty turns updating off.
@@ -28,7 +31,8 @@ index 00000000..a674a734
 +	IS_OFFLINE_BUILD &&
 +	process.platform === 'win32' &&
 +	SIGNED_UPDATE_PUBLIC_KEY !== '' &&
-+	(process.env.BABACOM_SERVER || 'https://app.beidi.games') === 'https://app.beidi.games';
++	((typeof __BABACOM_SERVER__ === 'string' && __BABACOM_SERVER__) || 'https://app.beidi.games') ===
++		'https://app.beidi.games';
 diff --git a/fluxer_desktop/src/main/Bootstrap.ts b/fluxer_desktop/src/main/Bootstrap.ts
 index 0eeae1e5..590d2de2 100644
 --- a/fluxer_desktop/src/main/Bootstrap.ts
