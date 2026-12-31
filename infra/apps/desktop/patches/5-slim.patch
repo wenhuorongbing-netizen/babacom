@@ -16,7 +16,7 @@ index 36f10166..3837103c 100644
  }
  
 diff --git a/fluxer_desktop/electron-builder.config.cjs b/fluxer_desktop/electron-builder.config.cjs
-index c3024d8e..65643bcd 100644
+index c3024d8e..d8510848 100644
 --- a/fluxer_desktop/electron-builder.config.cjs
 +++ b/fluxer_desktop/electron-builder.config.cjs
 @@ -1729,7 +1729,11 @@ module.exports = {
@@ -27,7 +27,7 @@ index c3024d8e..65643bcd 100644
 +		'!dist/renderer/assets/fluxer_deepfilter/**',
 +		'!dist/renderer/assets/{fluxer_fonts_tc,fluxer_fonts_jp}/**',
  	],
-+	electronLanguages: ['en-US', 'zh-CN', 'zh-TW'],
++	electronLanguages: ['en-US', 'zh-CN', 'zh-TW', 'de'],
  	extraMetadata: {
  		main: 'dist/main/index.js',
  		name: metadataName,

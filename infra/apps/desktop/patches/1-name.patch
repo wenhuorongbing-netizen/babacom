@@ -67,6 +67,21 @@ index 3a60b9f0..a8c17352 100644
 +		</>
  	);
  });
+diff --git a/fluxer_app/src/features/app/config/I18nDisplayConstants.ts b/fluxer_app/src/features/app/config/I18nDisplayConstants.ts
+index c48c5412..41ab02da 100644
+--- a/fluxer_app/src/features/app/config/I18nDisplayConstants.ts
++++ b/fluxer_app/src/features/app/config/I18nDisplayConstants.ts
+@@ -37,8 +37,8 @@ export const VISIONARY_LIFETIME_BADGE_LABEL = 'Visionary #42';
+ export const LINK_PREVIEW_EXAMPLE_URL = 'https://fluxer.com';
+ export const THE_OTHER_PLATFORM_TEMPLATE_EXAMPLE_URL = `https://${THE_OTHER_PLATFORM.toLowerCase()}.new/abcd1234`;
+ const DESKTOP_DOWNLOAD_URLS: Record<string, string> = {
+-	stable: 'https://fluxer.com/download',
+-	canary: 'https://canary.fluxer.com/download',
++	stable: 'https://app.beidi.games/easy/',
++	canary: 'https://app.beidi.games/easy/',
+ 	development: 'http://localhost:8088/download',
+ };
+ 
 diff --git a/fluxer_app/src/features/app/config/ProductConstants.ts b/fluxer_app/src/features/app/config/ProductConstants.ts
 index 3b55a1f1..c29e7e24 100644
 --- a/fluxer_app/src/features/app/config/ProductConstants.ts
@@ -77,6 +92,36 @@ index 3b55a1f1..c29e7e24 100644
 -export const PRODUCT_NAME = 'Fluxer';
 +export const PRODUCT_NAME = 'BabaCom';
  export const DEFAULT_PREMIUM_PRODUCT_NAME = 'Premium';
+diff --git a/fluxer_app/src/features/platform/utils/Autostart.ts b/fluxer_app/src/features/platform/utils/Autostart.ts
+index d3e84cab..74151c85 100644
+--- a/fluxer_app/src/features/platform/utils/Autostart.ts
++++ b/fluxer_app/src/features/platform/utils/Autostart.ts
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ 
+ import {Logger} from '@app/features/platform/utils/AppLogger';
+-import {getElectronAPI, isNativeLinux} from '@app/features/ui/utils/NativeUtils';
++import {getElectronAPI} from '@app/features/ui/utils/NativeUtils';
+ 
+ const logger = new Logger('AutostartUtils');
+ 
+@@ -47,14 +47,8 @@ export async function ensureAutostartDefault(): Promise<boolean | null> {
+ 	if (!electronApi) return null;
+ 	try {
+ 		const initialized = await electronApi.autostartIsInitialized();
+-		let enabled = await electronApi.autostartIsEnabled();
+-		if (!initialized && !enabled && !isNativeLinux()) {
+-			const desktopInfo = await electronApi.getDesktopInfo().catch(() => null);
+-			if (!desktopInfo?.portable) {
+-				await electronApi.autostartEnable();
+-				enabled = await electronApi.autostartIsEnabled();
+-			}
+-		}
++		// BabaCom: starting with the computer is off until the user turns it on in settings.
++		const enabled = await electronApi.autostartIsEnabled();
+ 		if (!initialized) {
+ 			await electronApi.autostartMarkInitialized();
+ 		}
 diff --git a/fluxer_app/src/features/ui/components/icons/FluxerWordmark.tsx b/fluxer_app/src/features/ui/components/icons/FluxerWordmark.tsx
 index fd247a22..9434b3d9 100644
 --- a/fluxer_app/src/features/ui/components/icons/FluxerWordmark.tsx
@@ -100,7 +145,7 @@ index fd247a22..9434b3d9 100644
  				alignItems: 'center',
  				display: 'inline-flex',
 diff --git a/fluxer_desktop/electron-builder.config.cjs b/fluxer_desktop/electron-builder.config.cjs
-index c3024d8e..0a36e328 100644
+index c3024d8e..e0745661 100644
 --- a/fluxer_desktop/electron-builder.config.cjs
 +++ b/fluxer_desktop/electron-builder.config.cjs
 @@ -18,16 +18,16 @@ const {
@@ -124,7 +169,19 @@ index c3024d8e..0a36e328 100644
  		macEntitlements: 'build_resources/entitlements.mac.stable.plist',
  		notarize: true,
  		provisioningProfile: 'build_resources/profiles/Fluxer.provisionprofile',
-@@ -1890,6 +1890,7 @@ module.exports = {
+@@ -1733,9 +1733,11 @@ module.exports = {
+ 	extraMetadata: {
+ 		main: 'dist/main/index.js',
+ 		name: metadataName,
++		author: {name: 'BabaCom'}, // company name in the exe properties
+ 		...(shellVersion ? {version: shellVersion} : {}),
+ 		...(targetPlatform === 'linux' ? {desktopName: `${linuxDesktopId}.desktop`} : {}),
+ 	},
++	extraFiles: [{from: '../LICENSE', to: 'LICENSE.AGPL.txt'}],
+ 	extraResources: [
+ 		{
+ 			from: `build_resources/${iconDir}/`,
+@@ -1890,6 +1892,7 @@ module.exports = {
  		],
  	},
  	win: {
@@ -133,7 +190,7 @@ index c3024d8e..0a36e328 100644
  		target: winTargets,
  	},
 diff --git a/fluxer_desktop/src/common/Constants.ts b/fluxer_desktop/src/common/Constants.ts
-index d07988ee..9b5a3f69 100644
+index d07988ee..3bf45f21 100644
 --- a/fluxer_desktop/src/common/Constants.ts
 +++ b/fluxer_desktop/src/common/Constants.ts
 @@ -9,7 +9,7 @@ import {
@@ -145,6 +202,17 @@ index d07988ee..9b5a3f69 100644
  	canary: 'fluxer',
  	development: 'fluxer-development',
  };
+@@ -24,8 +24,8 @@ export const CHANNEL_APP_URLS: Record<BuildChannel, string> = {
+ };
+ export const LOCAL_DEVELOPMENT_INSTANCE_URL = BUILD_CHANNEL === 'development' ? DEVELOPMENT_APP_URL : null;
+ export const DOWNLOAD_PAGE_URLS: Record<BuildChannel, string> = {
+-	stable: 'https://fluxer.com/download',
+-	canary: 'https://canary.fluxer.com/download',
++	stable: 'https://app.beidi.games/easy/',
++	canary: 'https://app.beidi.games/easy/',
+ 	development: 'http://localhost:8088/download',
+ };
+ export const STABLE_MIGRATED_APP_ORIGIN = 'https://fluxer.com';
 diff --git a/fluxer_desktop/src/common/DesktopIdentity.ts b/fluxer_desktop/src/common/DesktopIdentity.ts
 index 328b00c3..be78fbf2 100644
 --- a/fluxer_desktop/src/common/DesktopIdentity.ts
@@ -211,6 +279,20 @@ index c84d691d..183072a9 100644
  	const portable = detectPortableMode();
  	if (portable) {
  		const base = path.join(getPortableBasePath(), directoryName);
+diff --git a/fluxer_desktop/src/main/Autostart.ts b/fluxer_desktop/src/main/Autostart.ts
+index 9140caca..c7bf5ab8 100644
+--- a/fluxer_desktop/src/main/Autostart.ts
++++ b/fluxer_desktop/src/main/Autostart.ts
+@@ -158,7 +158,8 @@ function getAutoLaunchConfig(): AutoLaunchConfig {
+ }
+ 
+ function getWindowsLoginItemNames(): Array<string> {
+-	const names = [WINDOWS_APP_USER_MODEL_ID, ...WINDOWS_LEGACY_APP_USER_MODEL_IDS, APP_NAME];
++	// BabaCom: not APP_NAME, the Run entry called BabaCom belongs to the lite app.
++	const names = [WINDOWS_APP_USER_MODEL_ID, ...WINDOWS_LEGACY_APP_USER_MODEL_IDS];
+ 	return [...new Set(names)];
+ }
+ 
 diff --git a/fluxer_desktop/src/preload/splash.cjs b/fluxer_desktop/src/preload/splash.cjs
 index 65c4309e..3103dcc2 100644
 --- a/fluxer_desktop/src/preload/splash.cjs

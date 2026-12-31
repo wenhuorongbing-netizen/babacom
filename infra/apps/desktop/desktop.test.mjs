@@ -18,12 +18,13 @@ const has = () => { try { execFileSync('git', ['-C', source, 'cat-file', '-e', `
 const skip = !(existsSync(source) && has()) && `没有源码副本（${source}），先跑一次 build.sh`
 
 // 用临时的索引从固定提交打补丁，不动源码副本里的文件
-function apply(files) {
+function apply(files, inspect) {
   const dir = mkdtempSync(join(tmpdir(), 'babacom-patch-'))
   const git = (...args) => execFileSync('git', ['-C', source, ...args], { env: { ...process.env, GIT_INDEX_FILE: join(dir, 'index') }, stdio: 'pipe' })
   try {
     git('read-tree', commit)
     for (const f of files) git('apply', '--cached', join(here, 'patches', f))
+    inspect?.(git)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -36,3 +37,25 @@ test('补丁的编号和名字对得上', () => {
 })
 test('每个补丁能单独打上', { skip }, () => { for (const f of patches) assert.doesNotThrow(() => apply([f]), f) })
 test('按编号一起打得上', { skip }, () => assert.doesNotThrow(() => apply(patches)))
+
+test('打完补丁后的名字、自启和下载页', { skip }, () => apply(patches, git => {
+  const file = path => git('show', `:${path}`).toString()
+  const builder = file('fluxer_desktop/electron-builder.config.cjs')
+  assert.match(builder, /appId: 'games\.beidi\.babacom\.desktop'/)
+  assert.match(builder, /executableName: 'BabaComDesktop'/)
+  assert.match(builder, /author: \{name: 'BabaCom'\}/)
+  assert.match(builder, /from: '\.\.\/LICENSE'/)
+  assert.match(file('fluxer_desktop/src/common/DesktopIdentity.ts'), /'games\.beidi\.babacom\.desktop'/)
+  assert.match(file('fluxer_desktop/src/common/UserDataPath.ts'), /stable: 'BabaComDesktop',/)
+  assert.match(file('fluxer_desktop/src/common/Constants.ts'), /stable: 'babacom',/)
+
+  const firstRun = file('fluxer_app/src/features/platform/utils/Autostart.ts').split('function ensureAutostartDefault')[1]
+  assert.ok(firstRun)
+  assert.doesNotMatch(firstRun, /autostartEnable\(/)
+  const names = file('fluxer_desktop/src/main/Autostart.ts').match(/function getWindowsLoginItemNames\(\)[\s\S]*?\n\}/)?.[0]
+  assert.ok(names)
+  assert.doesNotMatch(names.replace(/\/\/.*/g, ''), /APP_NAME|BabaCom/)
+
+  // 找不到时 git grep 以 1 退出
+  assert.throws(() => git('grep', '--cached', '-l', 'fluxer\\.com/download', '--', 'fluxer_app/src', 'fluxer_desktop/src', ':!*.test.*', ':!*/locales/*'), { status: 1 })
+}))
