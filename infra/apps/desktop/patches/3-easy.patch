@@ -1,0 +1,310 @@
+diff --git a/fluxer_desktop/src/main/LocalAppEasy.ts b/fluxer_desktop/src/main/LocalAppEasy.ts
+new file mode 100644
+index 00000000..b63f3940
+--- /dev/null
++++ b/fluxer_desktop/src/main/LocalAppEasy.ts
+@@ -0,0 +1,217 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++// BabaCom's own features live on our server under /easy/ and call the API with plain paths. The local app has
++// neither, so this forwards those paths to the one address built in here, and only while the active runtime is
++// that server. It has no value imports so that infra/apps/desktop/easy.test.mjs can run it on its own.
++
++export const BABACOM_SITE = 'https://app.beidi.games';
++
++const APP_ORIGIN = 'fluxer-app://app';
++const SCRIPT_PATH = '/easy/desktop.js';
++const HEADERS_DEADLINE_MS = 8_000;
++const BOOT_PATH = '/easy/desktop-boot.js';
++// Served from here, without the network. It asks for our entry script only after the page has loaded, and asks
++// again until there is an answer: a request still open while the page loads makes the app refuse its own calls,
++// and at that point the user may not have picked a server yet.
++const BOOT_SCRIPT = `(() => {
++  const go = wait => {
++    const s = document.createElement('script');
++    s.src = '${SCRIPT_PATH}';
++    s.onerror = () => { s.remove(); setTimeout(go, wait, Math.min(wait * 2, 15000)); };
++    document.head.append(s);
++  };
++  if (document.readyState === 'complete') go(500);
++  else addEventListener('load', () => go(500), { once: true });
++})();
++`;
++// Mini programs run in this page's frame; it needs no script of ours.
++const BARE_PAGES: ReadonlySet<string> = new Set(['/easy/apps/frame.html']);
++const DOCUMENT_DESTINATIONS: ReadonlySet<string> = new Set(['document', 'embed', 'frame', 'iframe', 'object']);
++const DROPPED_REQUEST_HEADERS: ReadonlyArray<string> = [
++	'accept-encoding',
++	'connection',
++	'content-length',
++	'cookie',
++	'expect',
++	'host',
++	'keep-alive',
++	'origin',
++	'proxy-authorization',
++	'proxy-connection',
++	'referer',
++	'te',
++	'trailer',
++	'transfer-encoding',
++	'upgrade',
++	'x-fluxer-desktop-protocol-authorization',
++];
++const DROPPED_RESPONSE_HEADERS: ReadonlyArray<string> = [
++	'access-control-allow-credentials',
++	'access-control-allow-origin',
++	'connection',
++	'content-encoding',
++	'content-length',
++	'keep-alive',
++	'set-cookie',
++	'transfer-encoding',
++];
++
++export interface LocalAppEasyDependencies {
++	readonly activeAPIEndpoint: () => string | null;
++	readonly client: {
++		fetch(request: {
++			targetURL: string;
++			method: string;
++			headers: Headers;
++			body: ReadableStream<Uint8Array> | null;
++			signal: AbortSignal;
++			acceptEncoding: string | null;
++			uploadId: string | null;
++			uploadTotalBytes: number | null;
++		}): Promise<Response>;
++	};
++	readonly site?: string;
++}
++
++/** The local path this request asks us to forward, or null when it is none of ours. */
++export function easyPath(requestURL: string): string | null {
++	let url: URL;
++	try {
++		url = new URL(requestURL);
++	} catch {
++		return null;
++	}
++	if (url.protocol !== 'fluxer-app:' || url.host !== 'app' || url.username !== '' || url.password !== '') {
++		return null;
++	}
++	// URL has already resolved dot segments; what is left encoded could be read differently by the server.
++	if (/%2e|%2f|%5c|\\/iu.test(url.pathname) || url.pathname.includes('//')) {
++		return null;
++	}
++	return /^\/(?:easy|api\/v1|media)\//u.test(url.pathname) ? url.pathname : null;
++}
++
++/**
++ * The page mini programs run in. It is opened in a sandboxed frame, which has no origin, so the app attaches no
++ * authorization to that load. The page is static and public: it is handed the mini program by the page around it.
++ */
++export function isEasySandboxPage(request: Request): boolean {
++	return request.method === 'GET' && easyPath(request.url) === '/easy/apps/frame.html';
++}
++
++function originOf(value: string | null): string | null {
++	try {
++		return value === null ? null : new URL(value).origin;
++	} catch {
++		return null;
++	}
++}
++
++function refused(): Response {
++	return new Response('Not found', {status: 404, headers: {'Content-Type': 'text/plain; charset=utf-8'}});
++}
++
++function easyTags(site: string, script: string, attribute: string): string {
++	return `<meta name="bb-site" content="${site}"><script src="${script}"${attribute}></script>`;
++}
++
++/** Puts our entry script into the official index page. Other responses pass through untouched. */
++export async function addEasyScript(request: Request, response: Response, site = BABACOM_SITE): Promise<Response> {
++	// Only the index page carries the app's content security policy.
++	if (request.method !== 'GET' || response.status !== 200 || !response.headers.has('Content-Security-Policy')) {
++		return response;
++	}
++	const html = (await response.text()).replace('</head>', () => `${easyTags(site, BOOT_PATH, ' async')}</head>`);
++	const headers = new Headers(response.headers);
++	headers.delete('Content-Length');
++	return new Response(html, {status: 200, headers});
++}
++
++export async function handleEasyRequest(
++	request: Request,
++	signal: AbortSignal,
++	{activeAPIEndpoint, client, site = BABACOM_SITE}: LocalAppEasyDependencies,
++): Promise<Response> {
++	const path = easyPath(request.url);
++	if (path === null) {
++		return refused();
++	}
++	const origin = request.headers.get('origin');
++	const readsOnly = request.method === 'GET' || request.method === 'HEAD';
++	const isDocument =
++		DOCUMENT_DESTINATIONS.has(request.destination) ||
++		DOCUMENT_DESTINATIONS.has(request.headers.get('Sec-Fetch-Dest') ?? '') ||
++		request.headers.has('Upgrade-Insecure-Requests');
++	if (!path.startsWith('/easy/') && isDocument) {
++		return refused();
++	}
++	if (path.startsWith('/media/') && !readsOnly) {
++		return refused();
++	}
++	// Sandboxed frames report the origin "null"; they never get the API.
++	const api = path.startsWith('/api/') || path.startsWith('/easy/play/');
++	if (api && origin !== null && origin !== APP_ORIGIN) {
++		return refused();
++	}
++	if (path === BOOT_PATH && readsOnly) {
++		return new Response(BOOT_SCRIPT, {status: 200, headers: {'Content-Type': 'text/javascript; charset=utf-8'}});
++	}
++	const siteOrigin = new URL(site).origin;
++	if (originOf(activeAPIEndpoint()) !== siteOrigin) {
++		return refused();
++	}
++	const {search} = new URL(request.url);
++	const target = new URL(siteOrigin);
++	target.pathname = path;
++	target.search = search;
++	const headers = new Headers(request.headers);
++	for (const name of DROPPED_REQUEST_HEADERS) {
++		headers.delete(name);
++	}
++	if (!readsOnly) {
++		headers.set('Origin', siteOrigin);
++	}
++	// Only the wait for the answer to begin is limited: game rooms stream for minutes after that.
++	const deadline = new AbortController();
++	const timer = setTimeout(() => deadline.abort(), HEADERS_DEADLINE_MS);
++	const length = Number(request.headers.get('Content-Length'));
++	let upstream: Response;
++	try {
++		upstream = await client.fetch({
++			targetURL: target.href,
++			method: request.method,
++			headers,
++			body: request.body,
++			signal: AbortSignal.any([signal, deadline.signal]),
++			acceptEncoding: 'gzip, br',
++			uploadId: null,
++			uploadTotalBytes: Number.isSafeInteger(length) && length > 0 ? length : null,
++		});
++	} catch (error) {
++		signal.throwIfAborted();
++		return new Response('Server unreachable', {status: 502, headers: {'Content-Type': 'text/plain; charset=utf-8'}});
++	} finally {
++		clearTimeout(timer);
++	}
++	const out = new Headers(upstream.headers);
++	for (const name of DROPPED_RESPONSE_HEADERS) {
++		out.delete(name);
++	}
++	// A redirect could send the next request, with its headers, anywhere.
++	if (upstream.status >= 300 && upstream.status < 400 && upstream.status !== 304) {
++		await upstream.body?.cancel();
++		return refused();
++	}
++	out.set('X-Content-Type-Options', 'nosniff');
++	const html = (out.get('Content-Type') ?? '').includes('text/html');
++	// Only our own pages may be shown as pages, and only inside the app.
++	out.set(
++		'Content-Security-Policy',
++		html && !path.startsWith('/easy/') ? "sandbox; default-src 'none'" : "frame-ancestors 'self'",
++	);
++	if (!html || request.method !== 'GET' || upstream.status !== 200 || BARE_PAGES.has(path)) {
++		return new Response(upstream.body, {status: upstream.status, headers: out});
++	}
++	const page = (await upstream.text()).replace(/<head[^>]*>/iu, (head) => head + easyTags(site, SCRIPT_PATH, ''));
++	return new Response(page, {status: 200, headers: out});
++}
+diff --git a/fluxer_desktop/src/main/LocalAppProtocol.ts b/fluxer_desktop/src/main/LocalAppProtocol.ts
+index a7cc9aae..e4410382 100644
+--- a/fluxer_desktop/src/main/LocalAppProtocol.ts
++++ b/fluxer_desktop/src/main/LocalAppProtocol.ts
+@@ -146,6 +146,7 @@ export class DesktopLocalAppProtocol {
+ 			runtimePlans: {planForRoute: (runtimeKey) => this.planForRoute(runtimeKey)},
+ 			shutdownSignal: this.shutdownController.signal,
+ 			acceptsAttachmentWindow: () => !isTabsModeActive(),
++			activeAPIEndpoint: () => this.getActivePlan()?.endpoints.apiEndpoint ?? null,
+ 		});
+ 	}
+ 
+@@ -225,6 +226,7 @@ export class DesktopLocalAppProtocol {
+ 			runtimePlans: {planForRoute: (runtimeKey) => this.planForViewRoute(scope, runtimeKey)},
+ 			shutdownSignal: this.shutdownController.signal,
+ 			acceptsAttachmentWindow: (webContentsId) => isViewAttachmentWindow(scope, webContentsId),
++			activeAPIEndpoint: () => this.getActivePlan(scope.runtimeScope)?.endpoints.apiEndpoint ?? null,
+ 		});
+ 		session.protocol.handle(DESKTOP_APP_SCHEME, (request) =>
+ 			this.trackOperation(async () => {
+diff --git a/fluxer_desktop/src/main/LocalAppRequestHandler.ts b/fluxer_desktop/src/main/LocalAppRequestHandler.ts
+index f90b87f8..d8ac69f0 100644
+--- a/fluxer_desktop/src/main/LocalAppRequestHandler.ts
++++ b/fluxer_desktop/src/main/LocalAppRequestHandler.ts
+@@ -3,6 +3,13 @@
+ import {createChildLogger} from '@electron/common/Logger';
+ import {getApiAttachmentAuthorization} from '@electron/main/ApiAttachmentAuthorization';
+ import {DesktopLocalAppAPIProxyRequestHandler} from '@electron/main/LocalAppAPIProxyRequestHandler';
++import {
++	addEasyScript,
++	easyPath,
++	handleEasyRequest,
++	isEasySandboxPage,
++	type LocalAppEasyDependencies,
++} from '@electron/main/LocalAppEasy';
+ import {DesktopLocalAppFileRequestHandler, type LocalAppIndexContext} from '@electron/main/LocalAppFileRequestHandler';
+ import type {DesktopLocalAppFiles} from '@electron/main/LocalAppFileResolver';
+ import {isServedLocalAppExtension} from '@electron/main/LocalAppMime';
+@@ -43,6 +50,7 @@ interface DesktopLocalAppRequestHandlerDependencies {
+ 	readonly runtimePlans: LocalAppRequestRuntimePlans;
+ 	readonly shutdownSignal: AbortSignal;
+ 	readonly acceptsAttachmentWindow: (webContentsId: number) => boolean;
++	readonly activeAPIEndpoint: () => string | null;
+ }
+ 
+ function isBlockedProxyDocumentDestination(destination: string): boolean {
+@@ -65,9 +73,11 @@ export class DesktopLocalAppRequestHandler {
+ 	private readonly apiProxyRequestHandler: DesktopLocalAppAPIProxyRequestHandler;
+ 	private readonly remoteResourceRequestHandler: DesktopLocalAppRemoteResourceRequestHandler;
+ 	private readonly fileRequestHandler: DesktopLocalAppFileRequestHandler;
++	private readonly easy: LocalAppEasyDependencies;
+ 
+ 	public constructor(dependencies: DesktopLocalAppRequestHandlerDependencies) {
+ 		this.authorization = dependencies.authorization;
++		this.easy = {activeAPIEndpoint: dependencies.activeAPIEndpoint, client: dependencies.apiProxyClient};
+ 		this.shutdownSignal = dependencies.shutdownSignal;
+ 		this.apiProxyRequestHandler = new DesktopLocalAppAPIProxyRequestHandler({
+ 			proxyClient: dependencies.apiProxyClient,
+@@ -87,11 +97,18 @@ export class DesktopLocalAppRequestHandler {
+ 	}
+ 
+ 	public async handle(request: Request): Promise<Response> {
+-		if (!this.authorization.hasValidRequestAuthorization(request) && !isUnauthenticatedAssetRead(request)) {
++		if (
++			!this.authorization.hasValidRequestAuthorization(request) &&
++			!isUnauthenticatedAssetRead(request) &&
++			!isEasySandboxPage(request)
++		) {
+ 			return localAppProxyNotFoundResponse('Not found');
+ 		}
+ 		const signal = AbortSignal.any([request.signal, this.shutdownSignal]);
+ 		signal.throwIfAborted();
++		if (easyPath(request.url) !== null) {
++			return await handleEasyRequest(request, signal, this.easy);
++		}
+ 		if (matchesLocalAppRoute(request.url, LOCAL_APP_API_PATH_PREFIX)) {
+ 			if (isProxyDocumentRequest(request)) {
+ 				return localAppProxyNotFoundResponse('Not found');
+@@ -104,7 +121,7 @@ export class DesktopLocalAppRequestHandler {
+ 			}
+ 			return await this.remoteResourceRequestHandler.handle(request, signal);
+ 		}
+-		return await this.fileRequestHandler.handle(request, signal);
++		return await addEasyScript(request, await this.fileRequestHandler.handle(request, signal));
+ 	}
+ }
+ 

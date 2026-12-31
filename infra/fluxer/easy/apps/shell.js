@@ -23,7 +23,7 @@ const readToken = db => new Promise(done => {
     q.onerror = () => { db.close(); done(); };
     q.onsuccess = () => {
       db.close();
-      const here = a => !a.instance?.apiEndpoint || new URL(a.instance.apiEndpoint, location.href).origin === location.origin;
+      const here = a => !a.instance?.apiEndpoint || new URL(a.instance.apiEndpoint, location.href).origin === (globalThis.bbSite || location.origin);
       done(q.result.filter(a => a.token && a.isValid !== false && here(a)).sort((a, b) => b.lastActive - a.lastActive)[0]?.token);
     };
   };
@@ -86,6 +86,7 @@ export async function open(app, setup, room, opener = false) { // opener：这�
   const stage = h('main'), say = h('p', { id: 'say', hidden: true, role: 'alert' });
   root.append(h('header', {}, title, net, h('slot', { name: 'call' }), crowd, side, button('close', '关掉', close)), stage, say); // 老人版把正在通话的那一条放进 slot。断网的话写在标题栏里，棋盘不能挪，不然会点错格子
   host.className = big ? 'big' : '';
+  if (globalThis.bbSite) host.style.top = 'var(--native-titlebar-height)'; // 桌面版顶上是它自己的标题栏，盖在所有东西上面
   for (const e of ['keydown', 'keyup', 'keypress', 'paste']) host.addEventListener(e, x => x.stopPropagation()); // 别让 Fluxer 当成在打字
   const cut = new AbortController(); // 关掉就不接着下了
   let end, pulse, slow = 0, closed = false, missed = 0, asked, since, reopen = false;

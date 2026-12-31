@@ -4,7 +4,7 @@
 // p2p.js 加载它。它没加载，或者 Fluxer 改了设置窗口，那些链接照常打开网页。
 import { h, get, savedToken } from './apps/shell.js'
 
-const app = window.chrome?.webview || window.babacom // 已经在 Windows 或安卓应用里的，不用再下载
+const app = window.chrome?.webview || window.babacom || globalThis.bbSite // 已经在 Windows 或安卓应用里的，不用再下载
 // 名字、图标，有的还有搜设置时也认的词。加一页，下面的 PLACES 也要加
 const PAGES = {
   sounds: ['音效板', 'M155.5 24.8a8 8 0 0 0-8.4.9L77.3 80H32a16 16 0 0 0-16 16v64a16 16 0 0 0 16 16h45.3l69.8 54.3A8 8 0 0 0 160 224V32a8 8 0 0 0-4.5-7.2ZM184 96h16v64h-16zM216 72h16v112h-16z', '声音 soundboard'],
@@ -249,7 +249,7 @@ if (!app) {
 // 链接频道用 window.open，消息里的是普通链接。带着小程序名字的归 apps/loader.js 管。登录页上没有设置，照常打开网页
 const ours = url => {
   if (document.querySelector('[data-flx^="auth."]')) return
-  const u = new URL(url, location.href), name = u.origin === location.origin && /^\/easy\/(\w+)\/$/.exec(u.pathname)?.[1]
+  const u = new URL(url, location.href), name = (u.origin === location.origin || u.origin === globalThis.bbSite) && /^\/easy\/(\w+)\/$/.exec(u.pathname)?.[1]
   return name && Object.hasOwn(PAGES, name) && !(name === 'apps' && u.hash.includes('/')) && [name, u.hash]
 }
 const open = window.open

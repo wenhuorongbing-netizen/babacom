@@ -32,7 +32,7 @@ function savedToken() {
       q.onerror = () => { db.close(); done(); };
       q.onsuccess = () => {
         db.close();
-        const here = a => !a.instance?.apiEndpoint || new URL(a.instance.apiEndpoint, location.href).origin === location.origin;
+        const here = a => !a.instance?.apiEndpoint || new URL(a.instance.apiEndpoint, location.href).origin === (globalThis.bbSite || location.origin);
         const good = q.result.filter(a => a.token && a.isValid !== false && here(a)).sort((a, b) => b.lastActive - a.lastActive)[0];
         expired = !good && q.result.some(here);
         done(good?.token);
@@ -86,7 +86,7 @@ let ws, seq = null, session, beat, alive, wait = 1000, retry;
 const tell = (op, d) => ws?.readyState === 1 && ws.send(JSON.stringify({ op, d }));
 function connect() {
   clearTimeout(retry);
-  const s = ws = new WebSocket(`${location.protocol.replace('http', 'ws')}//${location.host}/gateway?v=1&encoding=json`);
+  const s = ws = new WebSocket(`${(globalThis.bbSite || location.origin).replace('http', 'ws')}/gateway?v=1&encoding=json`);
   const identify = () => {
     seq = null;
     tell(2, { token, properties: { os: navigator.platform || 'web', browser: 'babacom', device: 'babacom' }, presence: page.presence });

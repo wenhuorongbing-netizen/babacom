@@ -1,0 +1,123 @@
+// 桌面版加上我们功能的那一块（patches/3-easy.patch）的安全规矩。不用官方源码：
+// 直接从补丁里取出新文件 LocalAppEasy.ts 来跑。用法：node --test infra/apps/desktop/easy.test.mjs
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const read = file => fs.readFileSync(new URL(file, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+const patch = read('patches/3-easy.patch')
+const files = patch.split(/^diff --git /m).slice(1)
+const added = files.find(f => f.startsWith('a/fluxer_desktop/src/main/LocalAppEasy.ts '))
+const source = added.slice(added.indexOf('\n@@')).split('\n').filter(l => l.startsWith('+')).map(l => l.slice(1)).join('\n') + '\n'
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-easy-'))
+fs.writeFileSync(path.join(dir, 'LocalAppEasy.ts'), source)
+const { BABACOM_SITE: SITE, easyPath, isEasySandboxPage, addEasyScript, handleEasyRequest } =
+  await import(pathToFileURL(path.join(dir, 'LocalAppEasy.ts')))
+fs.rmSync(dir, { recursive: true })
+
+const req = (p, init) => new Request(new URL(p, 'fluxer-app://app/'), init)
+const signal = new AbortController().signal
+// 假的服务器：记下每个发出去的请求
+function server(answer = () => new Response('ok'), endpoint = SITE + '/api') {
+  const sent = []
+  const run = request => handleEasyRequest(request, signal, {
+    activeAPIEndpoint: () => endpoint,
+    client: { fetch: async r => { sent.push(r); return answer(r) } },
+  })
+  return { sent, run }
+}
+
+test('内置的服务器是正式站', () => assert.equal(SITE, 'https://app.beidi.games'))
+
+test('只转发自己的三类路径，别的网址、..、换协议都不认', () => {
+  for (const ok of ['/easy/desktop.js', '/api/v1/users/@me', '/media/a/b.png'])
+    assert.equal(easyPath('fluxer-app://app' + ok), ok)
+  for (const bad of [
+    'https://app.beidi.games/easy/x', 'http://app/easy/x', 'file:///easy/x', 'fluxer-app://evil/easy/x',
+    'fluxer-app://app:81/easy/x', 'fluxer-app://u:p@app/easy/x', 'fluxer-app://app/easy/../secret',
+    'fluxer-app://app/easy/%2e%2e/secret', 'fluxer-app://app/easy/..%2fsecret', 'fluxer-app://app/easy/..%5csecret',
+    'fluxer-app://app/easy//evil.example/x', 'fluxer-app://app//evil.example/easy/', 'fluxer-app://app/easyx/a',
+    'fluxer-app://app/api/v2/x', 'fluxer-app://app/index.html', 'not a url',
+  ]) assert.equal(easyPath(bad), null, bad)
+})
+
+test('登录凭证只发到内置的服务器，转发时不带 cookie 和 host', async () => {
+  const s = server()
+  const res = await s.run(req('/api/v1/users/@me?x=1', { headers: { Authorization: 'T', Cookie: 'a=1', Referer: 'fluxer-app://app/' } }))
+  assert.equal(res.status, 200)
+  assert.equal(s.sent[0].targetURL, SITE + '/api/v1/users/@me?x=1')
+  assert.equal(s.sent[0].headers.get('authorization'), 'T')
+  for (const name of ['cookie', 'host', 'referer', 'origin']) assert.equal(s.sent[0].headers.has(name), false, name)
+})
+
+test('连的是别的服务器时什么都不转发，脚本也就加载不了', async () => {
+  for (const endpoint of ['https://other.example/api', 'http://app.beidi.games/api', 'https://app.beidi.games.evil.example/api', null, 'junk']) {
+    const s = server(undefined, endpoint)
+    for (const p of ['/easy/desktop.js', '/api/v1/users/@me', '/media/a.png'])
+      assert.equal((await s.run(req(p, { headers: { Authorization: 'T' } }))).status, 404, `${endpoint} ${p}`)
+    assert.equal(s.sent.length, 0)
+  }
+})
+
+test('沙箱里的小程序（Origin 是 null）和别的来源拿不到接口', async () => {
+  const s = server()
+  for (const origin of ['null', 'https://evil.example'])
+    for (const p of ['/api/v1/users/@me', '/easy/play/voice'])
+      assert.equal((await s.run(req(p, { method: 'POST', headers: { Origin: origin } }))).status, 404)
+  assert.equal(s.sent.length, 0)
+})
+
+test('接口和图片不能当网页打开，图片只能读', async () => {
+  const s = server()
+  assert.equal((await s.run(req('/api/v1/x', { headers: { 'Sec-Fetch-Dest': 'iframe' } }))).status, 404)
+  assert.equal((await s.run(req('/media/x', { method: 'DELETE' }))).status, 404)
+  assert.equal(s.sent.length, 0)
+})
+
+test('服务器让跳到别处时不跟，也不收它的 cookie', async () => {
+  const moved = server(() => new Response(null, { status: 302, headers: { Location: 'https://evil.example/' } }))
+  assert.equal((await moved.run(req('/easy/x'))).status, 404)
+  assert.equal(moved.sent.length, 1)
+  const cookie = server(() => new Response('ok', { headers: { 'Set-Cookie': 'a=1', 'Access-Control-Allow-Origin': '*' } }))
+  const res = await cookie.run(req('/easy/x'))
+  assert.equal(res.headers.has('set-cookie'), false)
+  assert.equal(res.headers.has('access-control-allow-origin'), false)
+})
+
+test('服务器连不上或一直不回话时给 502，不一直挂着', async t => {
+  const down = server(() => { throw new Error('ECONNREFUSED') })
+  assert.equal((await down.run(req('/easy/desktop.js'))).status, 502)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const silent = server(r => new Promise((_, no) => r.signal.addEventListener('abort', () => no(new Error('aborted')))))
+  const wait = silent.run(req('/easy/desktop.js'))
+  t.mock.timers.tick(8000)
+  assert.equal((await wait).status, 502)
+})
+
+test('首页只加启动脚本，它是本地给的，不联网', async () => {
+  const index = new Response('<html><head></head></html>', { headers: { 'Content-Security-Policy': 'x' } })
+  assert.match(await (await addEasyScript(req('/'), index)).text(), /src="\/easy\/desktop-boot\.js"/)
+  const s = server(undefined, 'https://other.example/api')
+  assert.equal((await s.run(req('/easy/desktop-boot.js'))).status, 200)
+  assert.equal(s.sent.length, 0)
+})
+
+test('不带授权能打开的只有小程序那一页，它里面不加我们的脚本', async () => {
+  assert.ok(isEasySandboxPage(req('/easy/apps/frame.html')))
+  for (const no of [req('/easy/apps/frame.html', { method: 'POST' }), req('/easy/apps/shell.js'), req('/easy/admin/'), req('/api/v1/x')])
+    assert.equal(isEasySandboxPage(no), false, no.url)
+  const s = server(() => new Response('<head></head>', { headers: { 'Content-Type': 'text/html' } }))
+  assert.equal(await (await s.run(req('/easy/apps/frame.html'))).text(), '<head></head>')
+  assert.match(await (await s.run(req('/easy/sounds/'))).text(), /src="\/easy\/desktop\.js"/)
+})
+
+test('小程序照旧关在沙箱里，碰不到 window.electron：沙箱没放宽，补丁不碰预加载和窗口设置', () => {
+  const shell = read('../../fluxer/easy/apps/shell.js')
+  assert.deepEqual([...shell.matchAll(/setAttribute\('sandbox', '([^']*)'\)/g)].map(m => m[1]), ['allow-scripts'])
+  assert.deepEqual(files.map(f => f.split(' ')[0].slice('a/fluxer_desktop/src/main/'.length)).sort(),
+    ['LocalAppEasy.ts', 'LocalAppProtocol.ts', 'LocalAppRequestHandler.ts'])
+  assert.doesNotMatch(patch, /nodeIntegration|contextIsolation|webPreferences|preload|webSecurity|bypassCSP/)
+})
