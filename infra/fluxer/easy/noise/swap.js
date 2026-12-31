@@ -7,7 +7,7 @@ const SLOW = 7 // 一段声音长 10 毫秒，算它不能超过 7 毫秒。i9-1
 const here = name => new URL(name, import.meta.url).href
 const open = () => new Worker(here('worker.js'), { type: 'module' })
 // 上次试过没问题的（ok），一打开就能用，不然刷新后马上接回通话的人用不上。
-// 通话中途坏过的（bad）三天内不再换：闲着时试跑得过，玩游戏时又带不动，不能每次刷新都坏一遍
+// 通话中途坏过的（bad）一天内不再换：闲着时试跑得过，玩游戏时又带不动，不能每次刷新都坏一遍
 let good = false
 const saved = value => document.cookie.split('; ').includes(`${COOKIE}=${value}`)
 const mark = (value, days) => {
@@ -49,7 +49,7 @@ function make(Node, context, options) {
     node.port.postMessage({ worker: port2 }, [port2])
     node.port.addEventListener('message', ({ data }) => {
       if (data?.type === 'ready') started = true
-      if (data?.type === 'error') started ? mark('bad', 3) : no()
+      if (data?.type === 'error') started ? mark('bad', 1) : no()
     })
     const post = node.port.postMessage
     node.port.postMessage = function (...message) {
