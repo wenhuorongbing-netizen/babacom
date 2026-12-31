@@ -6,7 +6,6 @@ import dns from 'node:dns'
 import fs from 'node:fs'
 import * as faces from './easy/font.js'
 import { packs } from './easy/looks/looks.js'
-import { webPage } from './sound.check.mjs'
 const site = (process.argv[2] || '').replace(/\/$/, '')
 if (!site) { console.error('用法：node after-upgrade.mjs https://网址'); process.exit(2) }
 if (new URL(site).hostname.endsWith('.localhost')) {
@@ -33,7 +32,7 @@ const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
 const login = (await get('/login')).body
 say(['id="fluxer-boot-shell"', '#fluxer-boot-shell.fluxer-boot-auth{', `data-auth="'+`].every(s => login.includes(s)), '打开登录页时先显示的占位框还在（custom.css 往里写“正在打开”）')
-for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/download/', '/easy/windows/', '/easy/android/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/shrink.js', '/easy/noise.js', '/easy/font.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
+for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/download/', '/easy/windows/', '/easy/android/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/call.js', '/easy/sounds/line.js', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/shrink.js', '/easy/noise.js', '/easy/font.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -139,12 +138,12 @@ for (const name of ['scroller-container', 'category-section', 'div']) used.set(`
 for (const name of ['settings-item-icon', 'settings-item-label', 'attention-dot']) used.set(`app.mobile-settings-view.pressable-settings-item.${name}`, ['settings.js'])
 for (const name of ['app.user-area.user-area-inner.control-button.settings-click', 'app.native-drag-region.native-drag-region-inner.native-drag-region', 'app.settings-modal-header.title', 'app.settings-modal-header.button.close', 'app.settings-heading-link-button.button.copy', 'app.desktop-settings-view.span', 'app.mobile-settings-components.mobile-header.back-button']) used.set(name, ['settings.js'])
 for (const name of ['app.channel-list-content.channel-group', 'app.channel-list-content.voice-group', 'app.channel-item.channel-item-icon', 'app.mobile-bottom-nav.nav-button.home-navigation', 'app.mobile-bottom-nav.nav-button.navigation--2', 'app.user-area.user-area-inner.control-button.mute']) used.set(name, ['guide.js'])
+for (const name of ['voice-connection-status.voice-connection-status-inner.voice-connection-container', 'voice-connection-status.voice-connection-status-inner.media-section', 'compact-voice-call-view.compact-voice-call-view-inner.control-bar-section']) used.set('voice.' + name, ['call.js'])
 say(used.size > 0, `找到 ${used.size} 个 data-flx 名字`)
 
 // 4. 网站的 JS：先取首页列出的，再取它们提到的按需加载的分块。
 const seen = new Set()
 let js = ''
-const entrance = [] // 有入场音效那段代码的文件
 let queue = [...new Set([...shell.matchAll(/\/assets\/([\w.-]+)\.js/g)].map(m => m[1]))]
 while (queue.length) {
   const batch = queue.splice(0, 12).filter(n => !seen.has(n) && seen.add(n))
@@ -152,7 +151,6 @@ while (queue.length) {
     if (r.status !== 200 || !r.type.includes('javascript')) continue
     const text = r.body.toString()
     js += text + '\n'
-    if (text.includes('joinToken')) entrance.push(text)
     // 分块表里两种写法都有：1007:"哈希" 和 return"assets/哈希.js"，所以取所有 16 位哈希；取到样式的会被上面跳过。
     if (text.includes('assets/${')) queue.push(...[...text.matchAll(/\b[0-9a-f]{16}\b/g)].map(m => m[0]))
   }
@@ -172,10 +170,7 @@ for (const name of ['data-settings-tab', 'data-settings-sidebar-list', 'data-exp
 say(js.includes('ENTRANCE_SOUND_PLAY'), '音效板用的入场音效事件还叫 ENTRANCE_SOUND_PLAY，老人版靠它放')
 const fix = await get('/easy/sounds/web.js')
 say(page.includes('<script src="/easy/sounds/web.js"') && fix.status === 200 && fix.body.includes('ENTRANCE_SOUND_PLAY'), '网页里加了 sounds/web.js，文件也在')
-const official = webPage(entrance)
-official.hear()
-say(official.used.length > 0, `网页版随时听得到音效板：官方登记进场的代码${official.used.length > 0 ? '认得出' : `认不出了，现在的指纹是 ${official.marks.join('、') || '没有'}。进语音约 30 秒后又听不到，见 easy/sounds/web.js`}`)
-for (const [name, ok] of [['_mediaEngineFacade', js.includes('window._mediaEngineFacade=')], ['getAllVoiceStatesInChannel', js.includes('getAllVoiceStatesInChannel(')], ['connectionId', js.includes('get connectionId()')], ['放入场音效的 createBufferSource', /"EntranceSoundPlaybackEngine"[^]{0,6000}createBufferSource\(\)/.test(js)], ['duration_ms', js.includes('duration_ms')], ['在网页里用 JSON.parse 读消息', /JSON\.parse\(\w+\);[^;]{0,200}Gateway payload missing/.test(js)]]) say(ok, `sounds/web.js 用到的 ${name}`)
+for (const [name, ok] of [['_mediaEngineFacade', js.includes('window._mediaEngineFacade=')], ['getAllVoiceStatesInChannel', js.includes('getAllVoiceStatesInChannel(')], ['connectionId', js.includes('get connectionId()')], ['放入场音效的 createBufferSource', /"EntranceSoundPlaybackEngine"[^]{0,6000}createBufferSource\(\)/.test(js)], ['duration_ms', js.includes('duration_ms')], ['播放器 _entranceSoundPlaybackEngine', js.includes('window._entranceSoundPlaybackEngine=')], ['收消息的 dataReceived', js.includes('dataReceived')], ['当前服务器 voiceServerEndpoint', js.includes('voiceServerEndpoint')], ['直连的 p2p.invalid', js.includes('p2p.invalid')], ['在网页里用 JSON.parse 读消息', /JSON\.parse\(\w+\);[^;]{0,200}Gateway payload missing/.test(js)]]) say(ok, `sounds/web.js 用到的 ${name}`)
 // 小程序用消息上的这两个记号定房间，从这个库里读登录
 for (const name of ['data-message-id', 'data-channel-id', 'FluxerAccounts', 'getAllVoiceStatesInGuild']) say(new RegExp(`\\b${name}\\b`).test(js), `小程序用到的 ${name}`)
 // 我们的网页和小程序挑登录时看这三项。isValid 在别的库里有几百处，所以前两项只认账号记录里的

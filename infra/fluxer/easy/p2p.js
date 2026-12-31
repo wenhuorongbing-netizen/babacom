@@ -2,6 +2,7 @@
 // 开关在 Fluxer 的“设置 → 语音和视频 → 通话中的行为”里，只存在这台设备上。“听音效”的开关也由这里加进去。
 // nginx 把这个文件加进 Fluxer 的每个网页。它没加载时，Fluxer 照常弹窗询问。
 import('/easy/settings.js').catch(() => {}) // 设置里我们加的几项。放在这里加载，就不用再改 nginx
+import('/easy/call.js').catch(() => {}) // 通话时的“音效”按钮
 import('/easy/awake.js').catch(() => {}) // 手机通话时保持亮屏
 import('/easy/crop.js').catch(() => {}) // 手机上能用手指拖动头像裁剪框
 import('/easy/shrink.js').catch(() => {}) // 头像之类的图先变小再上传

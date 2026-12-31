@@ -1,7 +1,7 @@
 // 音效板在官方网页版里也随时听得到。nginx 把这个文件加进 Fluxer 的每个网页。
-// 为什么要有它：音效板借的是“入场音效”，官方网页只在放的人进语音后约 30 秒内肯放，过了就当成迟到的丢掉。
-// 这里在收到声音的那一刻告诉官方网页“这个人刚进来”，由它自己下载、放、管音量和静音。
-// 官方改成随时能放以后，把 allow 这一套删掉。
+// 为什么要有它：音效板借的是“入场音效”，官方网页只在放的人进语音后约 30 秒内肯放，过了就当成迟到的丢掉；私聊通话里也常丢。
+// 所以在收到消息的那一刻直接交给官方的播放器放，音量、静音、关耳机还是官方管。
+// 音效板不限次数走的是另一条路，见 line.js：声音在通话里直接送来，也交给同一个播放器。
 // 不想听的人可以关：有人放的时候屏幕上方有提示，平时在“设置 → 语音和视频”、音效板和老人版的设置里。
 (() => {
   // 和 p2p.js 一样用 cookie，只记在这台设备上。每次现读，别的标签页里关了这里也马上算数
@@ -51,52 +51,46 @@
     return start.apply(this, arguments)
   }
 
-  // 官方那段代码的指纹。模块编号和压缩出来的短名字不算，别的改了一点都对不上，那就什么都不做。
-  // 对不上时 after-upgrade.mjs 会报出新数字。先看官方改了什么，确认意思没变，再改这里和 sound.official.js。
-  const MARK = 3188915800
-  const print = code => {
-    const names = new Map()
-    const plain = code.slice(code.indexOf('(')).replace(/(\w\()\d+\)/g, '$1#)')
-      .replace(/(?<![\w$])[A-Za-z_$][\w$]?(?![\w$])/g, x => names.get(x) ?? names.set(x, '$' + names.size).get(x))
-    let n = 0
-    for (let i = 0; i < plain.length; i++) n = Math.imul(n ^ plain.charCodeAt(i), 16777619)
-    return n >>> 0
-  }
-
-  // 官方登记“这个人进来了”的函数。正好认出一个才用
-  function find() {
-    let need
-    window.rspackChunkfluxer_app.push([['bb-sound'], {}, r => { need = r }])
-    const same = Object.keys(need.m).filter(id => {
-      const code = String(need.m[id])
-      return code.includes('joinToken') && print(code) === MARK
-    })
-    if (same.length !== 1) return
-    const joins = Object.values(need(same[0])).filter(f => String(f).includes('joinToken'))
-    return joins.length === 1 ? joins[0] : undefined
-  }
-
-  let join, looked
-  function allow({ user_id, channel_id, duration_ms }) {
+  // 交给官方的播放器。自己在别的设备上放的，不用提示
+  function play({ user_id, hash, url, duration_ms }) {
+    if (off()) return
     const call = window._mediaEngineFacade
-    if (!call?.connected || call.channelId !== channel_id) return
-    // 名单里还没有这个人，就是正在进来：官方自己会放，还要响进场提示音，不插手
-    const all = Object.values(call.getAllVoiceStatesInChannel(call.guildId, channel_id))
-    const there = all.find(v => v.user_id === user_id)
-    if (!there) return
-    if (!looked) { looked = true; join = find() }
-    join?.({ userId: user_id, channelId: channel_id }, there.connection_id, async () => true)
-    if (all.some(v => v.connection_id === call.connectionId && v.user_id === user_id)) return // 自己放的，不用提示
-    const { nick, user } = there.member || {}
-    next = { words: `${nick || user?.global_name || user?.username || '有人'} 放了音效`, ms: duration_ms, until: Date.now() + 5000 }
+    const all = Object.values(call.getAllVoiceStatesInChannel(call.guildId, call.channelId))
+    const { nick, user } = all.find(v => v.user_id === user_id)?.member || {}
+    if (!all.some(v => v.connection_id === call.connectionId && v.user_id === user_id)) next = { words: `${nick || user?.global_name || user?.username || '有人'} 放了音效`, ms: duration_ms, until: Date.now() + 5000 }
+    window._entranceSoundPlaybackEngine.play({ userId: user_id, hash, url, durationMs: duration_ms })
   }
+
+  // Fluxer 的接口送来的，要不要由这里放
+  function ours({ user_id, channel_id }) {
+    const call = window._mediaEngineFacade
+    if (!call?.connected || call.channelId !== channel_id) return false
+    // 社区里，名单里还没有这个人就是正在进来：官方自己会放，还要先响进场提示音，不插手。私聊通话没有名单
+    return !call.guildId || Object.values(call.getAllVoiceStatesInChannel(call.guildId, channel_id)).some(v => v.user_id === user_id)
+  }
+
+  let first = () => true, room
+  import('/easy/sounds/line.js').then(line => {
+    first = line.first
+    // 直连的私聊通话送不了，消息会不见。音效板没等到回话，就走 Fluxer 的接口
+    line.carry(() => { const call = window._mediaEngineFacade; return call?.connected && { channel: call.channelId, room: !call.voiceServerEndpoint?.includes('p2p.invalid') && call.room } })
+    // 官方不说什么时候进了通话、换了服务器，只能每秒看一眼
+    setInterval(() => {
+      const now = window._mediaEngineFacade?.room
+      if (now && now !== room) line.listen(now, play)
+      room = now
+    }, 1000)
+  }).catch(() => {})
 
   // 官方网页没有给外面听消息的地方，只能在它读消息时看一眼
   const parse = JSON.parse
   JSON.parse = function () {
     const m = parse.apply(this, arguments)
-    // 关着就把频道号清掉：官方当成别的频道的声音，自己跳过
-    if (m?.t === 'ENTRANCE_SOUND_PLAY') try { off() ? m.d.channel_id = '' : allow(m.d) } catch {}
+    // 关着、通话里已经送来过、这里已经放了，就把频道号清掉：官方当成别的频道的声音，自己跳过
+    if (m?.t === 'ENTRANCE_SOUND_PLAY') try {
+      if (off() || !first('api', m.d.user_id, m.d.hash)) m.d.channel_id = ''
+      else if (ours(m.d)) { play(m.d); m.d.channel_id = '' }
+    } catch {}
     return m
   }
 })()

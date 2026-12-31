@@ -54,19 +54,20 @@ function leave() {
   shut()
   close?.click()
 }
-function frame(name, hash, keys = true) {
+// close：里面点了“回到聊天”或按了 Esc，怎么关。call.js 的小窗也用这个框
+export function frame(name, hash, keys = true, close = leave) {
   const f = h('iframe', { src: new URL(`${name}/${hash}`, import.meta.url).href, title: PAGES[name][0] })
   f.onload = () => {
     const page = f.contentWindow, doc = f.contentDocument
-    if (!doc) return f.replaceWith(h('div', { className: 'bb-miss', role: 'alert' }, h('p', {}, '没打开'), h('button', { type: 'button', onclick: e => e.target.parentElement.replaceWith(frame(name, hash)) }, '再试')))
+    if (!doc) return f.replaceWith(h('div', { className: 'bb-miss', role: 'alert' }, h('p', {}, '没打开'), h('button', { type: 'button', onclick: e => e.target.parentElement.replaceWith(frame(name, hash, true, close)) }, '再试')))
     doc.documentElement.classList.add('inside') // 样式在 wide.css
     f.dataset.ready = ''
     page.addEventListener('pagehide', () => delete f.dataset.ready)
-    page.addEventListener('keydown', e => e.key === 'Escape' && !e.defaultPrevented && !doc.querySelector('dialog[open]') && leave())
+    page.addEventListener('keydown', e => e.key === 'Escape' && !e.defaultPrevented && !doc.querySelector('dialog[open]') && close())
     page.addEventListener('click', e => {
       const a = e.target.closest?.('a[href]')
       if (!a || a.origin !== location.origin) return
-      if (a.pathname === '/') { e.preventDefault(); leave() } // “回到聊天”“用网页版”
+      if (a.pathname === '/') { e.preventDefault(); close() } // “回到聊天”“用网页版”
     }, true)
     if (keys) page.focus() // 用上下键在目录里走的时候不能抢光标
     keys = false
@@ -108,7 +109,7 @@ function onDesktop(name, hash, keys) {
   b.dataset.bbOpen = name
   mark(b)
 }
-function onPhone(name, hash) {
+export function onPhone(name, hash) {
   shut()
   const back = h('button', { type: 'button', ariaLabel: '返回', onclick: shut })
   back.innerHTML = '<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M224 128a8 8 0 0 1-8 8h-96v64a8 8 0 0 1-13.7 5.7l-72-72a8 8 0 0 1 0-11.4l72-72A8 8 0 0 1 120 56v64h96a8 8 0 0 1 8 8Z"/></svg>'
