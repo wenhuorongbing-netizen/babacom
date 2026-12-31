@@ -1,12 +1,12 @@
 diff --git a/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts b/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts
-index 1af54575..332b0b6f 100644
+index 1af54575..f310c797 100644
 --- a/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts
 +++ b/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts
 @@ -4,6 +4,7 @@ import {createChildLogger} from '@electron/common/Logger';
  import {desktopRuntimeInitialInput} from '@electron/main/DesktopRuntimeDiscovery';
  import {DesktopRuntimeResolutionRegistry} from '@electron/main/DesktopRuntimeResolutionRegistry';
  import {DesktopRuntimeTransactionRegistry} from '@electron/main/DesktopRuntimeTransactionRegistry';
-+import {noteServerLookup} from '@electron/main/LocalAppEasy';
++import {mustReload, noteServerLookup} from '@electron/main/LocalAppEasy';
  import {getDesktopLocalAppProtocol} from '@electron/main/LocalAppProtocol';
  import {
  	addLocalAppUploadProgressSubscriber,
@@ -21,12 +21,30 @@ index 1af54575..332b0b6f 100644
  		return plan;
  	});
  	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.cancelResolution, (event, request: unknown) =>
+@@ -79,9 +84,14 @@ export function registerDesktopRuntimeConfigHandlers(): void {
+ 	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.abort, (event, request: unknown) =>
+ 		transactionsFor(event).abort(event, request),
+ 	);
+-	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.finalize, (event, request: unknown) =>
+-		transactionsFor(event).finalize(event, request),
+-	);
++	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.finalize, (event, request: unknown) => {
++		const finalized = transactionsFor(event).finalize(event, request);
++		// The account is stored by now. A page on another server must not keep scripts of ours.
++		if (mustReload(runtimeScopeFor(event.sender), finalized.instanceKey)) {
++			setImmediate(() => event.sender.reload());
++		}
++		return finalized;
++	});
+ 	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.rollback, (event, request: unknown) =>
+ 		transactionsFor(event).rollback(event, request),
+ 	);
 diff --git a/fluxer_desktop/src/main/LocalAppEasy.ts b/fluxer_desktop/src/main/LocalAppEasy.ts
 new file mode 100644
-index 00000000..4881da78
+index 00000000..79460c9b
 --- /dev/null
 +++ b/fluxer_desktop/src/main/LocalAppEasy.ts
-@@ -0,0 +1,250 @@
+@@ -0,0 +1,277 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +// BabaCom's own features live on our server under /easy/ and call the API with plain paths. The local app has
@@ -89,27 +107,50 @@ index 00000000..4881da78
 +	'transfer-encoding',
 +];
 +
-+// The servers the sign-in page has looked up since an account was last signed in or out, per window scope.
++// Every server a window has looked up or signed in to, per window scope. Kept across signing in and out: the page
++// remembers what it looked up and does not ask again.
 +const lookups = new Map<string, Set<string>>();
 +
 +export function noteServerLookup(scope: string, apiEndpoint: string): void {
 +	lookups.set(scope, (lookups.get(scope) ?? new Set()).add(apiEndpoint));
 +}
 +
++// Scopes whose page has been handed something of ours.
++const scripted = new Set<string>();
++
++export function noteScriptsServed(scope: string): void {
++	scripted.add(scope);
++}
++
++/**
++ * True, once, when a window that has our scripts is now signed in to another server. The scripts would keep running
++ * there (p2p.js accepts direct calls for the user), so the window has to be loaded again.
++ */
++export function mustReload(scope: string, apiEndpoint: string, site = BABACOM_SITE): boolean {
++	return originOf(apiEndpoint) !== new URL(site).origin && scripted.delete(scope);
++}
++
 +export function forgetServerLookups(scope: string): void {
 +	lookups.delete(scope);
++	scripted.delete(scope);
 +}
 +
 +/**
 + * The servers a window may be on; we take part only when every one is ours. A signed-in account settles it. Before
-+ * that it is the server the app starts with, and any the page has looked up: the page does not say which of them it
-+ * shows, and does not ask twice, so one other server keeps us out until an account is signed in or out.
++ * that it is the server the app starts with, the one a tab is bound to, and any the window has looked up or signed
++ * in to: the page does not say which of them it shows, so one other server keeps us out until an account on ours
++ * is signed in.
 + */
-+export function serversInPlay(scope: string, active: string | null, initial: string | null): ReadonlyArray<string> {
++export function serversInPlay(
++	scope: string,
++	active: string | null,
++	initial: string | null,
++	bound: string | null = null,
++): ReadonlyArray<string> {
 +	if (active !== null) {
 +		return [active];
 +	}
-+	return [...(initial === null ? [] : [initial]), ...(lookups.get(scope) ?? [])];
++	return [...[initial, bound].filter((server) => server !== null), ...(lookups.get(scope) ?? [])];
 +}
 +
 +export interface LocalAppEasyDependencies {
@@ -127,6 +168,7 @@ index 00000000..4881da78
 +		}): Promise<Response>;
 +	};
 +	readonly site?: string;
++	readonly served?: () => void;
 +}
 +
 +/** The local path this request asks us to forward, or null when it is none of ours. */
@@ -186,7 +228,7 @@ index 00000000..4881da78
 +export async function handleEasyRequest(
 +	request: Request,
 +	signal: AbortSignal,
-+	{serversInPlay, client, site = BABACOM_SITE}: LocalAppEasyDependencies,
++	{serversInPlay, client, site = BABACOM_SITE, served}: LocalAppEasyDependencies,
 +): Promise<Response> {
 +	const path = easyPath(request.url);
 +	if (path === null) {
@@ -267,6 +309,9 @@ index 00000000..4881da78
 +		'Content-Security-Policy',
 +		path.startsWith('/easy/') ? "frame-ancestors 'self'" : "sandbox; default-src 'none'",
 +	);
++	if (path.startsWith('/easy/') && upstream.status < 400) {
++		served?.();
++	}
 +	const html = (out.get('Content-Type') ?? '').includes('text/html');
 +	if (!html || request.method !== 'GET' || upstream.status !== 200 || BARE_PAGES.has(path)) {
 +		return new Response(upstream.body, {status: upstream.status, headers: out});
@@ -278,7 +323,7 @@ index 00000000..4881da78
 +	return new Response(page, {status: 200, headers: out});
 +}
 diff --git a/fluxer_desktop/src/main/LocalAppProtocol.ts b/fluxer_desktop/src/main/LocalAppProtocol.ts
-index a7cc9aae..bbd39662 100644
+index a7cc9aae..aa085b62 100644
 --- a/fluxer_desktop/src/main/LocalAppProtocol.ts
 +++ b/fluxer_desktop/src/main/LocalAppProtocol.ts
 @@ -5,9 +5,10 @@ import {getInstanceProductName, getLaunchProductName, getPrebootTheme} from '@el
@@ -289,33 +334,35 @@ index a7cc9aae..bbd39662 100644
 +import {desktopRuntimeInitialInput, restoreRememberedRuntimePlan} from '@electron/main/DesktopRuntimeDiscovery';
  import {recordGatewayOriginAnchor} from '@electron/main/GatewayOriginRegistry';
  import {readStagedHarvestLocalStorageSync} from '@electron/main/LegacyOriginHarvestStore';
-+import {forgetServerLookups, serversInPlay} from '@electron/main/LocalAppEasy';
++import {forgetServerLookups, noteScriptsServed, noteServerLookup, serversInPlay} from '@electron/main/LocalAppEasy';
  import {LOCAL_APP_REWRITTEN_FILE_MAX_BYTES, type LocalAppIndexContext} from '@electron/main/LocalAppFileRequestHandler';
  import {DesktopLocalAppFiles, LocalAppFileResolution} from '@electron/main/LocalAppFileResolver';
  import {readDeclaredBootStateFormat, readDeclaredMeta} from '@electron/main/LocalAppIndexHTML';
-@@ -146,6 +147,7 @@ export class DesktopLocalAppProtocol {
+@@ -146,6 +147,8 @@ export class DesktopLocalAppProtocol {
  			runtimePlans: {planForRoute: (runtimeKey) => this.planForRoute(runtimeKey)},
  			shutdownSignal: this.shutdownController.signal,
  			acceptsAttachmentWindow: () => !isTabsModeActive(),
 +			serversInPlay: () => this.serversInPlay(SINGLE_RUNTIME_SCOPE),
++			easyServed: () => noteScriptsServed(SINGLE_RUNTIME_SCOPE),
  		});
  	}
  
-@@ -225,6 +227,7 @@ export class DesktopLocalAppProtocol {
+@@ -225,6 +228,8 @@ export class DesktopLocalAppProtocol {
  			runtimePlans: {planForRoute: (runtimeKey) => this.planForViewRoute(scope, runtimeKey)},
  			shutdownSignal: this.shutdownController.signal,
  			acceptsAttachmentWindow: (webContentsId) => isViewAttachmentWindow(scope, webContentsId),
-+			serversInPlay: () => this.serversInPlay(scope.runtimeScope),
++			serversInPlay: () => this.serversInPlay(scope.runtimeScope, scope.allowedInstanceKey()),
++			easyServed: () => noteScriptsServed(scope.runtimeScope),
  		});
  		session.protocol.handle(DESKTOP_APP_SCHEME, (request) =>
  			this.trackOperation(async () => {
-@@ -407,7 +410,13 @@ export class DesktopLocalAppProtocol {
+@@ -407,7 +412,13 @@ export class DesktopLocalAppProtocol {
  		return this.runtimePlans.getActivePlan(runtimeScope);
  	}
  
-+	private serversInPlay(runtimeScope: string): ReadonlyArray<string> {
++	private serversInPlay(runtimeScope: string, bound: string | null = null): ReadonlyArray<string> {
 +		const active = this.getActivePlan(runtimeScope)?.endpoints.apiEndpoint ?? null;
-+		return serversInPlay(runtimeScope, active, desktopRuntimeInitialInput());
++		return serversInPlay(runtimeScope, active, desktopRuntimeInitialInput(), bound);
 +	}
 +
  	public forgetRuntimeScope(runtimeScope: string): void {
@@ -323,24 +370,16 @@ index a7cc9aae..bbd39662 100644
  		this.runtimePlans.deactivate(runtimeScope);
  	}
  
-@@ -464,6 +473,7 @@ export class DesktopLocalAppProtocol {
+@@ -464,6 +475,7 @@ export class DesktopLocalAppProtocol {
  		this.requireAdmission();
  		this.requireRuntimeOriginsRegistered(plan);
  		this.runtimePlans.activate(plan, runtimeScope);
-+		forgetServerLookups(runtimeScope);
++		noteServerLookup(runtimeScope, plan.endpoints.apiEndpoint);
  		recordGatewayOriginAnchor(plan.endpoints.apiEndpoint, plan.endpoints.gatewayEndpoint);
  		log.info('Activated a local app runtime plan', {instanceKey: plan.instanceKey});
  	}
-@@ -471,6 +481,7 @@ export class DesktopLocalAppProtocol {
- 	public deactivateRuntimePlan(runtimeScope: string): void {
- 		this.requireAdmission();
- 		this.runtimePlans.deactivate(runtimeScope);
-+		forgetServerLookups(runtimeScope);
- 		log.info('Deactivated the local app runtime plan');
- 	}
- 
 diff --git a/fluxer_desktop/src/main/LocalAppRequestHandler.ts b/fluxer_desktop/src/main/LocalAppRequestHandler.ts
-index f90b87f8..92a1b8c3 100644
+index f90b87f8..210a0040 100644
 --- a/fluxer_desktop/src/main/LocalAppRequestHandler.ts
 +++ b/fluxer_desktop/src/main/LocalAppRequestHandler.ts
 @@ -3,6 +3,13 @@
@@ -357,15 +396,16 @@ index f90b87f8..92a1b8c3 100644
  import {DesktopLocalAppFileRequestHandler, type LocalAppIndexContext} from '@electron/main/LocalAppFileRequestHandler';
  import type {DesktopLocalAppFiles} from '@electron/main/LocalAppFileResolver';
  import {isServedLocalAppExtension} from '@electron/main/LocalAppMime';
-@@ -43,6 +50,7 @@ interface DesktopLocalAppRequestHandlerDependencies {
+@@ -43,6 +50,8 @@ interface DesktopLocalAppRequestHandlerDependencies {
  	readonly runtimePlans: LocalAppRequestRuntimePlans;
  	readonly shutdownSignal: AbortSignal;
  	readonly acceptsAttachmentWindow: (webContentsId: number) => boolean;
 +	readonly serversInPlay: () => ReadonlyArray<string>;
++	readonly easyServed: () => void;
  }
  
  function isBlockedProxyDocumentDestination(destination: string): boolean {
-@@ -65,9 +73,11 @@ export class DesktopLocalAppRequestHandler {
+@@ -65,9 +74,15 @@ export class DesktopLocalAppRequestHandler {
  	private readonly apiProxyRequestHandler: DesktopLocalAppAPIProxyRequestHandler;
  	private readonly remoteResourceRequestHandler: DesktopLocalAppRemoteResourceRequestHandler;
  	private readonly fileRequestHandler: DesktopLocalAppFileRequestHandler;
@@ -373,11 +413,15 @@ index f90b87f8..92a1b8c3 100644
  
  	public constructor(dependencies: DesktopLocalAppRequestHandlerDependencies) {
  		this.authorization = dependencies.authorization;
-+		this.easy = {serversInPlay: dependencies.serversInPlay, client: dependencies.apiProxyClient};
++		this.easy = {
++			serversInPlay: dependencies.serversInPlay,
++			client: dependencies.apiProxyClient,
++			served: dependencies.easyServed,
++		};
  		this.shutdownSignal = dependencies.shutdownSignal;
  		this.apiProxyRequestHandler = new DesktopLocalAppAPIProxyRequestHandler({
  			proxyClient: dependencies.apiProxyClient,
-@@ -87,11 +97,18 @@ export class DesktopLocalAppRequestHandler {
+@@ -87,11 +102,18 @@ export class DesktopLocalAppRequestHandler {
  	}
  
  	public async handle(request: Request): Promise<Response> {
@@ -397,7 +441,7 @@ index f90b87f8..92a1b8c3 100644
  		if (matchesLocalAppRoute(request.url, LOCAL_APP_API_PATH_PREFIX)) {
  			if (isProxyDocumentRequest(request)) {
  				return localAppProxyNotFoundResponse('Not found');
-@@ -104,7 +121,7 @@ export class DesktopLocalAppRequestHandler {
+@@ -104,7 +126,7 @@ export class DesktopLocalAppRequestHandler {
  			}
  			return await this.remoteResourceRequestHandler.handle(request, signal);
  		}

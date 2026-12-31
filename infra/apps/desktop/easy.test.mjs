@@ -16,7 +16,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-easy-'))
 fs.writeFileSync(path.join(dir, 'LocalAppEasy.ts'), source)
 fs.writeFileSync(path.join(dir, 'Built.ts'), source)
 process.env.BABACOM_SERVER = 'https://run-time.example' // 运行时的环境变量不许改掉内置地址
-const { BABACOM_SITE: SITE, easyPath, isEasySandboxPage, addEasyScript, handleEasyRequest, serversInPlay, noteServerLookup, forgetServerLookups } =
+const { BABACOM_SITE: SITE, easyPath, isEasySandboxPage, addEasyScript, handleEasyRequest, serversInPlay, noteServerLookup, forgetServerLookups, noteScriptsServed, mustReload } =
   await import(pathToFileURL(path.join(dir, 'LocalAppEasy.ts')))
 globalThis.__BABACOM_SERVER__ = 'http://test.localhost:1/' // 编译时填进去的值
 const { BABACOM_SITE: BUILT } = await import(pathToFileURL(path.join(dir, 'Built.ts')))
@@ -41,7 +41,7 @@ test('内置地址只在编译时定：默认正式站，运行时改不了', ()
   assert.doesNotMatch(source, /process\.env/)
 })
 
-test('登录页上（还没有账号）：默认服务器是我们的就加载；查过别的服务器就关掉，登录或登出后重新算', async () => {
+test('登录页上（还没有账号）：默认服务器是我们的就加载；查过别的服务器就关掉，登录过我们的账号才又打开', async () => {
   const initial = SITE, scope = 'login'
   const status = async (active = null, first = initial) =>
     (await handleEasyRequest(req('/easy/p2p.js'), signal, { serversInPlay: () => serversInPlay(scope, active, first), client: { fetch: async () => new Response('ok') } })).status
@@ -55,12 +55,52 @@ test('登录页上（还没有账号）：默认服务器是我们的就加载�
   assert.equal(await status(SITE + '/api'), 200) // 登录后只看账号在哪
   assert.equal(await status('https://other.example/api'), 404)
   noteServerLookup('another window', 'https://other.example/api')
-  forgetServerLookups(scope) // 登录、登出
+  assert.equal(await status(), 404) // 登出后：页面记着查过的结果，主程序也记着
+  forgetServerLookups(scope) // 这个窗口关掉了
   assert.equal(await status(), 200)
   assert.equal(await status(null, 'https://other.example'), 404) // 用启动参数打开别的服务器
   assert.equal(await status(null, 'other.example'), 404)
   assert.equal(await status(null, null), 404)
   forgetServerLookups('another window')
+})
+
+test('窗口拿过我们的脚本，又登录了别的服务器：重新加载一次，页面里不再有；切回我们的就回来', async () => {
+  const scope = 'switch', ours = SITE + '/api', theirs = 'https://other.example/api'
+  let active = null
+  const status = async () => (await handleEasyRequest(req('/easy/p2p.js'), signal, {
+    serversInPlay: () => serversInPlay(scope, active, SITE),
+    served: () => noteScriptsServed(scope),
+    client: { fetch: async () => new Response('ok') },
+  })).status
+  const signIn = endpoint => { active = endpoint; noteServerLookup(scope, endpoint); return mustReload(scope, endpoint) }
+  assert.equal(await status(), 200) // 登录页拿到了脚本
+  assert.equal(signIn(theirs), true)
+  assert.equal(await status(), 404) // 新页面拿不到
+  assert.equal(signIn(theirs), false) // 不会一直重载
+  active = null // 重载之后、账号还没启用的那一下，也拿不到
+  assert.equal(await status(), 404)
+  assert.equal(signIn(ours), false) // 脚本本来就不在，不用重载
+  assert.equal(await status(), 200)
+  assert.equal(signIn(theirs), true)
+  forgetServerLookups(scope)
+})
+
+test('没拿到过脚本的窗口不重载；服务器上没有脚本也算没拿到', async () => {
+  const scope = 'bare'
+  const res = await handleEasyRequest(req('/easy/desktop.js'), signal, {
+    serversInPlay: () => [SITE],
+    served: () => noteScriptsServed(scope),
+    client: { fetch: async () => new Response('no', { status: 404 }) },
+  })
+  assert.equal(res.status, 404)
+  assert.equal(mustReload(scope, 'https://other.example/api'), false)
+  assert.match(patch, /finalize\(event, request\);[\s\S]{0,200}mustReload\(runtimeScopeFor\(event\.sender\), finalized\.instanceKey\)[\s\S]{0,80}event\.sender\.reload\(\)/)
+})
+
+test('标签页绑在别的服务器上：账号启用之前也不加载', () => {
+  assert.deepEqual(serversInPlay('tab', null, SITE, 'https://other.example/api'), [SITE, 'https://other.example/api'])
+  assert.deepEqual(serversInPlay('tab', null, null, null), [])
+  assert.deepEqual(serversInPlay('tab', SITE + '/api', SITE, 'https://other.example/api'), [SITE + '/api'])
 })
 
 test('只转发自己的三类路径，别的网址、..、换协议都不认', () => {
