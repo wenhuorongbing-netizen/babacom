@@ -1,4 +1,4 @@
-// 界面字体。在打扮页挑，只管这台设备。没挑过的人，这里什么也不改、什么也不下载。
+// 界面字体。在打扮页挑，只管这台设备。没挑过的人，界面不变，也不下载界面字体。
 // p2p.js 在 Fluxer 里加载它，wide.js 在打扮、音效板、小程序里加载它。最下面还管在 Fluxer 里取名字的字体。
 import { family, sheet, use } from './letters.js'
 export const fonts = ['wenkai', 'smiley', 'marker', 'kuaile', 'xiaowei', 'huangyou', 'songti']
@@ -75,7 +75,7 @@ if (globalThis.document) {
     const css = document.getElementById('fluxer-instance-custom-css')?.textContent
     if (!css || css === seen) return
     seen = css
-    use(css).catch(() => { seen = null }) // 页面下次有变化时再试
+    use(css).catch(() => setTimeout(() => { seen = null }, 60000)) // 没取到，过一分钟再试。马上试会停不下来：去掉没取到的那行，也算页面有变化
   }
   new MutationObserver(look).observe(document.head, { childList: true, subtree: true })
   look()

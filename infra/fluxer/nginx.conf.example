@@ -33,7 +33,7 @@ server {
         gzip_types text/css application/javascript;
     }
 
-    # 界面字体。一款分成几十块，让浏览器存一年，不用每次打开都问一遍。换文件时网址里的 v1 会变。
+    # 界面和名字的字体。一款分成几十块，让浏览器存一年，不用每次打开都问一遍。换文件时网址里的 v1 会变。
     location /easy/fonts/ {
         proxy_pass http://172.18.0.1:8764;
         proxy_set_header X-Forwarded-For $remote_addr;

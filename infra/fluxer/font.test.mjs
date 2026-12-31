@@ -27,6 +27,26 @@ test('名字的字体：每一款都先用我们自己的文件，不描粗', ()
     assert.match(text, /font-synthesis:none/, k)
   }
 })
+test('在 Fluxer 里取名字的字体：取不到时不会一直重试，过一分钟再取', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let style = '"BabaCom orbitron","BabaCom huangyou"', changed, asked = [], on = false
+  const head = { append(l) { asked.push(l.href); setImmediate(() => { if (on) l.onload(); else { l.onerror(); changed() } }) } }
+  const fake = { document: { head, cookie: '', getElementById: () => ({ textContent: style }), createElement: () => ({ remove() {} }), documentElement: { style: { removeProperty() {} } } },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }), BroadcastChannel: class {}, MutationObserver: class { constructor(f) { changed = f } observe() {} } }
+  const before = Object.keys(fake).map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)])
+  for (const k in fake) Object.defineProperty(globalThis, k, { value: fake[k], configurable: true })
+  t.after(() => { for (const [k, d] of before) d ? Object.defineProperty(globalThis, k, d) : delete globalThis[k] })
+  const wait = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate) }
+  await import('./easy/font.js?page')
+  await wait()
+  assert.deepEqual(asked, ['orbitron', 'huangyou'].map(k => `${base}${k}/font.css`))
+  t.mock.timers.tick(60000); on = true; changed(); await wait()
+  assert.equal(asked.length, 4)
+  changed(); await wait()
+  assert.equal(asked.length, 4) // 样式没变，不再取
+  style += '"BabaCom pixel"'; changed(); await wait()
+  assert.equal(asked.length, 5) // 只取多出来的那一款
+})
 test('样式：斜体写成平常的，表情不管，没有字的块去掉', () => {
   const rule = (file, range) => `@font-face {\n font-family: 'X'; font-style: italic; src: url(./files/${file}) format(woff2); unicode-range: ${range};\n}\n`
   assert.equal(restyle('smiley', rule('a.woff2', 'U+20, U+4E00-4E0F,U+1f600') + rule('b.woff2', 'U+1F1E9-1F1F5')),

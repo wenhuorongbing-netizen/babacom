@@ -176,13 +176,13 @@ const colors = (id, { a, b }) => `${profile([id])}{--bb-p:${a};--bb-q:${b};& ${b
 
 // ---------- 名字 ----------
 // 文件在我们自己的服务器上，所以谁看都一样，取的办法见 ../letters.js。后面跟着的是字还没到时先用的。
-// 只有英文的几款，中文配一款气质近的。加一款见 ../../fonts.mjs。
+// 只有英文的几款，中文配一款气质近的。官方 Windows 应用取不到我们的文件，宋体、楷体、等宽在那里用电脑自带的。加一款见 ../../fonts.mjs。
 const face = (...ks) => [...ks.map(k => `"BabaCom ${k}"`), '"Fluxer Sans"', '"Fluxer Sans SC"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif'].join();
 export const fonts = {
   sans: '',
-  serif: face('songti'), kai: face('wenkai'), kaishu: face('kaishu'), xingshu: face('xingshu'), smiley: face('smiley'), marker: face('marker'),
+  serif: '"BabaCom songti","Songti SC",SimSun,serif', kai: '"BabaCom wenkai","Kaiti SC",KaiTi,serif', kaishu: face('kaishu'), xingshu: face('xingshu'), smiley: face('smiley'), marker: face('marker'),
   huangyou: face('huangyou'), kuaile: face('kuaile'), xiaowei: face('xiaowei'), pixel: face('pixel'),
-  orbitron: face('orbitron', 'huangyou'), arcade: face('arcade', 'pixel'), bebas: face('bebas', 'huangyou'), pacifico: face('pacifico', 'kuaile'), mono: face('mono'),
+  orbitron: face('orbitron', 'huangyou'), arcade: face('arcade', 'pixel'), bebas: face('bebas', 'huangyou'), pacifico: face('pacifico', 'kuaile'), mono: '"BabaCom mono",Consolas,Menlo,' + face(),
 };
 // 这些字只有一种粗细，浏览器描粗了会糊，所以关掉（font-synthesis）
 // 字的颜色只由 --bb-fill 和 --bb-text 说了算，不动 color：那里还是身份组的颜色。社区要身份组优先，把这两个换掉就行，见 over

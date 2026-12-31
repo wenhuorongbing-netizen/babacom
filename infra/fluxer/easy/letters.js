@@ -3,7 +3,7 @@
 export const base = '/easy/fonts/v1/' // 浏览器会存一年。换了里面的文件，就改成 v2
 export const family = k => `"BabaCom ${k}"`
 
-// 样式里按字分成很多小块，屏幕上出现哪个字才下哪一块。没取到就去掉，下次再取。
+// 多数字体按字分成很多小块，屏幕上出现哪个字才下哪一块。没取到就去掉，下次再取。
 const sheets = {}
 export const sheet = k => sheets[k] ??= new Promise((done, fail) => {
   const link = document.createElement('link')
