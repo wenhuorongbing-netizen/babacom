@@ -1,8 +1,9 @@
 // 音效板：点一下名字，同一个语音频道里的人都听到。登录和接口在 ../fluxer.js，提示和重试在 ../wide.js，图标和声纹在 ../style/。
 // 用的是 Fluxer 的“入场音效”：声音存在自己的账号里，官方设置页里也看得到，别人用官方客户端就能听见。
-const MOST = 8, SECONDS = 5, TIMES = 3, PER = 30000; // Fluxer 的限制：每人 8 个，每个约 5 秒，30 秒放 3 次
+// 平时在通话里直接送，不限次数，见 line.js。送不了的时候（比如直连的私聊通话）才走 Fluxer 的接口。
+const MOST = 8, SECONDS = 5, TIMES = 3, PER = 30000; // Fluxer 的限制：每人 8 个，每个约 5 秒，接口 30 秒放 3 次
 const HEAVY = 30e6;
-let sounds = [], joins = {}, sent = [], loaded, editing, sure, hint = '';
+let sounds = [], joins = {}, sent = [], limited = true, loaded, editing, sure, hint = '';
 
 // ---------- 听 ----------
 let playing;
@@ -34,12 +35,22 @@ async function fetched(s) {
 }
 
 // ---------- 放给大家 ----------
+let wire, dm; // dm：正在通话的私聊。服务器只在打来的那一刻告诉这一页，所以问开着通话的那个标签页
+import('./line.js').then(l => {
+  wire = l;
+  const look = async () => { const at = await l.where(); if (at?.channel !== dm || limited !== !at?.sends) { dm = at?.channel; limited = !at?.sends; draw(); } };
+  look(); setInterval(look, 2000);
+}).catch(() => {});
 function room() {
-  const mine = [...voices.values()].find(v => v.user_id === me.id), guild = guilds.get(mine?.guild_id);
-  if (!guild) return;
+  const mine = [...voices.values()].find(v => v.user_id === me.id && v.guild_id), guild = guilds.get(mine?.guild_id);
+  if (!guild) {
+    const chat = direct.channels.get(dm);
+    return chat && { id: dm, name: '私聊通话', others: (chat.recipients || []).filter(u => u.id !== me.id).map(u => nameOf(u.id)) };
+  }
   const others = new Set([...voices.values()].filter(v => v.channel_id === mine.channel_id && v.user_id !== me.id).map(v => v.user_id));
   return { id: mine.channel_id, name: guild.channels.get(mine.channel_id)?.name, others: [...others].map(id => nameOf(id, guild)) };
 }
+const few = at => limited || dm !== at?.id; // 只剩接口那条路：直连、别的设备上的通话、没刷新的网页
 const rest = () => { sent = sent.filter(t => t > Date.now() - PER); return sent.length < TIMES ? 0 : Math.ceil((sent[0] + PER - Date.now()) / 1000); };
 async function play(s, button) {
   const at = room();
@@ -55,16 +66,18 @@ async function play(s, button) {
     });
   }
   const send = async () => {
+    const heard = !few(at) && await wire.hand(at.id, s);
+    if (heard && rest()) return; // 大家已经听到了，接口那边歇着
+    sent.push(Date.now());
+    draw();
     try { await api('POST', `/voice/channels/${at.id}/entrance-sound`, { sound_id: s.id }); } catch (e) {
       if (e.status === 429) { sent = Array(TIMES).fill(Date.now()); e.words = '放得太勤，别人没听到'; }
-      throw e;
+      if (!heard) throw e;
     }
   };
   let sound, missed;
   if (at?.others.length) {
-    sent.push(Date.now());
     $('#toast').hidden = true;
-    draw();
     // 别人没听到，自己这边也停下，免得以为放出去了
     send().catch(e => { missed = true; sound?.stop(); draw(); failed(send, e.words); });
   }
@@ -90,8 +103,8 @@ let last;
 function draw() {
   if (!loaded) return;
   if (!sounds.length) editing = undefined; // 删光了就没有可整理的
-  const at = room(), wait = rest();
-  $('#left').textContent = !at?.others.length ? '' : wait ? `歇 ${wait} 秒` : `还能放 ${TIMES - sent.length} 次`;
+  const at = room(), short = few(at), wait = short && rest();
+  $('#left').textContent = !short || !at?.others.length ? '' : wait ? `歇 ${wait} 秒` : `还能放 ${TIMES - sent.length} 次`;
   $('#left').classList.toggle('wait', !!wait);
   $('#room').textContent = (editing && hint) || (!at ? '不在语音里，只有自己听得到' : at.others.length ? `放给${at.others.join('、')} · ${at.name}` : `${at.name}里只有你，进来的人才听得到`);
   $('#board').disabled = !!(wait && at?.others.length && !editing);

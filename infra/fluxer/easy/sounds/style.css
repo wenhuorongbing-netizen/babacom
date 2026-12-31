@@ -62,3 +62,9 @@ dialog footer { display: flex; justify-content: flex-end; gap: 4px; margin-top: 
   #heard canvas { height: 88px; }
   .editing .word { padding: 0 8px; }
 }
+
+/* 通话时的小窗（../call.js）又窄又矮：收起声纹，多露出几个声音。竖着的手机没有这么矮 */
+@media (max-width: 420px) and (max-height: 520px) {
+  .inside main:not(#note) { padding: 12px 12px 20px; }
+  #heard canvas { display: none; }
+}

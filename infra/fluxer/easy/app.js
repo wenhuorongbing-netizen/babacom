@@ -98,11 +98,17 @@ Object.assign(page, {
   VOICE_SERVER_UPDATE: d => call && joinRoom(d),
   // 音效板和入场音效。服务器按账号发，同一账号的别的页面也收得到，所以只有正在那个频道里的这一页放。挂断时 hangUp 会拿掉它
   ENTRANCE_SOUND_PLAY(d) {
-    if (!call?.from || d.channel_id !== call.channel || voices.get(call.id)?.deaf || !hearing()) return;
-    const gone = () => sound.remove(), sound = h('audio', { src: new URL(d.url).pathname, autoplay: true, onended: gone, onerror: gone });
-    $('#call').append(sound);
+    if (call?.from && d.channel_id === call.channel && (!line || line.first('api', d.user_id, d.hash))) chime(d);
   },
 });
+function chime({ url }) {
+  if (voices.get(call.id)?.deaf || !hearing()) return;
+  const gone = () => sound.remove(), sound = h('audio', { src: new URL(url).pathname, autoplay: true, onended: gone, onerror: gone });
+  $('#call').append(sound);
+}
+// 在通话里直接送来的音效，不限次数，见 sounds/line.js
+let line;
+const lined = import('./sounds/line.js').then(l => { line = l; l.carry(() => call?.from && { channel: call.channel, room: call.room }); }).catch(() => {});
 
 // ---------- 要显示的聊天 ----------
 // 分类按自己的位置排，分类里的频道按频道位置排，没有分类的在最前。
@@ -531,6 +537,7 @@ async function joinRoom({ token: pass, endpoint, connection_id, e2ee_key }) {
     .on(E.AudioPlaybackStatusChanged, () => ($('#sound').hidden = room.canPlaybackAudio))
     .on(E.Reconnecting, shaky(true)).on(E.SignalReconnecting, shaky(true)).on(E.Reconnected, shaky(false))
     .on(E.Disconnected, () => current() && hangUp('通话断了'));
+  lined.then(() => line?.listen(room, d => current() && chime(d)));
   try {
     await room.connect(endpoint, pass, { autoSubscribe: false });
   } catch { if (current()) hangUp('没接通'); return; }
