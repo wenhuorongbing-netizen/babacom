@@ -1,0 +1,355 @@
+diff --git a/fluxer_desktop/src/common/SignedUpdateConfig.ts b/fluxer_desktop/src/common/SignedUpdateConfig.ts
+new file mode 100644
+index 00000000..817d24c1
+--- /dev/null
++++ b/fluxer_desktop/src/common/SignedUpdateConfig.ts
+@@ -0,0 +1,9 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++import {IS_OFFLINE_BUILD} from '@electron/common/OfflineBuild';
++
++export const SIGNED_UPDATE_URL = 'https://app.beidi.games/easy/desktop/';
++// Base64 of X||Y (ECDSA P-256) of the signing key "BabaCom Desktop". Empty turns updating off.
++export const SIGNED_UPDATE_PUBLIC_KEY: string = '';
++export const SIGNED_UPDATE_ENABLED =
++	IS_OFFLINE_BUILD && process.platform === 'win32' && SIGNED_UPDATE_PUBLIC_KEY !== '';
+diff --git a/fluxer_desktop/src/main/Bootstrap.ts b/fluxer_desktop/src/main/Bootstrap.ts
+index 0eeae1e5..9a955ac9 100644
+--- a/fluxer_desktop/src/main/Bootstrap.ts
++++ b/fluxer_desktop/src/main/Bootstrap.ts
+@@ -3,7 +3,13 @@
+ import {createRequire} from 'node:module';
+ import {BUILD_CHANNEL} from '@electron/common/BuildChannel';
+ import {loadDesktopConfig} from '@electron/common/DesktopConfig';
+-import {WINDOWS_APP_USER_MODEL_ID, WINDOWS_TOAST_ACTIVATOR_CLSID} from '@electron/common/DesktopIdentity';
++import {APP_PROTOCOL} from '@electron/common/Constants';
++import {
++	DESKTOP_APP_NAME,
++	WINDOWS_APP_USER_MODEL_ID,
++	WINDOWS_LEGACY_APP_USER_MODEL_IDS,
++	WINDOWS_TOAST_ACTIVATOR_CLSID,
++} from '@electron/common/DesktopIdentity';
+ import {createChildLogger, writeLogFilesUnder} from '@electron/common/Logger';
+ import {resolveModulePollPlan} from '@electron/common/ModulePollPlan';
+ import {
+@@ -87,6 +93,15 @@ const requireModule = createRequire(import.meta.url);
+ if (process.platform === 'win32') {
+ 	const {VelopackApp} = requireModule('velopack') as typeof import('velopack');
+ 	VelopackApp.build()
++		// A package on disk is installed only after SignedUpdate has checked it.
++		.setAutoApplyOnStartup(false)
++		// The app writes these itself, so the uninstaller does not know about them.
++		.onBeforeUninstallFastCallback(() => {
++			app.removeAsDefaultProtocolClient(APP_PROTOCOL);
++			for (const name of [WINDOWS_APP_USER_MODEL_ID, ...WINDOWS_LEGACY_APP_USER_MODEL_IDS, DESKTOP_APP_NAME]) {
++				app.setLoginItemSettings({openAtLogin: false, name});
++			}
++		})
+ 		.onAfterInstallFastCallback(() => {
+ 			repairWindowsShortcuts();
+ 		})
+@@ -313,6 +328,10 @@ async function runBootstrap(): Promise<void> {
+ 			void mainApp.finishMainAppStartup().catch((error: unknown) => {
+ 				if (!hasQuitStarted()) logger.error('Deferred main initialization failed', error);
+ 			});
++			void import('@electron/main/SignedUpdate').then(
++				({armSignedUpdate}) => armSignedUpdate(),
++				(error: unknown) => logger.warn('Failed to arm signed updates', error),
++			);
+ 		},
+ 		(error: unknown) => {
+ 			rejectRendererReady(error);
+diff --git a/fluxer_desktop/src/main/ShellSelfUpdate.ts b/fluxer_desktop/src/main/ShellSelfUpdate.ts
+index dc77e5ae..2549b22f 100644
+--- a/fluxer_desktop/src/main/ShellSelfUpdate.ts
++++ b/fluxer_desktop/src/main/ShellSelfUpdate.ts
+@@ -20,6 +20,7 @@ import {
+ 	stagePortableUpdate,
+ } from '@electron/main/PortableUpdate';
+ import {getUpdateBaseUrl} from '@electron/main/ShellDownloadFormats';
++import {applyStagedSignedUpdate} from '@electron/main/SignedUpdate';
+ import type {ShellUpdateCapability, ShellUpdatePlan} from '@electron/main/ShellUpdateCapability';
+ import {clearShellApplyAttempt, readShellApplyAttempt, recordShellApplyAttempt} from '@electron/main/UpdaterApplyState';
+ import {app, autoUpdater, net} from 'electron';
+@@ -677,6 +678,8 @@ export function relaunchApp(): void {
+ 			logger.warn('Failed to relaunch through the staged shell update', error);
+ 		}
+ 	}
++	// Restarting with a signed update waiting installs it, or the two restarts would collide.
++	if (applyStagedSignedUpdate(process.argv.slice(1))) return;
+ 	relaunchStableLaunchPath();
+ }
+ 
+diff --git a/fluxer_desktop/src/main/SignedUpdate.ts b/fluxer_desktop/src/main/SignedUpdate.ts
+new file mode 100644
+index 00000000..686e933d
+--- /dev/null
++++ b/fluxer_desktop/src/main/SignedUpdate.ts
+@@ -0,0 +1,245 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++// Updates the whole app from one signed text file next to the package:
++// version, page, sha256, size, signature. Nothing is downloaded before the
++// signature checks out, and nothing is installed unless the bytes match it.
++
++import {createHash, createPublicKey, verify} from 'node:crypto';
++import fs from 'node:fs';
++import {createRequire} from 'node:module';
++import path from 'node:path';
++import {createChildLogger} from '@electron/common/Logger';
++import {resolveModulePollPlan} from '@electron/common/ModulePollPlan';
++import {SIGNED_UPDATE_ENABLED, SIGNED_UPDATE_PUBLIC_KEY, SIGNED_UPDATE_URL} from '@electron/common/SignedUpdateConfig';
++import {
++	armDesktopUpdate,
++	checkDesktopUpdateNow,
++	type DesktopUpdateCheck,
++	publishDesktopUpdateCheck,
++} from '@electron/main/DesktopUpdateGate';
++import {armDesktopUpdatePoll} from '@electron/main/DesktopUpdatePoll';
++import {isUpdateCheckDisabledForLaunch} from '@electron/main/LaunchOptions';
++import {compareShellVersions} from '@electron/main/ModuleVersion';
++import {getMainWindow} from '@electron/main/Window';
++import {app, net} from 'electron';
++import type {UpdateInfo} from 'velopack';
++
++const requireModule = createRequire(import.meta.url);
++const logger = createChildLogger('SignedUpdate');
++
++const PROGRAM = 'BabaCom Desktop';
++const MANIFEST_NAME = 'update.txt';
++const MANIFEST_MAX_BYTES = 4096;
++const MANIFEST_TIMEOUT_MS = 30_000;
++const PACKAGE_TIMEOUT_MS = 30 * 60_000;
++const FAILED_PACKAGE_RETRY_MS = 60 * 60_000;
++
++interface Release {
++	readonly version: string;
++	readonly sha256: string;
++	readonly bytes: number;
++}
++
++type Manager = InstanceType<typeof import('velopack').UpdateManager>;
++
++let manager: Manager | null = null;
++let staged: {readonly release: Release; readonly update: UpdateInfo} | null = null;
++let failed: {readonly sha256: string; readonly at: number} | null = null;
++let applying = false;
++
++export function parseSignedRelease(text: string, publicKey: string = SIGNED_UPDATE_PUBLIC_KEY): Release {
++	const [version = '', , sha256 = '', size = '', signature = ''] = text.split('\n').map((line) => line.trim());
++	if (!/^\d+\.\d+\.\d+$/u.test(version) || !/^[0-9a-f]{64}$/u.test(sha256) || !/^[1-9]\d{0,11}$/u.test(size)) {
++		throw new Error('The update file is malformed');
++	}
++	const point = Buffer.from(publicKey, 'base64');
++	const key = createPublicKey({
++		format: 'jwk',
++		key: {
++			kty: 'EC',
++			crv: 'P-256',
++			x: point.subarray(0, 32).toString('base64url'),
++			y: point.subarray(32).toString('base64url'),
++		},
++	});
++	const signed = Buffer.from(`${PROGRAM}\n${version}\n${sha256}\n${size}`, 'utf8');
++	if (!verify('sha256', signed, {key, dsaEncoding: 'ieee-p1363'}, Buffer.from(signature, 'base64'))) {
++		throw new Error('The update signature does not match');
++	}
++	return {version, sha256, bytes: Number(size)};
++}
++
++async function fetchUpdateFile(name: string, timeoutMs: number): Promise<Response> {
++	const response = await net.fetch(`${SIGNED_UPDATE_URL}${name}`, {
++		cache: 'no-store',
++		redirect: 'error',
++		signal: AbortSignal.timeout(timeoutMs),
++	});
++	if (!response.ok || response.body == null) {
++		throw new Error(`${name}: HTTP ${response.status}`);
++	}
++	return response;
++}
++
++async function fetchText(name: string): Promise<string> {
++	const response = await fetchUpdateFile(name, MANIFEST_TIMEOUT_MS);
++	const chunks: Array<Uint8Array> = [];
++	let total = 0;
++	for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
++		total += chunk.length;
++		if (total > MANIFEST_MAX_BYTES) throw new Error('The update file is too large');
++		chunks.push(chunk);
++	}
++	return Buffer.concat(chunks).toString('utf8');
++}
++
++function matches(file: string, release: Release): boolean {
++	let handle: number;
++	try {
++		handle = fs.openSync(file, 'r');
++	} catch {
++		return false;
++	}
++	try {
++		if (fs.fstatSync(handle).size !== release.bytes) return false;
++		const hash = createHash('sha256');
++		const buffer = Buffer.alloc(4 * 1024 * 1024);
++		for (let read = fs.readSync(handle, buffer); read > 0; read = fs.readSync(handle, buffer)) {
++			hash.update(buffer.subarray(0, read));
++		}
++		return hash.digest('hex') === release.sha256;
++	} finally {
++		fs.closeSync(handle);
++	}
++}
++
++async function download(name: string, target: string, release: Release): Promise<void> {
++	const response = await fetchUpdateFile(name, PACKAGE_TIMEOUT_MS);
++	const handle = await fs.promises.open(target, 'w');
++	let total = 0;
++	try {
++		for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
++			total += chunk.length;
++			if (total > release.bytes) throw new Error('The update package is longer than signed');
++			await handle.writeFile(chunk);
++		}
++	} finally {
++		await handle.close();
++	}
++	if (!matches(target, release)) throw new Error('The update package does not match its signature');
++}
++
++function packagePath(update: UpdateInfo): string {
++	// Velopack keeps packages beside the "current" folder the app runs from.
++	return path.join(path.dirname(path.dirname(process.execPath)), 'packages', update.TargetFullRelease.FileName);
++}
++
++async function stage(release: Release, current: Manager): Promise<UpdateInfo> {
++	const {UpdateManager} = requireModule('velopack') as typeof import('velopack');
++	const appId = current.getAppId();
++	const fileName = `${appId}-${release.version}-full.nupkg`;
++	const update: UpdateInfo = {
++		TargetFullRelease: {
++			PackageId: appId,
++			Version: release.version,
++			Type: 'Full',
++			FileName: fileName,
++			SHA1: '',
++			SHA256: release.sha256.toUpperCase(),
++			Size: release.bytes,
++			NotesMarkdown: '',
++			NotesHtml: '',
++		},
++		DeltasToTarget: [],
++		IsDowngrade: false,
++	};
++	const installed = packagePath(update);
++	if (matches(installed, release)) return update;
++	const stagingDir = path.join(app.getPath('userData'), 'update-staging');
++	await fs.promises.rm(stagingDir, {recursive: true, force: true});
++	await fs.promises.mkdir(stagingDir, {recursive: true});
++	try {
++		await download(fileName, path.join(stagingDir, fileName), release);
++		await fs.promises.rm(installed, {force: true});
++		await new UpdateManager(stagingDir).downloadUpdateAsync(update);
++		if (!matches(installed, release)) {
++			await fs.promises.rm(installed, {force: true});
++			throw new Error('The stored update package does not match its signature');
++		}
++	} finally {
++		await fs.promises.rm(stagingDir, {recursive: true, force: true});
++	}
++	return update;
++}
++
++async function check(manual: boolean): Promise<DesktopUpdateCheck> {
++	const current = manager;
++	if (current == null) return {shellReady: false, modulesReady: false};
++	const ready = () => ({shellReady: staged != null, modulesReady: false});
++	const release = parseSignedRelease(await fetchText(MANIFEST_NAME));
++	// Only ever forwards: not below what runs now, nor below what is already waiting.
++	const floor = staged?.release.version ?? current.getCurrentVersion();
++	if (compareShellVersions(release.version, floor) <= 0) return ready();
++	if (!manual && failed?.sha256 === release.sha256 && Date.now() - failed.at < FAILED_PACKAGE_RETRY_MS) {
++		return ready();
++	}
++	try {
++		staged = {release, update: await stage(release, current)};
++	} catch (error) {
++		failed = {sha256: release.sha256, at: Date.now()};
++		throw error;
++	}
++	logger.info('Staged a signed update', {version: release.version});
++	return ready();
++}
++
++/** Hands the staged package to Velopack, which installs it once this process has exited. */
++export function applyStagedSignedUpdate(restartArgs: Array<string> | null): boolean {
++	if (applying) return true;
++	if (manager == null || staged == null) return false;
++	try {
++		if (!matches(packagePath(staged.update), staged.release)) {
++			throw new Error('The staged package changed on disk');
++		}
++		manager.waitExitThenApplyUpdate(staged.update, true, restartArgs !== null, restartArgs ?? []);
++		applying = true;
++		return true;
++	} catch (error) {
++		logger.warn('Failed to apply the signed update', error);
++		staged = null;
++		publishDesktopUpdateCheck({shellReady: false, modulesReady: false});
++		return false;
++	}
++}
++
++async function start(): Promise<void> {
++	const {getAccountViewRegistry} = await import('@electron/main/AccountViewRegistry');
++	const registry = getAccountViewRegistry();
++	if ((await registry?.confirmRestartEndingCall('update')) === false) return;
++	await registry?.flushBootStateAll(1500);
++	if (applyStagedSignedUpdate(process.argv.slice(1))) app.quit();
++}
++
++export function armSignedUpdate(): void {
++	if (!SIGNED_UPDATE_ENABLED || !app.isPackaged || isUpdateCheckDisabledForLaunch()) return;
++	try {
++		const {UpdateManager} = requireModule('velopack') as typeof import('velopack');
++		manager = new UpdateManager(SIGNED_UPDATE_URL);
++		manager.getCurrentVersion();
++	} catch (error) {
++		// Not an installed copy, so there is nothing to replace.
++		manager = null;
++		logger.info('Signed updates need an installed copy', error);
++		return;
++	}
++	app.once('will-quit', () => {
++		applyStagedSignedUpdate(null);
++	});
++	armDesktopUpdate({check, start});
++	armDesktopUpdatePoll({
++		plan: resolveModulePollPlan(null),
++		check: () => checkDesktopUpdateNow(),
++		isWindowShown: () => getMainWindow()?.isVisible() === true,
++		logger,
++	});
++}
+diff --git a/fluxer_desktop/src/preload/index.ts b/fluxer_desktop/src/preload/index.ts
+index e92c4541..22ddc642 100644
+--- a/fluxer_desktop/src/preload/index.ts
++++ b/fluxer_desktop/src/preload/index.ts
+@@ -9,6 +9,7 @@ import {
+ 	WINDOW_SHOWN_CHANGE_CHANNEL,
+ } from '@electron/common/Constants';
+ import {IS_OFFLINE_BUILD} from '@electron/common/OfflineBuild';
++import {SIGNED_UPDATE_ENABLED} from '@electron/common/SignedUpdateConfig';
+ import type {
+ 	AppMetricsSnapshot,
+ 	ClipboardWriteFileOptions,
+@@ -507,7 +508,8 @@ const api: ElectronAPI = {
+ 	buildChannel: BUILD_CHANNEL,
+ 	localDevelopmentInstanceUrl: LOCAL_DEVELOPMENT_INSTANCE_URL,
+ 	capabilities: desktopCapabilities,
+-	offlineBuild: IS_OFFLINE_BUILD,
++	// The web app hides its update button for offline builds; this one updates itself.
++	offlineBuild: IS_OFFLINE_BUILD && !SIGNED_UPDATE_ENABLED,
+ 	...createDesktopStoragePreloadAPI(ipcRenderer),
+ 	...createLocalAppPreloadAPI(ipcRenderer),
+ 	...createBrowserHandoffPreloadAPI(ipcRenderer),
