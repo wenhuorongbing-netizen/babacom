@@ -20,7 +20,23 @@ const rings = new Map(); // 私聊通话里，还在响铃的人：频道 → �
 // ---------- 登录 ----------
 // Fluxer 把登录存在 IndexedDB。这里只读，数据库还不存在时不创建它。
 let expired;
-function savedToken() {
+// 桌面版带着登录重开过一次，账号就搬进主程序的账号库，IndexedDB 从此不再更新。
+async function desktopAccounts() {
+  try {
+    const desktop = top.window.electron;
+    if (await desktop.desktopStorage.getMarker('legacy_import.authority') !== 'committed.v1') return;
+    return (await desktop.desktopAccounts.getAll()).map(a => a.record);
+  } catch {} // 不是桌面版
+}
+function bestToken(accounts) {
+  const here = a => !a.instance?.apiEndpoint || new URL(a.instance.apiEndpoint, location.href).origin === (globalThis.bbSite || location.origin);
+  const good = accounts.filter(a => a.token && a.isValid !== false && here(a)).sort((a, b) => b.lastActive - a.lastActive)[0];
+  expired = !good && accounts.some(here);
+  return good?.token;
+}
+async function savedToken() {
+  const kept = await desktopAccounts();
+  if (kept) return bestToken(kept);
   return new Promise(done => {
     const r = indexedDB.open('FluxerAccounts');
     r.onupgradeneeded = () => r.transaction.abort();
@@ -32,10 +48,7 @@ function savedToken() {
       q.onerror = () => { db.close(); done(); };
       q.onsuccess = () => {
         db.close();
-        const here = a => !a.instance?.apiEndpoint || new URL(a.instance.apiEndpoint, location.href).origin === (globalThis.bbSite || location.origin);
-        const good = q.result.filter(a => a.token && a.isValid !== false && here(a)).sort((a, b) => b.lastActive - a.lastActive)[0];
-        expired = !good && q.result.some(here);
-        done(good?.token);
+        done(bestToken(q.result));
       };
     };
   });

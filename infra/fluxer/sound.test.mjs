@@ -248,3 +248,16 @@ test('不限次数：隔着标签页交出去；频道对不上、送不了消�
   assert.equal(await line.where(), undefined)
   assert.equal(sent.length, 1)
 })
+
+test('桌面版账号搬进主程序以后，登录从主程序读，别的服务器的不用', async () => {
+  const account = (token, origin, lastActive) => ({ record: { token, lastActive, instance: { apiEndpoint: origin + '/api' } } })
+  let marker = 'committed.v1'
+  const electron = {
+    desktopStorage: { getMarker: async () => marker },
+    desktopAccounts: { getAll: async () => [account('old', 'https://a.test', 1), account('new', 'https://a.test', 2), account('theirs', 'https://b.test', 3)] },
+  }
+  const { savedToken } = open(['fluxer.js'], '{ savedToken }', { top: { window: { electron } }, indexedDB: { open: () => { const r = {}; queueMicrotask(() => r.onerror()); return r } } })
+  assert.equal(await savedToken(), 'new')
+  marker = null // 还没搬：照旧读 IndexedDB
+  assert.equal(await savedToken(), undefined)
+})
