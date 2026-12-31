@@ -12,7 +12,7 @@ export default ({ a, cover }) => {
       near: { css: cover('front-sakura'), from: 'opacity:0;translate:16% -24%;rotate:14deg;scale:1.2' },
     },
     title: {
-      font: '"Noto Serif SC","Songti SC",Georgia,serif', css: 'font-weight:600;letter-spacing:.02em;',
+      font: '"BabaCom songti","Songti SC",SimSun,serif', css: 'font-weight:600;font-synthesis:none;letter-spacing:.02em;',
       night: `linear-gradient(${paper},${paper})`, day: `linear-gradient(90deg,${ink} 40%,${red})`, glow: `drop-shadow(0 0 6px ${a(pink, .5)})`,
     },
   };

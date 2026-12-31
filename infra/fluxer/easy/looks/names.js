@@ -37,10 +37,6 @@ export const styles = {
   flow: ['流光', '鼠标放上去，第二个颜色扫过一遍'],
   outline: ['描边', '第二个颜色描在字外面'],
 };
-export const fonts = {
-  sans: ['黑体', '界面本来的字'], serif: ['宋体', '横细竖粗'], kai: ['楷体', '像毛笔写的'],
-  fang: ['仿宋', '瘦长，像公文'], round: ['圆体', '笔画两头是圆的'], mono: ['等宽', '英文和数字一样宽，中文不变'],
-};
 export const icons = {
   night: ['夜', '黑底，钛金字'], paper: ['纸', '米白底，黑字'], mist: ['雾', '雾蓝底，白字'], moss: ['苔', '灰绿底，白字'],
   line: ['线', '只有轮廓'], flame: ['火苗', '不要字母，只留里面的火苗'], grid: ['图纸', '画在方格纸上'], aurora: ['极光', '三色的光打在字上'],
@@ -49,6 +45,17 @@ export const icons = {
 export const faces = {
   wenkai: ['文楷', '霞鹜文楷，像印在书上的楷体'], smiley: ['得意黑', '斜的，窄，有力气'], marker: ['漫黑', '霞鹜漫黑，像记号笔写的'],
   kuaile: ['快乐体', '站酷快乐体，圆胖活泼'], xiaowei: ['小薇体', '站酷小薇体，细，有点复古'], huangyou: ['黄油体', '站酷庆科黄油体，粗，像招牌'],
+  songti: ['宋体', '思源宋体，横细竖粗，像报纸'],
+};
+// 名字的字体。和界面字体是同一款的，名字和说明也用同一份
+export const fonts = {
+  sans: ['黑体', '界面本来的字'], serif: faces.songti, kai: faces.wenkai,
+  kaishu: ['毛笔楷书', '马善政楷书，像写春联'], xingshu: ['行书', '志莽行书，连笔，快'],
+  smiley: faces.smiley, marker: faces.marker, huangyou: faces.huangyou, kuaile: faces.kuaile, xiaowei: faces.xiaowei,
+  pixel: ['像素', '缝合像素，老游戏机里的字，中文也有'],
+  orbitron: ['科幻', 'Orbitron，英文像飞船仪表，中文是黄油体'], arcade: ['街机', 'Press Start 2P，英文又宽又方，中文是像素'],
+  bebas: ['海报', 'Bebas Neue，英文又高又窄，全是大写，中文是黄油体'], pacifico: ['花体', 'Pacifico，英文是连笔的，中文是快乐体'],
+  mono: ['等宽', 'JetBrains Mono，英文和数字一样宽，中文不变'],
 };
 export const tunes = {
   两声: '一低一高，响两下', 上行: '三个音往上走', 琴键: '一小段八个音的分解和弦',

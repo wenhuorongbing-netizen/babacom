@@ -1,24 +1,15 @@
 // 界面字体。在打扮页挑，只管这台设备。没挑过的人，这里什么也不改、什么也不下载。
-// p2p.js 在 Fluxer 里加载它，wide.js 在打扮、音效板、小程序里加载它。字体文件由 fonts.mjs 取。
-export const fonts = ['wenkai', 'smiley', 'marker', 'kuaile', 'xiaowei', 'huangyou']
-export const base = '/easy/fonts/v1/' // 浏览器会存一年。换了里面的文件，就改成 v2
+// p2p.js 在 Fluxer 里加载它，wide.js 在打扮、音效板、小程序里加载它。最下面还管在 Fluxer 里取名字的字体。
+import { family, sheet, use } from './letters.js'
+export const fonts = ['wenkai', 'smiley', 'marker', 'kuaile', 'xiaowei', 'huangyou', 'songti']
 const MINE = '/easy/fonts/mine' // 自己的字体文件在浏览器缓存里的名字，不会上传
 
-export const family = k => `"BabaCom ${k}"`
 // 和 p2p.js 一样用 cookie：Fluxer 启动后会把 localStorage 从网页上拿掉。
 export const read = (cookie = document.cookie) => {
   const k = cookie.match(/(?:^|; )bb_font=(\w+)/)?.[1]
   return k === 'mine' || fonts.includes(k) ? k : undefined
 }
 const save = k => { document.cookie = `bb_font=${k || ''}; path=/; max-age=${k ? 31536000 : 0}; secure; samesite=lax` }
-
-// 样式里按字分成很多小块，屏幕上出现哪个字才下哪一块。没取到就去掉，下次再取。
-const sheets = {}
-export const sheet = k => sheets[k] ??= new Promise((done, fail) => {
-  const link = document.createElement('link')
-  const onerror = () => { link.remove(); delete sheets[k]; fail(new Error('css')) }
-  document.head.append(Object.assign(link, { rel: 'stylesheet', href: `${base}${k}/font.css`, onload: done, onerror }))
-})
 
 let room
 async function box() {
@@ -77,4 +68,15 @@ if (globalThis.document) {
   bell = new BroadcastChannel('babacom-font')
   bell.onmessage = wear
   wear()
+
+  // Fluxer 把大家的打扮放在这个 style 里，五分钟更新一次。里面有谁的名字用了我们的字体，就去取
+  let seen
+  const look = () => {
+    const css = document.getElementById('fluxer-instance-custom-css')?.textContent
+    if (!css || css === seen) return
+    seen = css
+    use(css).catch(() => { seen = null }) // 页面下次有变化时再试
+  }
+  new MutationObserver(look).observe(document.head, { childList: true, subtree: true })
+  look()
 }

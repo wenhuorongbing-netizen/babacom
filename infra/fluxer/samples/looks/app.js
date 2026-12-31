@@ -2,6 +2,7 @@
 // 页面上的记号和 Fluxer 里的一样，所以生效的是 css() 生成的同一份样式。
 import { badges, icons, sets, add, css } from '../../easy/looks/looks.js';
 import * as names from '../../easy/looks/names.js';
+import { use } from '../../easy/letters.js'; // 要先执行 node fonts.mjs
 
 const people = [], guilds = []; // 每一格是一个假的人
 const ink = { a: '#e2b36a', b: '#7fc4b4' };
@@ -9,7 +10,7 @@ const wear = look => { const id = 'n' + people.length; people.push([id, look]); 
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [sheet];
 // 这一页要把深色和浅色并排放，所以把“整页是浅色”换成“这一块是浅色”
-const paint = () => sheet.replaceSync(css(people, guilds).replaceAll('html:not(.theme-light)', '.dark').replaceAll('html.theme-light', '.light'));
+const paint = () => { use(css(people)); sheet.replaceSync(css(people, guilds).replaceAll('html:not(.theme-light)', '.dark').replaceAll('html.theme-light', '.light')); };
 
 const hook = (e, flx, data) => { Object.assign(e.dataset, { flx, ...data }); return e; };
 const box = (tag, cls, ...inside) => { const e = el(tag, cls); e.append(...inside); return e; };
