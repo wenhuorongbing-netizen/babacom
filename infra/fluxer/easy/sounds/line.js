@@ -14,8 +14,8 @@ export function first(way, user, hash) {
 }
 
 // 听别人放的。是谁放的看语音服务器给的身份，不看消息里写的；只认这个人自己的声音文件。
-// 一个账号开两个标签页进同一个通话，两页都会送，同一下（id）只算一次。手点不出 5 秒 30 下，多出来的不放
-const heard = [], MOST = 30
+// 一个账号开两个标签页进同一个通话，两页都会送，同一下（id）只算一次。手点不出 5 秒 50 下，多出来的不放
+const heard = [], MOST = 50
 function fresh(user, id) {
   while (heard[0]?.at < Date.now() - 5000) heard.shift()
   const his = heard.filter(x => x.user === user)

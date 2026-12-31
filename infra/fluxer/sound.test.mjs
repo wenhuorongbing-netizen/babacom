@@ -215,7 +215,7 @@ test('不限次数：只放本人自己的声音文件，别的都不理', () =>
   p.get(...say(good)); p.get(...say({ ...good, id: '2' }))
   assert.deepEqual(p.heard, ['abc', 'abc'])
 })
-test('不限次数：两个标签页都送来的同一下只放一次，自己的不放，5 秒里最多放一个人 30 下', t => {
+test('不限次数：两个标签页都送来的同一下只放一次，自己的不放，5 秒里最多放一个人 50 下', t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 10000 })
   const p = hearer(), at = { path: '/media/entrance-sounds/4/abc.wav', hash: 'abc', ms: 900 }
   p.get(...say({ ...at, id: '1' }, 'user_4_a')); p.get(...say({ ...at, id: '1' }, 'user_4_b'))
@@ -223,10 +223,10 @@ test('不限次数：两个标签页都送来的同一下只放一次，自己�
   p.get(...say({ ...at, path: '/media/entrance-sounds/1/abc.wav', id: '1' }, 'user_1_y'))
   assert.equal(p.heard.length, 1)
   for (let i = 0; i < 200; i++) p.get(...say({ ...at, id: 'n' + i }, 'user_4_a'))
-  assert.equal(p.heard.length, 30)
+  assert.equal(p.heard.length, 50)
   t.mock.timers.tick(5001)
   p.get(...say({ ...at, id: 'later' }, 'user_4_a'))
-  assert.equal(p.heard.length, 31)
+  assert.equal(p.heard.length, 51)
 })
 test('不限次数：隔着标签页交出去；频道对不上、送不了消息，就说没人接', async t => {
   const sent = []

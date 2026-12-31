@@ -50,6 +50,7 @@ function room() {
   const others = new Set([...voices.values()].filter(v => v.channel_id === mine.channel_id && v.user_id !== me.id).map(v => v.user_id));
   return { id: mine.channel_id, name: guild.channels.get(mine.channel_id)?.name, others: [...others].map(id => nameOf(id, guild)) };
 }
+const few = at => limited || dm !== at?.id; // 只剩接口那条路：直连、别的设备上的通话、没刷新的网页
 const rest = () => { sent = sent.filter(t => t > Date.now() - PER); return sent.length < TIMES ? 0 : Math.ceil((sent[0] + PER - Date.now()) / 1000); };
 async function play(s, button) {
   const at = room();
@@ -65,7 +66,7 @@ async function play(s, button) {
     });
   }
   const send = async () => {
-    const heard = !limited && await wire.hand(at.id, s);
+    const heard = !few(at) && await wire.hand(at.id, s);
     if (heard && rest()) return; // 大家已经听到了，接口那边歇着
     sent.push(Date.now());
     draw();
@@ -102,8 +103,8 @@ let last;
 function draw() {
   if (!loaded) return;
   if (!sounds.length) editing = undefined; // 删光了就没有可整理的
-  const at = room(), wait = limited && rest();
-  $('#left').textContent = !limited || !at?.others.length ? '' : wait ? `歇 ${wait} 秒` : `还能放 ${TIMES - sent.length} 次`;
+  const at = room(), short = few(at), wait = short && rest();
+  $('#left').textContent = !short || !at?.others.length ? '' : wait ? `歇 ${wait} 秒` : `还能放 ${TIMES - sent.length} 次`;
   $('#left').classList.toggle('wait', !!wait);
   $('#room').textContent = (editing && hint) || (!at ? '不在语音里，只有自己听得到' : at.others.length ? `放给${at.others.join('、')} · ${at.name}` : `${at.name}里只有你，进来的人才听得到`);
   $('#board').disabled = !!(wait && at?.others.length && !editing);
