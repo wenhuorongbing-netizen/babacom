@@ -5,7 +5,7 @@ import('/easy/settings.js').catch(() => {}) // 设置里我们加的几项。放
 import('/easy/awake.js').catch(() => {}) // 手机通话时保持亮屏
 import('/easy/crop.js').catch(() => {}) // 手机上能用手指拖动头像裁剪框
 import('/easy/shrink.js').catch(() => {}) // 头像之类的图先变小再上传
-import('/easy/noise.js').catch(() => {}) // 电脑上默认用强力降噪
+import('/easy/noise.js').catch(() => {}) // 把强力降噪换回 Fluxer 的默认
 import('/easy/font.js').catch(() => {}) // 自己挑的界面字体
 ;(() => {
   // 不用 localStorage：Fluxer 启动后会把它从网页上拿掉。
