@@ -1,5 +1,5 @@
 diff --git a/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts b/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts
-index 1af54575..f310c797 100644
+index 1af54575..d7308d9d 100644
 --- a/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts
 +++ b/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts
 @@ -4,6 +4,7 @@ import {createChildLogger} from '@electron/common/Logger';
@@ -21,7 +21,7 @@ index 1af54575..f310c797 100644
  		return plan;
  	});
  	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.cancelResolution, (event, request: unknown) =>
-@@ -79,9 +84,14 @@ export function registerDesktopRuntimeConfigHandlers(): void {
+@@ -79,9 +84,18 @@ export function registerDesktopRuntimeConfigHandlers(): void {
  	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.abort, (event, request: unknown) =>
  		transactionsFor(event).abort(event, request),
  	);
@@ -32,7 +32,11 @@ index 1af54575..f310c797 100644
 +		const finalized = transactionsFor(event).finalize(event, request);
 +		// The account is stored by now. A page on another server must not keep scripts of ours.
 +		if (mustReload(runtimeScopeFor(event.sender), finalized.instanceKey)) {
-+			setImmediate(() => event.sender.reload());
++			setImmediate(() => {
++				if (!event.sender.isDestroyed()) {
++					event.sender.reload();
++				}
++			});
 +		}
 +		return finalized;
 +	});
@@ -41,10 +45,10 @@ index 1af54575..f310c797 100644
  	);
 diff --git a/fluxer_desktop/src/main/LocalAppEasy.ts b/fluxer_desktop/src/main/LocalAppEasy.ts
 new file mode 100644
-index 00000000..79460c9b
+index 00000000..cacd533d
 --- /dev/null
 +++ b/fluxer_desktop/src/main/LocalAppEasy.ts
-@@ -0,0 +1,277 @@
+@@ -0,0 +1,278 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +// BabaCom's own features live on our server under /easy/ and call the API with plain paths. The local app has
@@ -115,7 +119,7 @@ index 00000000..79460c9b
 +	lookups.set(scope, (lookups.get(scope) ?? new Set()).add(apiEndpoint));
 +}
 +
-+// Scopes whose page has been handed something of ours.
++// Scopes whose page has asked for something of ours.
 +const scripted = new Set<string>();
 +
 +export function noteScriptsServed(scope: string): void {
@@ -276,6 +280,10 @@ index 00000000..79460c9b
 +	const deadline = new AbortController();
 +	const timer = readsOnly ? setTimeout(() => deadline.abort(), HEADERS_DEADLINE_MS) : undefined;
 +	const length = Number(request.headers.get('Content-Length'));
++	// Noted before the answer: the page may be signed in elsewhere while this is still on its way, and would run it.
++	if (path.startsWith('/easy/')) {
++		served?.();
++	}
 +	let upstream: Response;
 +	try {
 +		upstream = await client.fetch({
@@ -309,9 +317,6 @@ index 00000000..79460c9b
 +		'Content-Security-Policy',
 +		path.startsWith('/easy/') ? "frame-ancestors 'self'" : "sandbox; default-src 'none'",
 +	);
-+	if (path.startsWith('/easy/') && upstream.status < 400) {
-+		served?.();
-+	}
 +	const html = (out.get('Content-Type') ?? '').includes('text/html');
 +	if (!html || request.method !== 'GET' || upstream.status !== 200 || BARE_PAGES.has(path)) {
 +		return new Response(upstream.body, {status: upstream.status, headers: out});

@@ -85,16 +85,18 @@ test('窗口拿过我们的脚本，又登录了别的服务器：重新加载�
   forgetServerLookups(scope)
 })
 
-test('没拿到过脚本的窗口不重载；服务器上没有脚本也算没拿到', async () => {
-  const scope = 'bare'
-  const res = await handleEasyRequest(req('/easy/desktop.js'), signal, {
-    serversInPlay: () => [SITE],
+test('请求一发出就记下：回应还没到就换了服务器，照样重载；本来就被拒的不算', async () => {
+  const scope = 'in-flight'
+  const ask = (servers, fetch) => handleEasyRequest(req('/easy/desktop.js'), signal, {
+    serversInPlay: () => servers,
     served: () => noteScriptsServed(scope),
-    client: { fetch: async () => new Response('no', { status: 404 }) },
+    client: { fetch },
   })
-  assert.equal(res.status, 404)
+  assert.equal((await ask(['https://other.example/api'], async () => new Response('ok'))).status, 404)
   assert.equal(mustReload(scope, 'https://other.example/api'), false)
-  assert.match(patch, /finalize\(event, request\);[\s\S]{0,200}mustReload\(runtimeScopeFor\(event\.sender\), finalized\.instanceKey\)[\s\S]{0,80}event\.sender\.reload\(\)/)
+  ask([SITE], () => new Promise(() => {}))
+  assert.equal(mustReload(scope, 'https://other.example/api'), true)
+  assert.match(patch, /finalize\(event, request\);[\s\S]{0,200}mustReload\(runtimeScopeFor\(event\.sender\), finalized\.instanceKey\)[\s\S]{0,120}isDestroyed\(\)[\s\S]{0,40}event\.sender\.reload\(\)/)
 })
 
 test('标签页绑在别的服务器上：账号启用之前也不加载', () => {

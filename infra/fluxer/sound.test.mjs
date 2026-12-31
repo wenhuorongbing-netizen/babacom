@@ -22,7 +22,7 @@ function open(files, names, extra = {}) {
   const box = { document, console, URL, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, addEventListener() {}, matchMedia: () => ({ matches: false }), requestAnimationFrame() {},
     localStorage: { getItem: () => null, setItem() {} }, location: new URL('https://a.test/easy/'), innerWidth: 1000, ...extra }
   for (const k of ['navigator', 'history', 'indexedDB', 'WebSocket', 'Audio', 'LivekitClient', 'voice', 'live', 'icon', 'AudioBufferSourceNode', 'GainNode', 'ResizeObserver', 'IntersectionObserver', 'MutationObserver']) box[k] ??= fake()
-  const code = files.map(f => readFileSync(new URL('easy/' + f, import.meta.url), 'utf8')).join('\n')
+  const code = ['token.js', ...files].map(f => readFileSync(new URL('easy/' + f, import.meta.url), 'utf8')).join('\n')
   return { $, ...vm.runInNewContext(`${code}\n;(${names})`, box) }
 }
 
@@ -249,15 +249,25 @@ test('不限次数：隔着标签页交出去；频道对不上、送不了消�
   assert.equal(sent.length, 1)
 })
 
-test('桌面版账号搬进主程序以后，登录从主程序读，别的服务器的不用', async () => {
-  const account = (token, origin, lastActive) => ({ record: { token, lastActive, instance: { apiEndpoint: origin + '/api' } } })
-  let marker = 'committed.v1'
+test('桌面版账号搬进主程序以后：IndexedDB 是旧账号，主程序是新账号，取新的；读不到就当没登录', async () => {
+  const account = (token, origin, lastActive) => ({ token, lastActive, instance: { apiEndpoint: origin + '/api' } })
+  const answer = result => { const r = { result }; queueMicrotask(() => r.onsuccess()); return r }
+  const old = [account('old', 'https://a.test', 9)] // 故意比主程序里的还“新”
+  const indexedDB = { open: () => answer({ objectStoreNames: { contains: () => true }, close() {}, transaction: () => ({ objectStore: () => ({ getAll: () => answer(old) }) }) }) }
+  let marker = 'committed.v1', broken = false
   const electron = {
     desktopStorage: { getMarker: async () => marker },
-    desktopAccounts: { getAll: async () => [account('old', 'https://a.test', 1), account('new', 'https://a.test', 2), account('theirs', 'https://b.test', 3)] },
+    desktopAccounts: { getAll: async () => { if (broken) throw Error('x'); return [account('new', 'https://a.test', 2), account('theirs', 'https://b.test', 3)].map(record => ({ record })) } },
   }
-  const { savedToken } = open(['fluxer.js'], '{ savedToken }', { top: { window: { electron } }, indexedDB: { open: () => { const r = {}; queueMicrotask(() => r.onerror()); return r } } })
+  // 网页和小程序外壳用的是同一个 bbLogin
+  const { savedToken, bbLogin } = open(['fluxer.js'], '{ savedToken, bbLogin }', { top: { electron }, indexedDB })
   assert.equal(await savedToken(), 'new')
-  marker = null // 还没搬：照旧读 IndexedDB
+  assert.equal((await bbLogin()).token, 'new')
+  broken = true
   assert.equal(await savedToken(), undefined)
+  marker = null // 还没搬：照旧读 IndexedDB
+  assert.equal(await savedToken(), 'old')
+  const shell = readFileSync(new URL('easy/apps/shell.js', import.meta.url), 'utf8')
+  assert.match(shell, /import '\.\.\/token\.js'/)
+  assert.doesNotMatch(shell, /FluxerAccounts/)
 })

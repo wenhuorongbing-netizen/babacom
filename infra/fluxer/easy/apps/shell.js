@@ -1,33 +1,12 @@
 // 外壳：在当前网页上盖一层，把小程序关进沙箱里打开。小程序的代码不可信，登录令牌只留在这一侧。
 // 用法：open('chess', 'xiangqi', '频道号-房间名')。没有房间的小程序不写最后一个。
+import '../token.js'; // 读登录的规则，和 fluxer.js 共用
 export const HERE = '/easy/apps/', NOW = { cache: 'no-cache' };
 const ICONS = { side: 'M3 3h10v10H3zM9 3v10', close: 'M4 4l8 8M12 4l-8 8' };
 const WHY = { 401: '登录过期了，请重新登录', 402: '你开过的占满了，这一步没记下来', 403: '你看不到这个聊天，所以进不去', 404: '没有这一个', 409: '这里记满了，请开一个新的', 410: '这个已经被删掉了', 413: '这一步太大，没记下来', 423: '这个位子坐不了', 428: '先坐下才能动', 507: '服务器存不下了，这一步没记下来' };
 const NEWER = '刚更新过，重新打开就能接着玩', BAD = '出错了，已经关掉';
 
-// 和 fluxer.js 的 savedToken 一样只读不写。那个文件会往网页上放很多全局的名字，不能放进 Fluxer 的网页。
-// Fluxer 启动后把 indexedDB 从它的网页上拿掉了，所以借一个空白的同源框来读，读完就扔。
-export async function savedToken() {
-  const blank = h('iframe', { hidden: true });
-  document.body.append(blank);
-  try { return await readToken(blank.contentWindow.indexedDB); } finally { blank.remove(); }
-}
-const readToken = db => new Promise(done => {
-  const r = db.open('FluxerAccounts');
-  r.onupgradeneeded = () => r.transaction.abort();
-  r.onerror = () => done();
-  r.onsuccess = () => {
-    const db = r.result;
-    if (!db.objectStoreNames.contains('accounts')) { db.close(); return done(); }
-    const q = db.transaction('accounts').objectStore('accounts').getAll();
-    q.onerror = () => { db.close(); done(); };
-    q.onsuccess = () => {
-      db.close();
-      const here = a => !a.instance?.apiEndpoint || new URL(a.instance.apiEndpoint, location.href).origin === (globalThis.bbSite || location.origin);
-      done(q.result.filter(a => a.token && a.isValid !== false && here(a)).sort((a, b) => b.lastActive - a.lastActive)[0]?.token);
-    };
-  };
-});
+export const savedToken = async () => (await bbLogin()).token;
 
 const ask = async (url, how) => {
   const r = await fetch(url, how);
