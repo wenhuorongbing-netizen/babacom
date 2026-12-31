@@ -1,10 +1,11 @@
-// 登录前后我们自己加的六件事。
+// 登录前后我们自己加的七件事。
 // 一、没有账号的人要用注册链接。社区邀请链接注册不了，拿它来的人会一直试密码，所以写明。
 // 二、没关联过的 Discord 账号登录不了，Fluxer 只说“请向管理员申请”。这里改成回到登录页，说清楚该怎么做。
 // 三、没有注册链接就打开注册页的，Fluxer 只说“注册已关闭”，没有路可走。补一条去登录的链接。
 // 四、登录后提醒保存恢复工具包的那个框，换成说得清楚、不吓人的话。Fluxer 说不存就再也找不回账号，这里其实还能找管理员重设。刚用重设链接改完密码的人，先看到“密码改好了”。
 // 五、手机上打开网站，Fluxer 停在空的“消息”页，看不出朋友在哪聊。这里替人点一次 BabaCom，直接看到频道。
 // 六、登录页下面放一条去下载应用的链接。已经在应用里的不放。
+// 七、网页没加载完就停住的，自己重试三次，提示写成中文。两种情况：下载断了，Fluxer 只剩一句 Failed to start；Fluxer 刚升级、网又慢，浏览器先拿出存着的旧网页，旧网页要的文件已经没了。
 // nginx 把这个文件加进 Fluxer 的每个网页。它没加载时，还是进不来，只是停在 Fluxer 自己的提示上。
 (() => {
   const find = name => document.querySelector(`[data-flx="auth.${name}"]`)
@@ -45,7 +46,78 @@
   let home = /^\/channels\/(?!@me$)/.test(new URL(performance.getEntriesByType('navigation')[0]?.name || location).pathname)
   let clicked = false, tries = 0 // 替人点了、还没看到换地方；一共点过几次
 
+  // 这两种提示都只在进去之前出现，重新加载不会断掉通话。下好的文件浏览器留着，每次都能接着往下加载
+  const waits = [3, 6, 9], KEY = 'babacom:start-retry' // 隔几秒；试过几次，记在这个标签页里。离上一次五分钟以上才重新数
+  const stuck = () => {
+    const p = document.querySelector('#root > p')
+    if (p && (p.dataset.start || p.textContent === 'Failed to start')) return p
+    return find('flow.auth-route-load-error.container')
+  }
+  // Fluxer 启动后会把 sessionStorage 从网页上拿掉，从一个空框架里拿，存的还是同一份
+  let store = null
+  const past = () => {
+    if (!store) {
+      const frame = document.createElement('iframe')
+      frame.hidden = true
+      document.body.append(frame)
+      store = frame.contentWindow.sessionStorage
+    }
+    const list = JSON.parse(store.getItem(KEY) || '[]')
+    return Date.now() - list.at(-1) < 300000 ? list : []
+  }
+  const press = 'min-height:44px;padding:0 28px;border:1px solid currentColor;border-radius:8px;font:inherit;cursor:pointer'
+  let retrying = false
+  const retry = () => {
+    const at = stuck()
+    if (!at || retrying || at.dataset.start) return
+    at.dataset.start = '1'
+    let tried = waits.length // 存不进去就当试完了，免得没完没了
+    try { const list = past(); store.setItem(KEY, JSON.stringify(list)); tried = list.length } catch {}
+    const again = retrying = tried < waits.length
+    const words = again ? `网页没加载完，正在重试…（第 ${tried + 1} 次，共 ${waits.length} 次）`
+      : '网页还是没加载完，可能是网络不稳。换个网络（比如手机热点），再点重试。'
+    if (at.tagName === 'P') {
+      at.textContent = words
+      at.setAttribute('role', 'alert')
+      at.parentElement.style.cssText = 'min-height:100vh;box-sizing:border-box;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;font:18px/1.6 system-ui,sans-serif'
+      const button = at.parentElement.querySelector('button') // Fluxer 自己的，点了就重新加载
+      if (button) { button.textContent = '重试'; button.style.cssText = press }
+    } else {
+      const line = document.createElement('p')
+      line.setAttribute('role', 'alert')
+      line.style.cssText = 'margin:12px 0 0;font-size:16px;line-height:1.6;color:var(--text-primary)'
+      line.textContent = words
+      at.append(line)
+    }
+    if (again) setTimeout(() => {
+      if (!stuck()) { retrying = false; return } // 已经自己好了
+      store.setItem(KEY, JSON.stringify([...past(), Date.now()]))
+      location.reload()
+    }, waits[tried] * 1000)
+  }
+  // 停在灰色的占位画面 45 秒，或者画面空了 5 秒：说一声，给个按钮。不替人刷新，可能只是慢。
+  // 会空，是因为 Fluxer 满一分钟或者最先要的文件坏了就撤掉占位画面，那时还什么都没有
+  const slow = document.createElement('div')
+  slow.setAttribute('role', 'status')
+  slow.style.cssText = 'position:fixed;left:16px;right:16px;bottom:24px;z-index:9999;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;font:16px/1.6 system-ui,sans-serif'
+  let waited = 0, empty = 0
+  const watch = setInterval(() => {
+    const root = document.getElementById('root'), shell = document.getElementById('fluxer-boot-shell')
+    if (root ? root.firstElementChild && !shell : document.readyState === 'complete') { clearInterval(watch); slow.remove(); return }
+    waited++
+    empty = shell ? 0 : empty + 1
+    if (slow.isConnected || !document.body || waited < 45 && empty < 5) return
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = '刷新'
+    button.style.cssText = press
+    button.onclick = () => location.reload()
+    document.body.append(slow)
+    slow.append('网页还没加载好，可能是网络慢。可以再等等，也可以刷新，下好的不用重下。', button)
+  }, 1000)
+
   const check = () => {
+    retry()
     if (location.pathname === '/reset') reset = true
     else if (location.pathname === '/login') reset = false
     const box = document.querySelector('[data-flx="app.confirm-modal.modal-root"]')

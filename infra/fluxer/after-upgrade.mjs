@@ -132,7 +132,7 @@ for (const name of ['voice.voice-p2p-consent-modal.modal-root', 'voice.voice-p2p
 for (const name of ['messaging.image-crop-modal.cropper-container', 'messaging.image-crop-modal.image.mouse-down']) used.set(name, ['crop.js'])
 for (const name of ['auth.sso-callback-page.error', 'auth.sso-callback-page.sso-back-button', 'auth.sso-callback-page.sso-back-button.back-to-login', 'auth.login-page.container-carousel', 'invite.invite-login-page.container-carousel',
   'auth.flow.auth-register-form-core.closed-notice', 'app.confirm-modal.modal-root',
-  'app.mobile-bottom-nav.container', 'app.sidebar-nav.guild-list-item-presentation.guild-list-item.click']) used.set(name, ['login.js'])
+  'app.mobile-bottom-nav.container', 'app.sidebar-nav.guild-list-item-presentation.guild-list-item.click', 'auth.flow.auth-route-load-error.container']) used.set(name, ['login.js'])
 // settings.js 把名字拆开拼，所以这里也写全名。
 for (const name of ['settings-modal-container.container', 'settings-modal-desktop-sidebar.desktop-sidebar', 'settings-modal-sidebar-sub-items.sidebar-sub-items', ...['content', 'content-pad', 'content-card'].map(part => `settings-modal-desktop-content-component.desktop-${part}`)]) used.set(`app.settings-modal-layout.${name}`, ['settings.js'])
 for (const name of ['scroller-container', 'category-section', 'div']) used.set(`app.mobile-settings-view.mobile-settings-list.${name}`, ['settings.js'])
@@ -165,6 +165,7 @@ if (partial.length) console.log(`     其中 ${partial.length} 个是运行时�
 const lost = [...used].filter(([name]) => !js.includes(name) && !built(name))
 for (const [name, files] of lost) say(false, `data-flx 没了：${name}（${[...new Set(files)].join('、')}）`)
 say(js.includes('恢复工具包是找回账号的唯一途径'), '提醒保存恢复工具包的原话没变，login.js 靠它换成我们的话')
+say(js.includes('"Failed to start"') && page.includes('id="fluxer-boot-shell"'), '网页没加载完时的提示和占位画面没变，login.js 靠它们自己重试')
 for (const tab of ['linked_accounts', 'notifications', 'accessibility', 'advanced_settings']) say(js.includes('`settings-tab-${') && js.includes(`type:"${tab}"`), `设置里还有 ${tab} 那一项，我们的几项插在它前面`)
 say(js.includes('in-call-behavior'), '设置里还有“通话中的行为”，P2P 开关加在那里')
 for (const name of ['data-settings-tab', 'data-settings-sidebar-list', 'data-expandable', 'sidebarItem_', 'sidebarItemSelected_']) say(js.includes(name), `设置里我们那几项用到的 ${name}`)
