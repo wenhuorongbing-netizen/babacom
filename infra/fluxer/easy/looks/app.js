@@ -3,6 +3,7 @@
 import { badges, effects, borders, styles, fonts, icons, packs, sets, add, sheen, tint, has, chosen, clean, cleanGuild, css } from './looks.js';
 import * as names from './names.js';
 import * as face from '../font.js';
+import { family, sheet as fetchFace, use } from '../letters.js';
 
 const NAME = { style: 'solid', font: 'sans', a: '#e2b36a', b: '#7fc4b4' }, CARD = { a: '#c8a96e', b: '#4f6fae' }, TAG = { text: '', mark: 'star', color: '#c8a96e' };
 let look, saved, clubs = [], tab; // clubs 是我在的社区，带着它们的标签和渐变身份组。tab 是现在翻到的那套
@@ -64,6 +65,7 @@ const row = (k, list, inside = () => null) => $('#' + k).replaceChildren(none(k,
 const swatch = (label, value, set) => h('label', { className: 'swatch' }, h('input', { type: 'color', value, oninput(e) { set(e.target.value); draw(); } }), label);
 const swatches = (labels, now, set) => ['a', 'b'].map((k, i) => swatch(labels[i], now[k], v => set({ [k]: v })));
 // 套系的名字样式只有一个名字，没有字体和颜色可以接着改
+let sampled; // 滚到“名字的字体”那一行，才下载每一款的样子
 const plainName = () => (has(styles, chosen(look, 'name')) ? look.name : NAME);
 const named = part => { look.name = { ...plainName(), ...part }; }, painted = part => { look.card = { ...CARD, ...look.card, ...part }; };
 // 画法和字体都存在 name 里，预览用的假号是 s- 和 f- 开头
@@ -108,11 +110,13 @@ const worn = () => Object.keys(saved).length > 0;
 function draw() {
   if (!look) return;
   const now = clean(look), name = plainName(), each = (kind, list, more) => Object.keys(list).map(k => [kind + '-' + k, more(k)]);
-  sheet.replaceSync(css([
+  const all = css([
     [me.id, now], ...(sets[tab] ? kinds.map(kind => ['x-' + kind, { [kind]: part(tab, kind), badge: kind === 'plate' ? now.badge : undefined }]) : []), ['o', { name: now.name || { ...NAME, style: 'blend' } }],
     ...each('e', effects, effect => ({ effect })), ...each('b', borders, border => ({ border, card: now.card })),
     ...each('s', styles, style => ({ name: { ...name, style } })), ...each('f', fonts, font => ({ name: { ...name, font } })), ...clubs.map(g => ['t-' + g.id, { tag: g.id }]),
-  ], [...clubs.map(g => [g.id, cleanGuild(g === club ? { ...g, ...draft() } : g)]), ['o-role', { over: 'role' }]]));
+  ], [...clubs.map(g => [g.id, cleanGuild(g === club ? { ...g, ...draft() } : g)]), ['o-role', { over: 'role' }]]);
+  sheet.replaceSync(all);
+  use(sampled ? all : all.split('\n').filter(line => !line.includes('"f-')).join('\n')).catch(() => {});
   show();
   for (const box of document.querySelectorAll('#look .picks[id]')) slide(box, b => !!b.is?.());
   if (sets[tab]) {
@@ -144,14 +148,14 @@ async function lettersOf() {
   };
   const sample = k => Object.assign(bold(k === 'mine' ? '自己的字体' : names.faces[k][0]), { className: 'sample' });
   const own = titled('用自己手机或电脑里的字体文件', pick(() => face.read() === 'mine', () => ($('#swap').hidden ? file.click() : wear('mine')), sample('mine')));
-  own.querySelector('b').style.fontFamily = face.family('mine') + ', var(--sans)';
+  own.querySelector('b').style.fontFamily = family('mine') + ', var(--sans)';
   const list = face.fonts.map(k => titled(names.faces[k][1], pick(() => face.read() === k, () => wear(k), sample(k))));
   $('#face').replaceChildren(pick(() => !face.read(), () => wear(), bold('原来的')), ...list, own);
-  // 滚到这里才下载样子，六款一共约 1.5 MB
+  // 滚到这里才下载样子，七款一共约 1.5 MB
   new IntersectionObserver(([e], eye) => {
     if (!e.isIntersecting) return;
     eye.disconnect();
-    face.fonts.forEach((k, i) => { face.sheet(k).catch(() => {}); list[i].firstChild.style.fontFamily = face.family(k) + ', var(--sans)'; });
+    face.fonts.forEach((k, i) => { fetchFace(k).catch(() => {}); list[i].firstChild.style.fontFamily = family(k) + ', var(--sans)'; });
   }).observe($('#face'));
   $('#swap').onclick = () => file.click();
   file.onchange = () => { const [f] = file.files; file.value = ''; if (f) wear('mine', f); };
@@ -297,7 +301,10 @@ async function load() {
   $('#clubs').hidden = !own.length;
   $('#club').hidden = own.length < 2;
   $('#tabs').replaceChildren(...Object.entries(names.packs).map(([k, name]) => Object.assign(h('button', { type: 'button', className: 'pick', onclick: () => turn(k) }, name), { is: () => tab === k })));
-  await turn(packs.find(k => kinds.some(kind => wearing(k, kind))) || packs[0]);
+  new IntersectionObserver(([e], eye) => { if (e.isIntersecting) { eye.disconnect(); sampled = true; draw(); } }).observe($('#font'));
+  const straight = location.hash === '#font'; // 从 Fluxer 的个人资料里点过来的，见 ../settings.js
+  await turn(straight ? 'plain' : packs.find(k => kinds.some(kind => wearing(k, kind))) || packs[0]);
+  if (straight) $('#font').closest('section').scrollIntoView();
   if (own[0]) open(own[0]);
 }
 Object.assign(page, { signedOut(rejected) { look = club = undefined; start(rejected); }, READY: load }); // 换了账号就重新读

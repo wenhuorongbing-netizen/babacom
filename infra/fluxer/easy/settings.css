@@ -7,6 +7,11 @@
 :is(#bb-pane, #bb-dock) iframe { display: block; flex: 1; width: 100%; min-height: 0; border: 0; color-scheme: dark; background: #101114; opacity: 0; }
 :is(#bb-pane, #bb-dock) iframe[data-ready] { opacity: 1; }
 #bb-pane [data-flx$="desktop-content-card"] { display: flex; flex-direction: column; }
+/* 个人资料里去打扮的按钮。颜色跟着 Fluxer 的主题走 */
+.bb-name { display: block; width: fit-content; min-height: 36px; margin-top: 8px; padding: 0 12px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.bb-name:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.bb-name:focus-visible { outline: 2px solid; outline-offset: 2px; }
+@media (max-width: 640px) { .bb-name { width: 100%; min-height: 44px; } }
 /* 通话时的“音效”和换服务器，见 call.js。下面第一行是手机上的 */
 .bb-over { display: flex; gap: 8px; position: absolute; bottom: 100%; left: 50%; translate: -50%; }
 #bb-call button { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600; }

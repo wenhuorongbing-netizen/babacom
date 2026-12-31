@@ -1,5 +1,6 @@
 // 把打扮、音效板、一起玩、下载应用、新手引导和管理放进 Fluxer 设置自己的那几组里，和它原来的设置页混着排，不单开一组。
 // 每一页还是 /easy/ 下面原来的网页，用同源的框放在右边。以前的链接频道和消息里的链接，点了也到这里。
+// 个人资料页的“显示名称”下面还有一个按钮，直接到打扮里挑名字的字体。
 // p2p.js 加载它。它没加载，或者 Fluxer 改了设置窗口，那些链接照常打开网页。
 import { h, get, savedToken } from './apps/shell.js'
 
@@ -216,11 +217,18 @@ function search(b) {
   if (words) shut() // 让出右边，给它放搜索结果
   for (const name in b.rows) b.rows[name].hidden = secret(name) || !`babacom ${ROWS[name][0]} ${ROWS[name][2] ?? ''}`.toLowerCase().includes(words)
 }
+// 名字的字体不在 Fluxer 的个人资料里，大家会去那里找，所以放个入口。电脑和手机是同一页
+function nameRow() {
+  const spot = $('user.my-profile-tab.my-profile-tab-component.div--2')
+  if (!spot || spot.querySelector('.bb-name')) return
+  spot.append(h('button', { type: 'button', className: 'bb-name', onclick: () => show('looks', '#font').then(ok => ok || open.call(window, new URL('looks/#font', import.meta.url).href)) }, '换名字的字体和颜色'))
+}
 new MutationObserver(() => {
   const b = box(), list = $(LIST + 'mobile-settings-list.scroller-container')
   try {
     if (b) sidebar(b)
     if (list) phoneList(list)
+    nameRow()
   } catch (e) { console.error('加不进设置', e) }
   if (pane && !pane.isConnected) shut()
 }).observe(document, { childList: true, subtree: true })

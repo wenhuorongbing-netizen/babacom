@@ -4,8 +4,9 @@
 import { createHash } from 'node:crypto'
 import dns from 'node:dns'
 import fs from 'node:fs'
-import * as faces from './easy/font.js'
+import { base } from './easy/letters.js'
 import { packs } from './easy/looks/looks.js'
+import { packs as faces } from './fonts.mjs'
 const site = (process.argv[2] || '').replace(/\/$/, '')
 if (!site) { console.error('用法：node after-upgrade.mjs https://网址'); process.exit(2) }
 if (new URL(site).hostname.endsWith('.localhost')) {
@@ -32,7 +33,7 @@ const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
 const login = (await get('/login')).body
 say(['id="fluxer-boot-shell"', '#fluxer-boot-shell.fluxer-boot-auth{', `data-auth="'+`].every(s => login.includes(s)), '打开登录页时先显示的占位框还在（custom.css 往里写“正在打开”）')
-for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/download/', '/easy/windows/', '/easy/android/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/call.js', '/easy/region.js', '/easy/sounds/line.js', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/shrink.js', '/easy/noise.js', '/easy/font.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
+for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/download/', '/easy/windows/', '/easy/android/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/call.js', '/easy/region.js', '/easy/sounds/line.js', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/shrink.js', '/easy/noise.js', '/easy/font.js', '/easy/letters.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -103,13 +104,13 @@ for (const f of fonts) {
   if (r.status !== 200 || r.body.subarray(0, 4).toString() !== 'wOF2') gone.push(f)
 }
 say(fonts.length > 0 && !gone.length, `字体 ${fonts.length - gone.length}/${fonts.length} ${gone.join(' ')}`)
-// 大家自己挑的界面字体。每款的样式要在，里面写的文件都要是字体，而且让浏览器存着，不然每次打开都要重新问几十次。
-for (const k of faces.fonts) {
-  const at = `${faces.base}${k}/`, css = await get(at + 'font.css')
+// 大家自己挑的字体，界面的和名字的。每款的样式要在，里面写的文件都要是字体，而且让浏览器存着，不然每次打开都要重新问几十次。
+for (const k in faces) {
+  const at = `${base}${k}/`, css = await get(at + 'font.css')
   const files = [...css.body.toString().matchAll(/url\(([^)]+)\)/g)].map(m => m[1])
   let bad = 0
   for (let i = 0; i < files.length; i += 10) for (const r of await Promise.all(files.slice(i, i + 10).map(f => get(at + f)))) if (r.body.subarray(0, 4).toString() !== 'wOF2') bad++
-  say(files.length > 0 && !bad && css.keep, `界面字体 ${k} ${files.length - bad}/${files.length}${css.keep ? '' : '，没让浏览器存着（nginx 里少了 /easy/fonts/ 那一段）'}`)
+  say(files.length > 0 && !bad && css.keep, `自己挑的字体 ${k} ${files.length - bad}/${files.length}${css.keep ? '' : '，没让浏览器存着（nginx 里少了 /easy/fonts/ 那一段）'}`)
 }
 // 四套风格的插画，一套四张；素色里六款各一张。同样看文件头。
 const art = [...packs.flatMap(k => ['frame', 'plate', 'scene', 'front'].map(part => `${part}-${k}`)), 'plate-contour', 'plate-beam', 'effect-window', 'effect-rain', 'effect-ripple', 'effect-stars'], lostArt = []
@@ -136,7 +137,7 @@ for (const name of ['auth.sso-callback-page.error', 'auth.sso-callback-page.sso-
 for (const name of ['settings-modal-container.container', 'settings-modal-desktop-sidebar.desktop-sidebar', 'settings-modal-sidebar-sub-items.sidebar-sub-items', ...['content', 'content-pad', 'content-card'].map(part => `settings-modal-desktop-content-component.desktop-${part}`)]) used.set(`app.settings-modal-layout.${name}`, ['settings.js'])
 for (const name of ['scroller-container', 'category-section', 'div']) used.set(`app.mobile-settings-view.mobile-settings-list.${name}`, ['settings.js'])
 for (const name of ['settings-item-icon', 'settings-item-label', 'attention-dot']) used.set(`app.mobile-settings-view.pressable-settings-item.${name}`, ['settings.js'])
-for (const name of ['app.user-area.user-area-inner.control-button.settings-click', 'app.native-drag-region.native-drag-region-inner.native-drag-region', 'app.settings-modal-header.title', 'app.settings-modal-header.button.close', 'app.settings-heading-link-button.button.copy', 'app.desktop-settings-view.span', 'app.mobile-settings-components.mobile-header.back-button']) used.set(name, ['settings.js'])
+for (const name of ['app.user-area.user-area-inner.control-button.settings-click', 'app.native-drag-region.native-drag-region-inner.native-drag-region', 'app.settings-modal-header.title', 'app.settings-modal-header.button.close', 'app.settings-heading-link-button.button.copy', 'app.desktop-settings-view.span', 'app.mobile-settings-components.mobile-header.back-button', 'user.my-profile-tab.my-profile-tab-component.div--2']) used.set(name, ['settings.js'])
 for (const name of ['app.channel-list-content.channel-group', 'app.channel-list-content.voice-group', 'app.channel-item.channel-item-icon', 'app.mobile-bottom-nav.nav-button.home-navigation', 'app.mobile-bottom-nav.nav-button.navigation--2', 'app.user-area.user-area-inner.control-button.mute']) used.set(name, ['guide.js'])
 for (const name of ['voice-connection-status.voice-connection-status-inner.voice-connection-container', 'voice-connection-status.voice-connection-status-inner.media-section', 'compact-voice-call-view.compact-voice-call-view-inner.control-bar-section']) used.set('voice.' + name, ['call.js'])
 say(used.size > 0, `找到 ${used.size} 个 data-flx 名字`)

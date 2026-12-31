@@ -175,15 +175,16 @@ const border = (ids, k) => `${profile(ids)}::after{${borders[k]}}`;
 const colors = (id, { a, b }) => `${profile([id])}{--bb-p:${a};--bb-q:${b};& ${banner}{border-top:5px solid;border-image:linear-gradient(90deg,${a},${b}) 1}}`;
 
 // ---------- 名字 ----------
-// 字体只用各人电脑里本来就有的，没有就退到系统字体。
+// 文件在我们自己的服务器上，所以谁看都一样，取的办法见 ../letters.js。后面跟着的是字还没到时先用的。
+// 只有英文的几款，中文配一款气质近的。官方 Windows 应用取不到我们的文件，宋体、楷体、等宽在那里用电脑自带的。加一款见 ../../fonts.mjs。
+const face = (...ks) => [...ks.map(k => `"BabaCom ${k}"`), '"Fluxer Sans"', '"Fluxer Sans SC"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif'].join();
 export const fonts = {
   sans: '',
-  serif: '"Songti SC","Noto Serif SC","Noto Serif CJK SC",SimSun,serif',
-  kai: 'Georgia,"Kaiti SC",STKaiti,KaiTi,"Noto Serif SC",serif',
-  fang: '"Palatino Linotype",Palatino,STFangsong,FangSong,"Songti SC","Noto Serif SC",serif',
-  round: '"Yuanti SC",YouYuan,ui-rounded,"Arial Rounded MT Bold",sans-serif',
-  mono: 'ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace',
+  serif: '"BabaCom songti","Songti SC",SimSun,serif', kai: '"BabaCom wenkai","Kaiti SC",KaiTi,serif', kaishu: face('kaishu'), xingshu: face('xingshu'), smiley: face('smiley'), marker: face('marker'),
+  huangyou: face('huangyou'), kuaile: face('kuaile'), xiaowei: face('xiaowei'), pixel: face('pixel'),
+  orbitron: face('orbitron', 'huangyou'), arcade: face('arcade', 'pixel'), bebas: face('bebas', 'huangyou'), pacifico: face('pacifico', 'kuaile'), mono: '"BabaCom mono",Consolas,Menlo,' + face(),
 };
+// 这些字只有一种粗细，浏览器描粗了会糊，所以关掉（font-synthesis）
 // 字的颜色只由 --bb-fill 和 --bb-text 说了算，不动 color：那里还是身份组的颜色。社区要身份组优先，把这两个换掉就行，见 over
 const A = 'var(--bb-a)', B = 'var(--bb-b)';
 const paint = (image, text = 'transparent', more = '') => `background-image:var(--bb-fill,${image})!important;background-clip:text!important;-webkit-text-fill-color:var(--bb-text,${text})!important;${more}`;
@@ -200,9 +201,9 @@ export const styles = {
 const ink = c => `oklch(from ${c} var(--bb-l,max(l,.62)) c h)`;
 // 资料卡的名字，行高装不下 y、g 的尾巴，加高一点
 const legible = `${light}{--bb-l:min(l,.55)}${card} ${heading}{max-height:none;line-height:1.5;margin-block:-3px}`;
-const name = (id, { style, font, a, b }) => `${named([id])}{--bb-a:${ink(a)};--bb-b:${ink(b)};--bb-under:${b};${fonts[font] && `font-family:${fonts[font]}!important;`}${styles[style]}}`;
+const name = (id, { style, font, a, b }) => `${named([id])}{--bb-a:${ink(a)};--bb-b:${ink(b)};--bb-under:${b};${fonts[font] && `font-family:${fonts[font]}!important;font-synthesis:none;`}${styles[style]}}`;
 const setName = (ids, k) => {
-  const { font = 'Inter,"PingFang SC","Microsoft YaHei",system-ui,sans-serif', css, night, day, glow } = sets[k].title;
+  const { font = face(), css, night, day, glow } = sets[k].title;
   return `${named(ids)}{font-family:${font}!important;${css}--bb-f:${night};${paint('var(--bb-f)')}${light} &{--bb-d:var(--bb-glass) ${night};--bb-f:var(--bb-d,${day})}&${hot}{filter:var(--bb-cast,${glow})}}`;
 };
 

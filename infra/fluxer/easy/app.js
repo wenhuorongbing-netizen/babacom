@@ -300,6 +300,7 @@ $('#messages').onscroll = async e => {
 };
 
 // ---------- 一条消息 ----------
+import('./letters.js').then(async ({ use }) => use(await (await fetch('looks/all.css')).text())).catch(() => {}); // 名字的字体
 // 名字带上 Fluxer 的记号，looks/all.css 里他自己的名字样式和社区标签就生效
 const signed = (id, words) => { const e = h('span', {}, words); e.dataset.userId = id; e.dataset.flx = 'channel.message-username.easy'; return e; };
 function message(m, before) {
