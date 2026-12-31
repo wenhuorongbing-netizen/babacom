@@ -11,7 +11,7 @@ export function place() {
 }
 
 const CHOICES = [[null, '自动', '挑离得近的'], ['default', '首尔', '国内更顺。直播最高 720p、30 帧'], ['europe', '欧洲', '直播最高 2K、120 帧']]
-const WHY = { 401: '登录过期了，请重新登录', 403: '这个频道不让你换，找管理员开', 404: '通话已经结束了' }
+const WHY = { 401: '登录过期了，请重新登录', 403: '这里还不能换，找管理员看看', 404: '通话已经结束了' }
 let menu
 export const shut = () => { if (menu?.isConnected) menu.hidePopover() } // 这样收，焦点会回到按钮上
 // 社区频道换的是频道的设置，下次还是它；私聊换的是这一次通话，换了就不能再回直连，所以没有“自动”
@@ -19,7 +19,7 @@ export async function open(button) {
   if (menu?.isConnected) return // 开着，浏览器会替这个按钮收起它
   const { channelId, guildId } = call(), url = `/api/v1/channels/${channelId}${guildId ? '' : '/call'}`
   const say = h('p', { role: 'status' }, `通话里的人一起换，声音会断一下${guildId ? '。下次进来还是这台' : ''}`)
-  const ask = async (method, body) => get(url, { method, headers: { Authorization: await savedToken(), 'Content-Type': 'application/json' }, cache: 'no-store', body: body && JSON.stringify(body) }, method === 'GET' ? 'json' : 'text')
+  const ask = async (method, body, to = url) => get(to, { method, headers: { Authorization: await savedToken(), 'Content-Type': 'application/json' }, cache: 'no-store', body: body && JSON.stringify(body) }, method === 'GET' ? 'json' : 'text')
   let busy
   const rows = (guildId ? CHOICES : CHOICES.slice(1)).map(([id, name, about]) => {
     const row = h('button', { type: 'button', onclick: async () => {
@@ -27,7 +27,14 @@ export async function open(button) {
       if (row.ariaPressed === 'true') return shut()
       busy = true
       say.textContent = '正在换…'
-      try { await ask('PATCH', guildId ? { rtc_region: id } : { region: id }); shut() } catch (e) {
+      try {
+        // 没有“管理频道”权限的人，由服务器代换，只换这一项，见 apps-server.js
+        await ask('PATCH', guildId ? { rtc_region: id } : { region: id }).catch(e => {
+          if (!guildId || e.status !== 403) throw e
+          return ask('PUT', { region: id }, `/easy/play/voice/${guildId}/${channelId}`)
+        })
+        shut()
+      } catch (e) {
         say.textContent = WHY[e.status] ?? '没换成，再试一次'
         busy = false
       }

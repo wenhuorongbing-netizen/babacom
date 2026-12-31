@@ -25,8 +25,8 @@ const known = new Map(); // 令牌的哈希 → 这个人，假的也记着
 const wrong = new Map(); // 来源 → 连着几个假令牌
 // 前面的 nginx 写上了对方的地址，对方自己写的会被盖掉。IPv6 一家人有一整段，算同一个来源
 const source = req => { const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || ''; return ip.includes('.') ? ip : ip.split('::')[0].split(':').slice(0, 4).join(':'); };
-async function ask(token, what) {
-  const r = await fetch(FLUXER + '/api/v1' + what, { headers: { Authorization: token }, signal: AbortSignal.timeout(5000) }).catch(() => { throw new No(502); });
+async function ask(token, what, how) {
+  const r = await fetch(FLUXER + '/api/v1' + what, { ...how, headers: { Authorization: token, ...how?.headers }, signal: AbortSignal.timeout(5000) }).catch(() => { throw new No(502); });
   if (r.ok) return r.json();
   await r.body?.cancel();
   throw new No([401, 403, 404].includes(r.status) ? r.status : 502);
@@ -49,7 +49,7 @@ async function who(req) {
   }
   const me = await p.me;
   spend(me.id);
-  return { ...me, async sees(channel) {
+  return { ...me, token, async sees(channel) {
     if (!p.sees.has(channel)) {
       const q = ask(token, '/channels/' + channel).catch(e => { p.sees.delete(channel); throw e.status === 404 ? new No(403) : e; });
       p.sees.set(channel, q);
@@ -315,6 +315,20 @@ function save(app, me, { version, data }) {
   return { version: version + 1 };
 }
 
+// ---------- 换语音服务器 ----------
+// Fluxer 里能换的人也能改名和删频道，所以普通成员由我们的机器人代换，它只改这一项。令牌只在服务器的 apps.env 里。
+// 人在不在这个语音里，拿他自己的令牌去问，每次都问。没填令牌，或者那个社区没有请机器人，就是 403。
+async function move(me, guild, channel, { region }) {
+  if (region !== null && !(typeof region === 'string' && /^[a-z0-9-]{1,40}$/.test(region))) throw new No(400);
+  if (!process.env.SERVER_BOT_TOKEN) throw new No(403);
+  const at = await ask(me.token, `/guilds/${guild}/voice-states/@me`).catch(e => { throw e.status === 404 ? new No(403) : e; });
+  if (at.channel_id !== channel) throw new No(403);
+  await ask('Bot ' + process.env.SERVER_BOT_TOKEN, '/channels/' + channel, {
+    method: 'PATCH', body: JSON.stringify({ rtc_region: region }),
+    headers: { 'Content-Type': 'application/json', 'X-Audit-Log-Reason': encodeURIComponent(`${me.name} 换语音服务器`) },
+  }).catch(e => { console.error('换语音服务器没成', e.status); throw [401, 404].includes(e.status) ? new No(403) : e; }); // 401 是机器人的令牌不对，不是他的
+}
+
 // ---------- 网址 ----------
 async function body(req, max) {
   const parts = [];
@@ -327,15 +341,16 @@ async function body(req, max) {
 }
 const reply = (res, value) => { res.writeHead(value ? 200 : 204, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(value && JSON.stringify(value)); };
 const NAME = '([a-z][a-z0-9-]{0,30})';
-const ROOM = new RegExp(`^/easy/play/room/${NAME}/${NAME}/((\\d{10,20})-\\w{1,32})$`), MINE = new RegExp(`^/easy/play/save/${NAME}$`);
+const ROOM = new RegExp(`^/easy/play/room/${NAME}/${NAME}/((\\d{10,20})-\\w{1,32})$`), MINE = new RegExp(`^/easy/play/save/${NAME}$`), VOICE = /^\/easy\/play\/voice\/(\d{10,20})\/(\d{10,20})$/;
 
 async function answer(req, res) {
   const url = new URL(req.url, 'http://x'), write = req.method === 'POST' || req.method === 'PUT';
   if (url.pathname === '/easy/play/') return reply(res, { ok: true, rooms: rooms.size, disk });
-  const at = url.pathname.match(ROOM), mine = url.pathname.match(MINE);
-  if (!at && !mine && url.pathname !== '/easy/play/rooms') throw new No(404);
-  if (!(at ? ['GET', 'PUT', 'POST', 'DELETE'] : mine ? ['GET', 'PUT'] : ['GET']).includes(req.method)) throw new No(405);
+  const at = url.pathname.match(ROOM), mine = url.pathname.match(MINE), voice = url.pathname.match(VOICE);
+  if (!at && !mine && !voice && url.pathname !== '/easy/play/rooms') throw new No(404);
+  if (!(at ? ['GET', 'PUT', 'POST', 'DELETE'] : mine ? ['GET', 'PUT'] : voice ? ['PUT'] : ['GET']).includes(req.method)) throw new No(405);
   const me = await who(req);
+  if (voice) return reply(res, await move(me, voice[1], voice[2], await body(req, 200)));
   if (!at && !mine) return reply(res, own(me));
   if (req.method === 'DELETE') return reply(res, drop(at.slice(1, 4).join('~'), me)); // 看不到那个频道了也能删，占的还是他的地方
   if (mine) {

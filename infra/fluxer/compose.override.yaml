@@ -66,6 +66,7 @@ services:
     mem_limit: 64m
     logging: *log
     command: ["node", "--max-old-space-size=24", "/srv/apps-server.js"]
+    env_file: [{ path: apps.env, required: false }] # 没有这个文件，普通成员就换不了语音服务器，小程序照常
     volumes:
       - ./apps-server.js:/srv/apps-server.js:ro
       - ./easy/apps:/apps:ro

@@ -56,6 +56,9 @@ for (const app of Object.keys(JSON.parse(fs.readFileSync(new URL('easy/apps/list
 }
 const relay = await get('/easy/play/')
 say(relay.status === 200 && relay.body.includes('"ok":true'), `小程序的中继 ${relay.status} ${relay.body.toString().slice(0, 80)}`)
+// 普通成员换语音服务器走的路，没登录要说 401。旧的中继没有这条路，会说 404
+const move = await fetch(new URL(`/easy/play/voice/${'1'.repeat(18)}/${'1'.repeat(18)}`, site), { method: 'PUT', body: '{}', signal: AbortSignal.timeout(20000) }).then(r => r.status, e => e.message)
+say(move === 401, `换语音服务器的中继 ${move}`)
 
 // Discord 登录：没开就不查，填了一半算没设好。开着时拿假的登录码走一遍，看每一段认不认，只报哪里不对，不打印值。
 const json = async path => { try { return JSON.parse((await get(path)).body.toString()) } catch { return {} } }
@@ -139,7 +142,7 @@ for (const name of ['scroller-container', 'category-section', 'div']) used.set(`
 for (const name of ['settings-item-icon', 'settings-item-label', 'attention-dot']) used.set(`app.mobile-settings-view.pressable-settings-item.${name}`, ['settings.js'])
 for (const name of ['app.user-area.user-area-inner.control-button.settings-click', 'app.native-drag-region.native-drag-region-inner.native-drag-region', 'app.settings-modal-header.title', 'app.settings-modal-header.button.close', 'app.settings-heading-link-button.button.copy', 'app.desktop-settings-view.span', 'app.mobile-settings-components.mobile-header.back-button', 'user.my-profile-tab.my-profile-tab-component.div--2']) used.set(name, ['settings.js'])
 for (const name of ['app.channel-list-content.channel-group', 'app.channel-list-content.voice-group', 'app.channel-item.channel-item-icon', 'app.mobile-bottom-nav.nav-button.home-navigation', 'app.mobile-bottom-nav.nav-button.navigation--2', 'app.user-area.user-area-inner.control-button.mute']) used.set(name, ['guide.js'])
-for (const name of ['voice-connection-status.voice-connection-status-inner.voice-connection-container', 'voice-connection-status.voice-connection-status-inner.media-section', 'compact-voice-call-view.compact-voice-call-view-inner.control-bar-section']) used.set('voice.' + name, ['call.js'])
+for (const name of ['voice-connection-status.voice-connection-status-inner.voice-connection-container', 'voice-connection-status.voice-connection-status-inner.media-section', 'voice-connection-status.voice-connection-status-inner.controls', 'voice-connection-status.audio-processing-button.control-button.click', 'compact-voice-call-view.compact-voice-call-view-inner.control-bar-section']) used.set('voice.' + name, ['call.js'])
 say(used.size > 0, `找到 ${used.size} 个 data-flx 名字`)
 
 // 4. 网站的 JS：先取首页列出的，再取它们提到的按需加载的分块。
