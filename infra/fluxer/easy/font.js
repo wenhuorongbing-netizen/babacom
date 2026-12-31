@@ -75,7 +75,7 @@ if (globalThis.document) {
     const css = document.getElementById('fluxer-instance-custom-css')?.textContent
     if (!css || css === seen) return
     seen = css
-    use(css).catch(() => setTimeout(() => { seen = null }, 60000)) // 没取到，过一分钟再试。马上试会停不下来：去掉没取到的那行，也算页面有变化
+    use(css).catch(() => setTimeout(() => { seen = null; look() }, 60000)) // 没取到，过一分钟再试。马上试会停不下来：去掉没取到的那行，也算页面有变化
   }
   new MutationObserver(look).observe(document.head, { childList: true, subtree: true })
   look()
