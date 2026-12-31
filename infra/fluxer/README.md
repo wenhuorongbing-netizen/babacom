@@ -4,7 +4,7 @@
 
 **出事了先看：** [检查](#检查)、[常用命令](#常用命令)、[退掉一次更新](#退掉一次更新)、[恢复](#备份和恢复)。
 
-**改网页先看：** [小程序](docs/apps.md)、[打扮](docs/looks.md)、[老人版、音效板和设置里的几项](docs/easy.md)、[Discord 登录](docs/login.md)、[语音服务器和私聊直连](docs/voice.md)、[Windows 壳](../apps/windows/README.md)。
+**改网页先看：** [小程序](docs/apps.md)、[打扮](docs/looks.md)、[老人版、音效板和设置里的几项](docs/easy.md)、[Discord 登录](docs/login.md)、[语音服务器和私聊直连](docs/voice.md)、[Windows 壳](../apps/windows/README.md)、[桌面版](../apps/desktop/README.md)。
 
 | 文件 | 作用 |
 |---|---|
@@ -124,6 +124,7 @@ docker exec fluxer-trial-fluxer-1 fluxerd version --check
 3. **首尔和斯德哥尔摩都没有人在通话再升。** 重启时大家会断开十几秒，走首尔的通话会断。只查首尔不够，欧洲的朋友多半在斯德哥尔摩。
 4. 照[退掉一次更新](#退掉一次更新)留一份旧文件，再备份。改 `compose.yaml` 里 `image:` 那一行的版本号，再 `up -d`。Fluxer 启动时会自己再备份一次。[官方说明](https://docs.fluxer.com/operator/upgrades/)
 5. 换上改好的 `easy/` 文件。`custom.css` 改过的话，马上到官方后台的 Custom CSS 粘贴新的，不然登录页可能看不清字。
+6. 桌面版也[跟着升级](../apps/desktop/README.md#官方升级时)。
 
 退回去：改回旧版本号启动，恢复升级前的备份，再把旧的 `easy/` 文件盖回去。升级后发的消息会丢。
 

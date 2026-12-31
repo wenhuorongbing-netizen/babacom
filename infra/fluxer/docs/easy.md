@@ -80,6 +80,9 @@
 | `style/voice.js` | 声纹和头像框，跟着真实音量动。声纹每根上面的点是峰值：停 120 毫秒再落回来 |
 | `style/fonts.css` | Fluxer 自带的字体文件。升级 Fluxer 后文件名会变，要重抄一次，不抄就退回系统字体 |
 | `fluxer.js` | 所有网页共用的登录、接口、实时连接（下载页不用） |
+| `token.js` | 读登录凭证的规则，`fluxer.js` 和小程序共用。桌面版从主程序读 |
+| `desktop.js` | 桌面版的入口，加载网页版由 nginx 加进去的那些脚本 |
+| `noise/` | 电脑上通话的降噪，`p2p.js` 加载它。`model/` 不入仓，用 `noise-model.mjs` 取。为什么这样做见 [A15](../../../docs/ARCHITECTURE.md#a15-降噪电脑上换成-dpdfnet2) |
 | `base.css` | 只给老人版：大字和版式 |
 | `wide.js`、`wide.css` | 老人版以外的网页的版式、提示和出错重试 |
 
