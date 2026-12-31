@@ -59,3 +59,11 @@ test('打完补丁后的名字、自启和下载页', { skip }, () => apply(patc
   // 找不到时 git grep 以 1 退出
   assert.throws(() => git('grep', '--cached', '-l', 'fluxer\\.com/download', '--', 'fluxer_app/src', 'fluxer_desktop/src', ':!*.test.*', ':!*/locales/*'), { status: 1 })
 }))
+
+test('默认服务器只在编译时定，运行时的环境变量改不了', () => {
+  const patch = readFileSync(join(here, 'patches', '2-server.patch'), 'utf8')
+  const added = patch.split('\n').filter(line => line.startsWith('+')).join('\n')
+  assert.match(added, /__BABACOM_SERVER__: JSON\.stringify\(process\.env\.BABACOM_SERVER \|\| ''\)/)
+  assert.match(added, /typeof __BABACOM_SERVER__ === 'string' && __BABACOM_SERVER__\) \|\| 'https:\/\/app\.beidi\.games'/)
+  assert.doesNotMatch(added.replaceAll("process.env.BABACOM_SERVER || ''", ''), /process\.env/)
+})
