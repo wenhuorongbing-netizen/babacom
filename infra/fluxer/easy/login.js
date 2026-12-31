@@ -16,7 +16,7 @@
   const hint = document.createElement('p')
   hint.style.cssText = 'margin:20px 0 0;white-space:pre-line;font-size:16px;line-height:1.6;color:var(--text-secondary)'
   hint.textContent = '没有账号？找邀请你的人要一条注册链接。\n社区邀请链接注册不了。'
-  if (!window.chrome?.webview && !window.babacom) {
+  if (!window.chrome?.webview && !window.babacom && !globalThis.bbSite) {
     const link = document.createElement('a')
     link.href = '/easy/download/'
     link.textContent = '下载 Windows 或安卓应用'

@@ -2,7 +2,7 @@
 // p2p.js 在 Fluxer 里加载它，wide.js 在打扮、音效板、小程序里加载它。最下面还管在 Fluxer 里取名字的字体。
 import { family, sheet, use } from './letters.js'
 export const fonts = ['wenkai', 'smiley', 'marker', 'kuaile', 'xiaowei', 'huangyou', 'songti']
-const MINE = '/easy/fonts/mine' // 自己的字体文件在浏览器缓存里的名字，不会上传
+const MINE = (globalThis.bbSite || '') + '/easy/fonts/mine' // 自己的字体文件在浏览器缓存里的名字，不会上传
 
 // 和 p2p.js 一样用 cookie：Fluxer 启动后会把 localStorage 从网页上拿掉。
 export const read = (cookie = document.cookie) => {

@@ -18,27 +18,12 @@ const direct = { id: '@me', name: '私聊', channels: new Map(), members: new Ma
 const rings = new Map(); // 私聊通话里，还在响铃的人：频道 → 用户
 
 // ---------- 登录 ----------
-// Fluxer 把登录存在 IndexedDB。这里只读，数据库还不存在时不创建它。
+// 从哪里读、挑哪个账号，在 token.js。
 let expired;
-function savedToken() {
-  return new Promise(done => {
-    const r = indexedDB.open('FluxerAccounts');
-    r.onupgradeneeded = () => r.transaction.abort();
-    r.onerror = () => done();
-    r.onsuccess = () => {
-      const db = r.result;
-      if (!db.objectStoreNames.contains('accounts')) { db.close(); return done(); }
-      const q = db.transaction('accounts').objectStore('accounts').getAll();
-      q.onerror = () => { db.close(); done(); };
-      q.onsuccess = () => {
-        db.close();
-        const here = a => !a.instance?.apiEndpoint || new URL(a.instance.apiEndpoint, location.href).origin === location.origin;
-        const good = q.result.filter(a => a.token && a.isValid !== false && here(a)).sort((a, b) => b.lastActive - a.lastActive)[0];
-        expired = !good && q.result.some(here);
-        done(good?.token);
-      };
-    };
-  });
+async function savedToken() {
+  const login = await bbLogin();
+  expired = login.expired;
+  return login.token;
 }
 // Fluxer 的登录页不能嵌进别的页面。浏览器里另开一页，登录好就自动关掉。
 // 从桌面图标打开时，另开的页面不共用登录，所以在原窗口里登录。
@@ -86,7 +71,7 @@ let ws, seq = null, session, beat, alive, wait = 1000, retry;
 const tell = (op, d) => ws?.readyState === 1 && ws.send(JSON.stringify({ op, d }));
 function connect() {
   clearTimeout(retry);
-  const s = ws = new WebSocket(`${location.protocol.replace('http', 'ws')}//${location.host}/gateway?v=1&encoding=json`);
+  const s = ws = new WebSocket(`${(globalThis.bbSite || location.origin).replace('http', 'ws')}/gateway?v=1&encoding=json`);
   const identify = () => {
     seq = null;
     tell(2, { token, properties: { os: navigator.platform || 'web', browser: 'babacom', device: 'babacom' }, presence: page.presence });

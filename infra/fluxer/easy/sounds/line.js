@@ -29,7 +29,7 @@ export function listen(room, play) {
       const { id, path, hash, ms } = JSON.parse(new TextDecoder().decode(bytes))
       const own = /^\/(?:media\/)?entrance-sounds\/(\d+)\/(\w+)\.\w+$/.exec(path)
       if (own?.[1] !== user || own[2] !== hash || !(ms > 0 && ms < 10000)) return
-      if (fresh(user, id) && first('call', user, hash)) play({ user_id: user, hash, url: location.origin + path, duration_ms: ms })
+      if (fresh(user, id) && first('call', user, hash)) play({ user_id: user, hash, url: (globalThis.bbSite || location.origin) + path, duration_ms: ms })
     } catch {}
   })
 }

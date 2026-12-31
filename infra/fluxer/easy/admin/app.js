@@ -178,13 +178,13 @@ async function home() {
 }
 
 // ---------- 邀请 ----------
-const linkOf = u => `${location.origin}/register?registration_url=${encodeURIComponent(u.id)}`;
+const linkOf = u => `${globalThis.bbSite || location.origin}/register?registration_url=${encodeURIComponent(u.id)}`;
 // 复制出去就能直接发给朋友的一段话
 const letter = u => [
   '来 BabaCom 玩，以后聊天开黑都在这。用电脑的 Chrome 或 Edge 打开，别在微信里直接点：', linkOf(u),
   [u.max_uses === 1 && '只能用一次', u.expires_at && `${new Date(u.expires_at).toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' })}到期`, '别转给别人。'].filter(Boolean).join('，'),
   `用户名和密码自己起，不用手机号和邮箱。${u.approval_required ? '注册完要等我同意才能进来。' : ''}进来后会问“以后忘了密码怎么办”，点“现在保存”，忘了密码要靠它。`,
-  `以后登录打开 ${location.origin}`].join('\n');
+  `以后登录打开 ${globalThis.bbSite || location.origin}`].join('\n');
 const used = u => u.max_uses && u.use_count >= u.max_uses;
 const late = u => u.expires_at && new Date(u.expires_at) < Date.now();
 const uses = [[1, '一个人用'], [5, '5 个人用'], [25, '25 个人用'], [0, '不限人数']];
@@ -594,7 +594,7 @@ async function server() {
     ...list('接口密钥', keys, k => row(k.name || '没写名字', small(facts(when(k.created_at) + ' 建的', k.last_used_at && `${when(k.last_used_at)} 用过`), true), change('撤掉', '用这个密钥的程序马上连不上了。', '撤掉了', () => admin('DELETE', '/api-keys/' + (k.key_id || k.id))))),
     h('h2', {}, '更多'),
     row('重启、备份、升级', '要登录服务器才能做，网页上没有这个权限，免得账号被盗连服务器一起丢。'),
-    row('官方管理后台', '存储、登录方式这些不常用的设置都在那边，也只有你能进。', h('a', { className: 'link', href: '/admin', target: '_blank', rel: 'noopener' }, '打开')),
+    row('官方管理后台', '存储、登录方式这些不常用的设置都在那边，也只有你能进。', h('a', { className: 'link', href: (globalThis.bbSite || '') + '/admin', target: '_blank', rel: 'noopener' }, '打开')),
   ];
 }
 function notices(notice) {

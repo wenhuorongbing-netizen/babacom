@@ -1,0 +1,457 @@
+diff --git a/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts b/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts
+index 1af54575..d7308d9d 100644
+--- a/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts
++++ b/fluxer_desktop/src/main/DesktopRuntimeConfigIpc.ts
+@@ -4,6 +4,7 @@ import {createChildLogger} from '@electron/common/Logger';
+ import {desktopRuntimeInitialInput} from '@electron/main/DesktopRuntimeDiscovery';
+ import {DesktopRuntimeResolutionRegistry} from '@electron/main/DesktopRuntimeResolutionRegistry';
+ import {DesktopRuntimeTransactionRegistry} from '@electron/main/DesktopRuntimeTransactionRegistry';
++import {mustReload, noteServerLookup} from '@electron/main/LocalAppEasy';
+ import {getDesktopLocalAppProtocol} from '@electron/main/LocalAppProtocol';
+ import {
+ 	addLocalAppUploadProgressSubscriber,
+@@ -65,6 +66,10 @@ export function registerDesktopRuntimeConfigHandlers(): void {
+ 	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.resolve, async (event, request: unknown) => {
+ 		const plan = await resolutions.resolve(event, request);
+ 		getTabsViewLookup()?.noteSignInInstance(event.sender, plan.instanceKey);
++		const scope = isTabsModeActive() ? tabsBindingFor(event.sender)?.viewId : SINGLE_RUNTIME_SCOPE;
++		if (scope !== undefined) {
++			noteServerLookup(scope, plan.instanceKey);
++		}
+ 		return plan;
+ 	});
+ 	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.cancelResolution, (event, request: unknown) =>
+@@ -79,9 +84,18 @@ export function registerDesktopRuntimeConfigHandlers(): void {
+ 	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.abort, (event, request: unknown) =>
+ 		transactionsFor(event).abort(event, request),
+ 	);
+-	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.finalize, (event, request: unknown) =>
+-		transactionsFor(event).finalize(event, request),
+-	);
++	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.finalize, (event, request: unknown) => {
++		const finalized = transactionsFor(event).finalize(event, request);
++		// The account is stored by now. A page on another server must not keep scripts of ours.
++		if (mustReload(runtimeScopeFor(event.sender), finalized.instanceKey)) {
++			setImmediate(() => {
++				if (!event.sender.isDestroyed()) {
++					event.sender.reload();
++				}
++			});
++		}
++		return finalized;
++	});
+ 	ipcMain.handle(DESKTOP_RUNTIME_CONFIG_CHANNELS.rollback, (event, request: unknown) =>
+ 		transactionsFor(event).rollback(event, request),
+ 	);
+diff --git a/fluxer_desktop/src/main/LocalAppEasy.ts b/fluxer_desktop/src/main/LocalAppEasy.ts
+new file mode 100644
+index 00000000..cacd533d
+--- /dev/null
++++ b/fluxer_desktop/src/main/LocalAppEasy.ts
+@@ -0,0 +1,278 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++// BabaCom's own features live on our server under /easy/ and call the API with plain paths. The local app has
++// neither, so this forwards those paths to the one address built in here, and only while the window is on that
++// server. It has no value imports so that infra/apps/desktop/easy.test.mjs can run it on its own.
++
++// The same build-time value patch 2 opens by default. Without that patch it is our own site.
++declare const __BABACOM_SERVER__: string | undefined;
++export const BABACOM_SITE = new URL(
++	(typeof __BABACOM_SERVER__ === 'string' && __BABACOM_SERVER__) || 'https://app.beidi.games',
++).origin;
++
++const APP_ORIGIN = 'fluxer-app://app';
++const SCRIPT_PATH = '/easy/desktop.js';
++const HEADERS_DEADLINE_MS = 8_000;
++const BOOT_PATH = '/easy/desktop-boot.js';
++// Served from here, without the network. It asks for our entry script only after the page has loaded, and asks
++// again until there is an answer: a request still open while the page loads makes the app refuse its own calls,
++// and at that point the user may not have picked a server yet.
++const BOOT_SCRIPT = `(() => {
++  const go = wait => {
++    const s = document.createElement('script');
++    s.src = '${SCRIPT_PATH}';
++    s.onerror = () => { s.remove(); setTimeout(go, wait, Math.min(wait * 2, 15000)); };
++    document.head.append(s);
++  };
++  if (document.readyState === 'complete') go(500);
++  else addEventListener('load', () => go(500), { once: true });
++})();
++`;
++// Mini programs run in this page's frame; it needs no script of ours.
++const BARE_PAGES: ReadonlySet<string> = new Set(['/easy/apps/frame.html']);
++const DOCUMENT_DESTINATIONS: ReadonlySet<string> = new Set(['document', 'embed', 'frame', 'iframe', 'object']);
++const DROPPED_REQUEST_HEADERS: ReadonlyArray<string> = [
++	'accept-encoding',
++	'connection',
++	'content-length',
++	'cookie',
++	'expect',
++	'host',
++	'keep-alive',
++	'origin',
++	'proxy-authorization',
++	'proxy-connection',
++	'referer',
++	'te',
++	'trailer',
++	'transfer-encoding',
++	'upgrade',
++	'x-fluxer-desktop-protocol-authorization',
++];
++const DROPPED_RESPONSE_HEADERS: ReadonlyArray<string> = [
++	'access-control-allow-credentials',
++	'access-control-allow-origin',
++	'connection',
++	'content-encoding',
++	'content-length',
++	'keep-alive',
++	'set-cookie',
++	'transfer-encoding',
++];
++
++// Every server a window has looked up or signed in to, per window scope. Kept across signing in and out: the page
++// remembers what it looked up and does not ask again.
++const lookups = new Map<string, Set<string>>();
++
++export function noteServerLookup(scope: string, apiEndpoint: string): void {
++	lookups.set(scope, (lookups.get(scope) ?? new Set()).add(apiEndpoint));
++}
++
++// Scopes whose page has asked for something of ours.
++const scripted = new Set<string>();
++
++export function noteScriptsServed(scope: string): void {
++	scripted.add(scope);
++}
++
++/**
++ * True, once, when a window that has our scripts is now signed in to another server. The scripts would keep running
++ * there (p2p.js accepts direct calls for the user), so the window has to be loaded again.
++ */
++export function mustReload(scope: string, apiEndpoint: string, site = BABACOM_SITE): boolean {
++	return originOf(apiEndpoint) !== new URL(site).origin && scripted.delete(scope);
++}
++
++export function forgetServerLookups(scope: string): void {
++	lookups.delete(scope);
++	scripted.delete(scope);
++}
++
++/**
++ * The servers a window may be on; we take part only when every one is ours. A signed-in account settles it. Before
++ * that it is the server the app starts with, the one a tab is bound to, and any the window has looked up or signed
++ * in to: the page does not say which of them it shows, so one other server keeps us out until an account on ours
++ * is signed in.
++ */
++export function serversInPlay(
++	scope: string,
++	active: string | null,
++	initial: string | null,
++	bound: string | null = null,
++): ReadonlyArray<string> {
++	if (active !== null) {
++		return [active];
++	}
++	return [...[initial, bound].filter((server) => server !== null), ...(lookups.get(scope) ?? [])];
++}
++
++export interface LocalAppEasyDependencies {
++	readonly serversInPlay: () => ReadonlyArray<string>;
++	readonly client: {
++		fetch(request: {
++			targetURL: string;
++			method: string;
++			headers: Headers;
++			body: ReadableStream<Uint8Array> | null;
++			signal: AbortSignal;
++			acceptEncoding: string | null;
++			uploadId: string | null;
++			uploadTotalBytes: number | null;
++		}): Promise<Response>;
++	};
++	readonly site?: string;
++	readonly served?: () => void;
++}
++
++/** The local path this request asks us to forward, or null when it is none of ours. */
++export function easyPath(requestURL: string): string | null {
++	let url: URL;
++	try {
++		url = new URL(requestURL);
++	} catch {
++		return null;
++	}
++	if (url.protocol !== 'fluxer-app:' || url.host !== 'app' || url.username !== '' || url.password !== '') {
++		return null;
++	}
++	// URL has already resolved dot segments; what is left encoded could be read differently by the server.
++	if (/%2e|%2f|%5c|\\/iu.test(url.pathname) || url.pathname.includes('//')) {
++		return null;
++	}
++	return /^\/(?:easy|api\/v1|media)\//u.test(url.pathname) ? url.pathname : null;
++}
++
++/**
++ * The page mini programs run in. It is opened in a sandboxed frame, which has no origin, so the app attaches no
++ * authorization to that load. The page is static and public: it is handed the mini program by the page around it.
++ */
++export function isEasySandboxPage(request: Request): boolean {
++	return request.method === 'GET' && easyPath(request.url) === '/easy/apps/frame.html';
++}
++
++function originOf(value: string): string | null {
++	try {
++		return new URL(value).origin;
++	} catch {
++		return null;
++	}
++}
++
++function refused(): Response {
++	return new Response('Not found', {status: 404, headers: {'Content-Type': 'text/plain; charset=utf-8'}});
++}
++
++function easyTags(site: string, script: string, attribute: string): string {
++	return `<meta name="bb-site" content="${site}"><script src="${script}"${attribute}></script>`;
++}
++
++/** Puts our entry script into the official index page. Other responses pass through untouched. */
++export async function addEasyScript(request: Request, response: Response, site = BABACOM_SITE): Promise<Response> {
++	// Only the index page carries the app's content security policy.
++	if (request.method !== 'GET' || response.status !== 200 || !response.headers.has('Content-Security-Policy')) {
++		return response;
++	}
++	const html = (await response.text()).replace('</head>', () => `${easyTags(site, BOOT_PATH, ' async')}</head>`);
++	const headers = new Headers(response.headers);
++	headers.delete('Content-Length');
++	return new Response(html, {status: 200, headers});
++}
++
++export async function handleEasyRequest(
++	request: Request,
++	signal: AbortSignal,
++	{serversInPlay, client, site = BABACOM_SITE, served}: LocalAppEasyDependencies,
++): Promise<Response> {
++	const path = easyPath(request.url);
++	if (path === null) {
++		return refused();
++	}
++	const origin = request.headers.get('origin');
++	const readsOnly = request.method === 'GET' || request.method === 'HEAD';
++	const isDocument =
++		DOCUMENT_DESTINATIONS.has(request.destination) ||
++		DOCUMENT_DESTINATIONS.has(request.headers.get('Sec-Fetch-Dest') ?? '') ||
++		request.headers.has('Upgrade-Insecure-Requests');
++	if (!path.startsWith('/easy/') && isDocument) {
++		return refused();
++	}
++	if (path.startsWith('/media/') && !readsOnly) {
++		return refused();
++	}
++	// Sandboxed frames report the origin "null"; they never get the API.
++	const api = path.startsWith('/api/') || path.startsWith('/easy/play/');
++	if (api && origin !== null && origin !== APP_ORIGIN) {
++		return refused();
++	}
++	if (path === BOOT_PATH && readsOnly) {
++		return new Response(BOOT_SCRIPT, {status: 200, headers: {'Content-Type': 'text/javascript; charset=utf-8'}});
++	}
++	const siteOrigin = new URL(site).origin;
++	const servers = serversInPlay();
++	if (servers.length === 0 || servers.some((server) => originOf(server) !== siteOrigin)) {
++		return refused();
++	}
++	const {search} = new URL(request.url);
++	const target = new URL(siteOrigin);
++	target.pathname = path;
++	target.search = search;
++	const headers = new Headers(request.headers);
++	for (const name of DROPPED_REQUEST_HEADERS) {
++		headers.delete(name);
++	}
++	if (!readsOnly) {
++		headers.set('Origin', siteOrigin);
++	}
++	// Our own deadline is for reads only, and only until the answer begins. A request with a body may take long to
++	// send on a slow line; the page sets its own limit. The app's client still ends every request, a game room's
++	// stream included, after five minutes, and the room then connects again.
++	const deadline = new AbortController();
++	const timer = readsOnly ? setTimeout(() => deadline.abort(), HEADERS_DEADLINE_MS) : undefined;
++	const length = Number(request.headers.get('Content-Length'));
++	// Noted before the answer: the page may be signed in elsewhere while this is still on its way, and would run it.
++	if (path.startsWith('/easy/')) {
++		served?.();
++	}
++	let upstream: Response;
++	try {
++		upstream = await client.fetch({
++			targetURL: target.href,
++			method: request.method,
++			headers,
++			body: request.body,
++			signal: AbortSignal.any([signal, deadline.signal]),
++			acceptEncoding: 'gzip, br',
++			uploadId: null,
++			uploadTotalBytes: Number.isSafeInteger(length) && length > 0 ? length : null,
++		});
++	} catch {
++		signal.throwIfAborted();
++		return new Response('Server unreachable', {status: 502, headers: {'Content-Type': 'text/plain; charset=utf-8'}});
++	} finally {
++		clearTimeout(timer);
++	}
++	const out = new Headers(upstream.headers);
++	for (const name of DROPPED_RESPONSE_HEADERS) {
++		out.delete(name);
++	}
++	// A redirect could send the next request, with its headers, anywhere.
++	if (upstream.status >= 300 && upstream.status < 400 && upstream.status !== 304) {
++		await upstream.body?.cancel();
++		return refused();
++	}
++	out.set('X-Content-Type-Options', 'nosniff');
++	// Only our own pages may run as pages, and only inside the app. Anything else, SVG and XHTML included, is inert.
++	out.set(
++		'Content-Security-Policy',
++		path.startsWith('/easy/') ? "frame-ancestors 'self'" : "sandbox; default-src 'none'",
++	);
++	const html = (out.get('Content-Type') ?? '').includes('text/html');
++	if (!html || request.method !== 'GET' || upstream.status !== 200 || BARE_PAGES.has(path)) {
++		return new Response(upstream.body, {status: upstream.status, headers: out});
++	}
++	const page = (await upstream.text()).replace(
++		/<head(?=[\s>])[^>]*>/iu,
++		(head) => head + easyTags(site, SCRIPT_PATH, ''),
++	);
++	return new Response(page, {status: 200, headers: out});
++}
+diff --git a/fluxer_desktop/src/main/LocalAppProtocol.ts b/fluxer_desktop/src/main/LocalAppProtocol.ts
+index a7cc9aae..aa085b62 100644
+--- a/fluxer_desktop/src/main/LocalAppProtocol.ts
++++ b/fluxer_desktop/src/main/LocalAppProtocol.ts
+@@ -5,9 +5,10 @@ import {getInstanceProductName, getLaunchProductName, getPrebootTheme} from '@el
+ import {createChildLogger} from '@electron/common/Logger';
+ import {resolveDesktopLandingUrl} from '@electron/main/DesktopLastRoute';
+ import {getDesktopOutboundHTTP, requireDesktopHTTPOrigin} from '@electron/main/DesktopOutboundHTTP';
+-import {restoreRememberedRuntimePlan} from '@electron/main/DesktopRuntimeDiscovery';
++import {desktopRuntimeInitialInput, restoreRememberedRuntimePlan} from '@electron/main/DesktopRuntimeDiscovery';
+ import {recordGatewayOriginAnchor} from '@electron/main/GatewayOriginRegistry';
+ import {readStagedHarvestLocalStorageSync} from '@electron/main/LegacyOriginHarvestStore';
++import {forgetServerLookups, noteScriptsServed, noteServerLookup, serversInPlay} from '@electron/main/LocalAppEasy';
+ import {LOCAL_APP_REWRITTEN_FILE_MAX_BYTES, type LocalAppIndexContext} from '@electron/main/LocalAppFileRequestHandler';
+ import {DesktopLocalAppFiles, LocalAppFileResolution} from '@electron/main/LocalAppFileResolver';
+ import {readDeclaredBootStateFormat, readDeclaredMeta} from '@electron/main/LocalAppIndexHTML';
+@@ -146,6 +147,8 @@ export class DesktopLocalAppProtocol {
+ 			runtimePlans: {planForRoute: (runtimeKey) => this.planForRoute(runtimeKey)},
+ 			shutdownSignal: this.shutdownController.signal,
+ 			acceptsAttachmentWindow: () => !isTabsModeActive(),
++			serversInPlay: () => this.serversInPlay(SINGLE_RUNTIME_SCOPE),
++			easyServed: () => noteScriptsServed(SINGLE_RUNTIME_SCOPE),
+ 		});
+ 	}
+ 
+@@ -225,6 +228,8 @@ export class DesktopLocalAppProtocol {
+ 			runtimePlans: {planForRoute: (runtimeKey) => this.planForViewRoute(scope, runtimeKey)},
+ 			shutdownSignal: this.shutdownController.signal,
+ 			acceptsAttachmentWindow: (webContentsId) => isViewAttachmentWindow(scope, webContentsId),
++			serversInPlay: () => this.serversInPlay(scope.runtimeScope, scope.allowedInstanceKey()),
++			easyServed: () => noteScriptsServed(scope.runtimeScope),
+ 		});
+ 		session.protocol.handle(DESKTOP_APP_SCHEME, (request) =>
+ 			this.trackOperation(async () => {
+@@ -407,7 +412,13 @@ export class DesktopLocalAppProtocol {
+ 		return this.runtimePlans.getActivePlan(runtimeScope);
+ 	}
+ 
++	private serversInPlay(runtimeScope: string, bound: string | null = null): ReadonlyArray<string> {
++		const active = this.getActivePlan(runtimeScope)?.endpoints.apiEndpoint ?? null;
++		return serversInPlay(runtimeScope, active, desktopRuntimeInitialInput(), bound);
++	}
++
+ 	public forgetRuntimeScope(runtimeScope: string): void {
++		forgetServerLookups(runtimeScope);
+ 		this.runtimePlans.deactivate(runtimeScope);
+ 	}
+ 
+@@ -464,6 +475,7 @@ export class DesktopLocalAppProtocol {
+ 		this.requireAdmission();
+ 		this.requireRuntimeOriginsRegistered(plan);
+ 		this.runtimePlans.activate(plan, runtimeScope);
++		noteServerLookup(runtimeScope, plan.endpoints.apiEndpoint);
+ 		recordGatewayOriginAnchor(plan.endpoints.apiEndpoint, plan.endpoints.gatewayEndpoint);
+ 		log.info('Activated a local app runtime plan', {instanceKey: plan.instanceKey});
+ 	}
+diff --git a/fluxer_desktop/src/main/LocalAppRequestHandler.ts b/fluxer_desktop/src/main/LocalAppRequestHandler.ts
+index f90b87f8..210a0040 100644
+--- a/fluxer_desktop/src/main/LocalAppRequestHandler.ts
++++ b/fluxer_desktop/src/main/LocalAppRequestHandler.ts
+@@ -3,6 +3,13 @@
+ import {createChildLogger} from '@electron/common/Logger';
+ import {getApiAttachmentAuthorization} from '@electron/main/ApiAttachmentAuthorization';
+ import {DesktopLocalAppAPIProxyRequestHandler} from '@electron/main/LocalAppAPIProxyRequestHandler';
++import {
++	addEasyScript,
++	easyPath,
++	handleEasyRequest,
++	isEasySandboxPage,
++	type LocalAppEasyDependencies,
++} from '@electron/main/LocalAppEasy';
+ import {DesktopLocalAppFileRequestHandler, type LocalAppIndexContext} from '@electron/main/LocalAppFileRequestHandler';
+ import type {DesktopLocalAppFiles} from '@electron/main/LocalAppFileResolver';
+ import {isServedLocalAppExtension} from '@electron/main/LocalAppMime';
+@@ -43,6 +50,8 @@ interface DesktopLocalAppRequestHandlerDependencies {
+ 	readonly runtimePlans: LocalAppRequestRuntimePlans;
+ 	readonly shutdownSignal: AbortSignal;
+ 	readonly acceptsAttachmentWindow: (webContentsId: number) => boolean;
++	readonly serversInPlay: () => ReadonlyArray<string>;
++	readonly easyServed: () => void;
+ }
+ 
+ function isBlockedProxyDocumentDestination(destination: string): boolean {
+@@ -65,9 +74,15 @@ export class DesktopLocalAppRequestHandler {
+ 	private readonly apiProxyRequestHandler: DesktopLocalAppAPIProxyRequestHandler;
+ 	private readonly remoteResourceRequestHandler: DesktopLocalAppRemoteResourceRequestHandler;
+ 	private readonly fileRequestHandler: DesktopLocalAppFileRequestHandler;
++	private readonly easy: LocalAppEasyDependencies;
+ 
+ 	public constructor(dependencies: DesktopLocalAppRequestHandlerDependencies) {
+ 		this.authorization = dependencies.authorization;
++		this.easy = {
++			serversInPlay: dependencies.serversInPlay,
++			client: dependencies.apiProxyClient,
++			served: dependencies.easyServed,
++		};
+ 		this.shutdownSignal = dependencies.shutdownSignal;
+ 		this.apiProxyRequestHandler = new DesktopLocalAppAPIProxyRequestHandler({
+ 			proxyClient: dependencies.apiProxyClient,
+@@ -87,11 +102,18 @@ export class DesktopLocalAppRequestHandler {
+ 	}
+ 
+ 	public async handle(request: Request): Promise<Response> {
+-		if (!this.authorization.hasValidRequestAuthorization(request) && !isUnauthenticatedAssetRead(request)) {
++		if (
++			!this.authorization.hasValidRequestAuthorization(request) &&
++			!isUnauthenticatedAssetRead(request) &&
++			!isEasySandboxPage(request)
++		) {
+ 			return localAppProxyNotFoundResponse('Not found');
+ 		}
+ 		const signal = AbortSignal.any([request.signal, this.shutdownSignal]);
+ 		signal.throwIfAborted();
++		if (easyPath(request.url) !== null) {
++			return await handleEasyRequest(request, signal, this.easy);
++		}
+ 		if (matchesLocalAppRoute(request.url, LOCAL_APP_API_PATH_PREFIX)) {
+ 			if (isProxyDocumentRequest(request)) {
+ 				return localAppProxyNotFoundResponse('Not found');
+@@ -104,7 +126,7 @@ export class DesktopLocalAppRequestHandler {
+ 			}
+ 			return await this.remoteResourceRequestHandler.handle(request, signal);
+ 		}
+-		return await this.fileRequestHandler.handle(request, signal);
++		return await addEasyScript(request, await this.fileRequestHandler.handle(request, signal));
+ 	}
+ }
+ 

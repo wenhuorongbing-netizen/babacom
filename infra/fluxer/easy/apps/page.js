@@ -31,7 +31,7 @@ $('#begin').onclick = () => {
   const channel = $('#where').value, room = `${channel}-${crypto.randomUUID().slice(0, 8)}`;
   act(async () => {
     await openRoom(`${app}/${setup}/${room}`);
-    await api('POST', `/channels/${channel}/messages`, { content: `来玩${list[app].choices[setup]}：${location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
+    await api('POST', `/channels/${channel}/messages`, { content: `来玩${list[app].choices[setup]}：${globalThis.bbSite || location.origin}/easy/apps/#${app}/${setup}/${room}`, flags: NO_CARD });
     await play(app, setup, room, true);
   });
 };
