@@ -1,9 +1,21 @@
+diff --git a/fluxer_desktop/src/common/DesktopShortcutName.ts b/fluxer_desktop/src/common/DesktopShortcutName.ts
+new file mode 100644
+index 00000000..7f3e4da8
+--- /dev/null
++++ b/fluxer_desktop/src/common/DesktopShortcutName.ts
+@@ -0,0 +1,6 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++
++import {DESKTOP_APP_NAME} from '@electron/common/DesktopIdentity';
++
++// The portable BabaCom already owns "BabaCom.lnk" and its place in the list of installed programs.
++export const DESKTOP_SHORTCUT_NAME = `${DESKTOP_APP_NAME} 桌面版`;
 diff --git a/fluxer_desktop/src/common/SignedUpdateConfig.ts b/fluxer_desktop/src/common/SignedUpdateConfig.ts
 new file mode 100644
-index 00000000..817d24c1
+index 00000000..a674a734
 --- /dev/null
 +++ b/fluxer_desktop/src/common/SignedUpdateConfig.ts
-@@ -0,0 +1,9 @@
+@@ -0,0 +1,13 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +import {IS_OFFLINE_BUILD} from '@electron/common/OfflineBuild';
@@ -11,20 +23,24 @@ index 00000000..817d24c1
 +export const SIGNED_UPDATE_URL = 'https://app.beidi.games/easy/desktop/';
 +// Base64 of X||Y (ECDSA P-256) of the signing key "BabaCom Desktop". Empty turns updating off.
 +export const SIGNED_UPDATE_PUBLIC_KEY: string = '';
++// A build made for a test server must not pull the real site's package.
 +export const SIGNED_UPDATE_ENABLED =
-+	IS_OFFLINE_BUILD && process.platform === 'win32' && SIGNED_UPDATE_PUBLIC_KEY !== '';
++	IS_OFFLINE_BUILD &&
++	process.platform === 'win32' &&
++	SIGNED_UPDATE_PUBLIC_KEY !== '' &&
++	(process.env.BABACOM_SERVER || 'https://app.beidi.games') === 'https://app.beidi.games';
 diff --git a/fluxer_desktop/src/main/Bootstrap.ts b/fluxer_desktop/src/main/Bootstrap.ts
-index 0eeae1e5..9a955ac9 100644
+index 0eeae1e5..590d2de2 100644
 --- a/fluxer_desktop/src/main/Bootstrap.ts
 +++ b/fluxer_desktop/src/main/Bootstrap.ts
-@@ -3,7 +3,13 @@
+@@ -2,8 +2,13 @@
+ 
  import {createRequire} from 'node:module';
  import {BUILD_CHANNEL} from '@electron/common/BuildChannel';
++import {APP_PROTOCOL} from '@electron/common/Constants';
  import {loadDesktopConfig} from '@electron/common/DesktopConfig';
 -import {WINDOWS_APP_USER_MODEL_ID, WINDOWS_TOAST_ACTIVATOR_CLSID} from '@electron/common/DesktopIdentity';
-+import {APP_PROTOCOL} from '@electron/common/Constants';
 +import {
-+	DESKTOP_APP_NAME,
 +	WINDOWS_APP_USER_MODEL_ID,
 +	WINDOWS_LEGACY_APP_USER_MODEL_IDS,
 +	WINDOWS_TOAST_ACTIVATOR_CLSID,
@@ -32,7 +48,7 @@ index 0eeae1e5..9a955ac9 100644
  import {createChildLogger, writeLogFilesUnder} from '@electron/common/Logger';
  import {resolveModulePollPlan} from '@electron/common/ModulePollPlan';
  import {
-@@ -87,6 +93,15 @@ const requireModule = createRequire(import.meta.url);
+@@ -87,6 +92,15 @@ const requireModule = createRequire(import.meta.url);
  if (process.platform === 'win32') {
  	const {VelopackApp} = requireModule('velopack') as typeof import('velopack');
  	VelopackApp.build()
@@ -41,14 +57,14 @@ index 0eeae1e5..9a955ac9 100644
 +		// The app writes these itself, so the uninstaller does not know about them.
 +		.onBeforeUninstallFastCallback(() => {
 +			app.removeAsDefaultProtocolClient(APP_PROTOCOL);
-+			for (const name of [WINDOWS_APP_USER_MODEL_ID, ...WINDOWS_LEGACY_APP_USER_MODEL_IDS, DESKTOP_APP_NAME]) {
++			for (const name of [WINDOWS_APP_USER_MODEL_ID, ...WINDOWS_LEGACY_APP_USER_MODEL_IDS]) {
 +				app.setLoginItemSettings({openAtLogin: false, name});
 +			}
 +		})
  		.onAfterInstallFastCallback(() => {
  			repairWindowsShortcuts();
  		})
-@@ -313,6 +328,10 @@ async function runBootstrap(): Promise<void> {
+@@ -313,6 +327,10 @@ async function runBootstrap(): Promise<void> {
  			void mainApp.finishMainAppStartup().catch((error: unknown) => {
  				if (!hasQuitStarted()) logger.error('Deferred main initialization failed', error);
  			});
@@ -60,17 +76,17 @@ index 0eeae1e5..9a955ac9 100644
  		(error: unknown) => {
  			rejectRendererReady(error);
 diff --git a/fluxer_desktop/src/main/ShellSelfUpdate.ts b/fluxer_desktop/src/main/ShellSelfUpdate.ts
-index dc77e5ae..2549b22f 100644
+index dc77e5ae..fdec8693 100644
 --- a/fluxer_desktop/src/main/ShellSelfUpdate.ts
 +++ b/fluxer_desktop/src/main/ShellSelfUpdate.ts
-@@ -20,6 +20,7 @@ import {
- 	stagePortableUpdate,
+@@ -21,6 +21,7 @@ import {
  } from '@electron/main/PortableUpdate';
  import {getUpdateBaseUrl} from '@electron/main/ShellDownloadFormats';
-+import {applyStagedSignedUpdate} from '@electron/main/SignedUpdate';
  import type {ShellUpdateCapability, ShellUpdatePlan} from '@electron/main/ShellUpdateCapability';
++import {applyStagedSignedUpdate} from '@electron/main/SignedUpdate';
  import {clearShellApplyAttempt, readShellApplyAttempt, recordShellApplyAttempt} from '@electron/main/UpdaterApplyState';
  import {app, autoUpdater, net} from 'electron';
+ import type {UpdateInfo, VelopackAsset} from 'velopack';
 @@ -677,6 +678,8 @@ export function relaunchApp(): void {
  			logger.warn('Failed to relaunch through the staged shell update', error);
  		}
@@ -82,10 +98,10 @@ index dc77e5ae..2549b22f 100644
  
 diff --git a/fluxer_desktop/src/main/SignedUpdate.ts b/fluxer_desktop/src/main/SignedUpdate.ts
 new file mode 100644
-index 00000000..686e933d
+index 00000000..fe5289d6
 --- /dev/null
 +++ b/fluxer_desktop/src/main/SignedUpdate.ts
-@@ -0,0 +1,245 @@
+@@ -0,0 +1,265 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +// Updates the whole app from one signed text file next to the package:
@@ -181,7 +197,19 @@ index 00000000..686e933d
 +	return Buffer.concat(chunks).toString('utf8');
 +}
 +
-+function matches(file: string, release: Release): boolean {
++async function matches(file: string, release: Release): Promise<boolean> {
++	try {
++		if ((await fs.promises.stat(file)).size !== release.bytes) return false;
++		const hash = createHash('sha256');
++		for await (const chunk of fs.createReadStream(file, {highWaterMark: 1024 * 1024})) hash.update(chunk as Buffer);
++		return hash.digest('hex') === release.sha256;
++	} catch {
++		return false;
++	}
++}
++
++// For quitting only: the official shutdown exits without waiting, and no window is left to freeze.
++function matchesAtExit(file: string, release: Release): boolean {
 +	let handle: number;
 +	try {
 +		handle = fs.openSync(file, 'r');
@@ -205,16 +233,20 @@ index 00000000..686e933d
 +	const response = await fetchUpdateFile(name, PACKAGE_TIMEOUT_MS);
 +	const handle = await fs.promises.open(target, 'w');
 +	let total = 0;
++	const hash = createHash('sha256');
 +	try {
 +		for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
 +			total += chunk.length;
 +			if (total > release.bytes) throw new Error('The update package is longer than signed');
++			hash.update(chunk);
 +			await handle.writeFile(chunk);
 +		}
 +	} finally {
 +		await handle.close();
 +	}
-+	if (!matches(target, release)) throw new Error('The update package does not match its signature');
++	if (total !== release.bytes || hash.digest('hex') !== release.sha256) {
++		throw new Error('The update package does not match its signature');
++	}
 +}
 +
 +function packagePath(update: UpdateInfo): string {
@@ -242,18 +274,15 @@ index 00000000..686e933d
 +		IsDowngrade: false,
 +	};
 +	const installed = packagePath(update);
-+	if (matches(installed, release)) return update;
++	if (await matches(installed, release)) return update;
 +	const stagingDir = path.join(app.getPath('userData'), 'update-staging');
 +	await fs.promises.rm(stagingDir, {recursive: true, force: true});
 +	await fs.promises.mkdir(stagingDir, {recursive: true});
 +	try {
 +		await download(fileName, path.join(stagingDir, fileName), release);
 +		await fs.promises.rm(installed, {force: true});
++		// Checked again by install(), right before anything is replaced.
 +		await new UpdateManager(stagingDir).downloadUpdateAsync(update);
-+		if (!matches(installed, release)) {
-+			await fs.promises.rm(installed, {force: true});
-+			throw new Error('The stored update package does not match its signature');
-+		}
 +	} finally {
 +		await fs.promises.rm(stagingDir, {recursive: true, force: true});
 +	}
@@ -282,13 +311,10 @@ index 00000000..686e933d
 +}
 +
 +/** Hands the staged package to Velopack, which installs it once this process has exited. */
-+export function applyStagedSignedUpdate(restartArgs: Array<string> | null): boolean {
-+	if (applying) return true;
++function install(intact: boolean, restartArgs: Array<string> | null): boolean {
 +	if (manager == null || staged == null) return false;
 +	try {
-+		if (!matches(packagePath(staged.update), staged.release)) {
-+			throw new Error('The staged package changed on disk');
-+		}
++		if (!intact) throw new Error('The staged package changed on disk');
 +		manager.waitExitThenApplyUpdate(staged.update, true, restartArgs !== null, restartArgs ?? []);
 +		applying = true;
 +		return true;
@@ -300,12 +326,22 @@ index 00000000..686e933d
 +	}
 +}
 +
++export function applyStagedSignedUpdate(restartArgs: Array<string> | null): boolean {
++	if (applying) return true;
++	if (staged == null) return false;
++	return install(matchesAtExit(packagePath(staged.update), staged.release), restartArgs);
++}
++
 +async function start(): Promise<void> {
 +	const {getAccountViewRegistry} = await import('@electron/main/AccountViewRegistry');
 +	const registry = getAccountViewRegistry();
 +	if ((await registry?.confirmRestartEndingCall('update')) === false) return;
 +	await registry?.flushBootStateAll(1500);
-+	if (applyStagedSignedUpdate(process.argv.slice(1))) app.quit();
++	const waiting = staged;
++	if (waiting == null) return;
++	const intact = await matches(packagePath(waiting.update), waiting.release);
++	// A newer package or a quit may have come in while the file was being read.
++	if (!applying && staged === waiting && install(intact, process.argv.slice(1))) app.quit();
 +}
 +
 +export function armSignedUpdate(): void {
@@ -331,6 +367,51 @@ index 00000000..686e933d
 +		logger,
 +	});
 +}
+diff --git a/fluxer_desktop/src/main/WindowsShortcuts.ts b/fluxer_desktop/src/main/WindowsShortcuts.ts
+index 6c981bbf..4597b035 100644
+--- a/fluxer_desktop/src/main/WindowsShortcuts.ts
++++ b/fluxer_desktop/src/main/WindowsShortcuts.ts
+@@ -4,12 +4,12 @@ import fs from 'node:fs';
+ import {createRequire} from 'node:module';
+ import path from 'node:path';
+ import {
+-	DESKTOP_APP_NAME,
+ 	WINDOWS_APP_USER_MODEL_ID,
+ 	WINDOWS_LEGACY_APP_USER_MODEL_IDS,
+ 	WINDOWS_SHORTCUT_AUTHOR,
+ 	WINDOWS_TOAST_ACTIVATOR_CLSID,
+ } from '@electron/common/DesktopIdentity';
++import {DESKTOP_SHORTCUT_NAME} from '@electron/common/DesktopShortcutName';
+ import {loadOptionalNativeAddon} from '@electron/main/NativeAddon';
+ 
+ const requireModule = createRequire(import.meta.url);
+@@ -52,7 +52,7 @@ function getWindowsShortcutRepairPaths(): WindowsShortcutRepairPaths | null {
+ 	}
+ 	const programsDir = getProgramsDir();
+ 	if (!programsDir) return null;
+-	const shortcutName = `${DESKTOP_APP_NAME}.lnk`;
++	const shortcutName = `${DESKTOP_SHORTCUT_NAME}.lnk`;
+ 	return {
+ 		authorShortcut: path.join(programsDir, WINDOWS_SHORTCUT_AUTHOR, shortcutName),
+ 		currentDir,
+@@ -133,7 +133,7 @@ async function repairWindowsShortcutsAsync(repairPaths: WindowsShortcutRepairPat
+ 	const {createShortcut} = binding;
+ 	const shortcutPaths: Array<string> = [repairPaths.authorShortcut, repairPaths.rootShortcut];
+ 	const desktopDir = process.env.USERPROFILE ? path.join(process.env.USERPROFILE, 'Desktop') : '';
+-	if (desktopDir) shortcutPaths.push(path.join(desktopDir, `${DESKTOP_APP_NAME}.lnk`));
++	if (desktopDir) shortcutPaths.push(path.join(desktopDir, `${DESKTOP_SHORTCUT_NAME}.lnk`));
+ 	if (process.env.APPDATA) {
+ 		const pinnedDir = path.join(
+ 			process.env.APPDATA,
+@@ -143,7 +143,7 @@ async function repairWindowsShortcutsAsync(repairPaths: WindowsShortcutRepairPat
+ 			'User Pinned',
+ 			'TaskBar',
+ 		);
+-		shortcutPaths.push(path.join(pinnedDir, `${DESKTOP_APP_NAME}.lnk`));
++		shortcutPaths.push(path.join(pinnedDir, `${DESKTOP_SHORTCUT_NAME}.lnk`));
+ 	}
+ 	for (const shortcutPath of shortcutPaths) {
+ 		await repairOneShortcut(shortcutPath, repairPaths, createShortcut);
 diff --git a/fluxer_desktop/src/preload/index.ts b/fluxer_desktop/src/preload/index.ts
 index e92c4541..22ddc642 100644
 --- a/fluxer_desktop/src/preload/index.ts

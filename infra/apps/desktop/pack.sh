@@ -10,7 +10,8 @@ version=${2:?用法：pack.sh <win-unpacked 目录> <版本号>}
 
 vpk=${VPK:-/d/env/vpk/vpk.exe}
 id=${PACK_ID:-BabaComDesktop}
-title=${TITLE:-BabaCom}
+# 快捷方式和已装程序列表里的名字，和轻便版的 BabaCom 分开。
+title=${TITLE:-BabaCom 桌面版}
 exe=${EXE:-BabaComDesktop.exe}
 [ -f "$dir/$exe" ] || { echo "$dir 里没有 $exe，别的名字用 EXE 指定" >&2; exit 1; }
 
