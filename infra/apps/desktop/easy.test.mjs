@@ -14,8 +14,13 @@ const added = files.find(f => f.startsWith('a/fluxer_desktop/src/main/LocalAppEa
 const source = added.slice(added.indexOf('\n@@')).split('\n').filter(l => l.startsWith('+')).map(l => l.slice(1)).join('\n') + '\n'
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-easy-'))
 fs.writeFileSync(path.join(dir, 'LocalAppEasy.ts'), source)
-const { BABACOM_SITE: SITE, easyPath, isEasySandboxPage, addEasyScript, handleEasyRequest } =
+fs.writeFileSync(path.join(dir, 'Built.ts'), source)
+process.env.BABACOM_SERVER = 'https://run-time.example' // 运行时的环境变量不许改掉内置地址
+const { BABACOM_SITE: SITE, easyPath, isEasySandboxPage, addEasyScript, handleEasyRequest, serversInPlay, noteServerLookup, forgetServerLookups } =
   await import(pathToFileURL(path.join(dir, 'LocalAppEasy.ts')))
+globalThis.__BABACOM_SERVER__ = 'http://test.localhost:1/' // 编译时填进去的值
+const { BABACOM_SITE: BUILT } = await import(pathToFileURL(path.join(dir, 'Built.ts')))
+delete globalThis.__BABACOM_SERVER__
 fs.rmSync(dir, { recursive: true })
 
 const req = (p, init) => new Request(new URL(p, 'fluxer-app://app/'), init)
@@ -24,13 +29,39 @@ const signal = new AbortController().signal
 function server(answer = () => new Response('ok'), endpoint = SITE + '/api') {
   const sent = []
   const run = request => handleEasyRequest(request, signal, {
-    activeAPIEndpoint: () => endpoint,
+    serversInPlay: () => serversInPlay('test', endpoint, null),
     client: { fetch: async r => { sent.push(r); return answer(r) } },
   })
   return { sent, run }
 }
 
-test('内置的服务器是正式站', () => assert.equal(SITE, 'https://app.beidi.games'))
+test('内置地址只在编译时定：默认正式站，运行时改不了', () => {
+  assert.equal(SITE, 'https://app.beidi.games')
+  assert.equal(BUILT, 'http://test.localhost:1')
+  assert.doesNotMatch(source, /process\.env/)
+})
+
+test('登录页上（还没有账号）：默认服务器是我们的就加载；查过别的服务器就关掉，登录或登出后重新算', async () => {
+  const initial = SITE, scope = 'login'
+  const status = async (active = null, first = initial) =>
+    (await handleEasyRequest(req('/easy/p2p.js'), signal, { serversInPlay: () => serversInPlay(scope, active, first), client: { fetch: async () => new Response('ok') } })).status
+  assert.equal(await status(), 200) // 还没定
+  noteServerLookup(scope, SITE + '/api')
+  assert.equal(await status(), 200)
+  noteServerLookup(scope, 'https://other.example/api')
+  assert.equal(await status(), 404) // 是别的服务器
+  noteServerLookup(scope, SITE + '/api') // 页面记着查过的，不会再问，所以一直关着
+  assert.equal(await status(), 404)
+  assert.equal(await status(SITE + '/api'), 200) // 登录后只看账号在哪
+  assert.equal(await status('https://other.example/api'), 404)
+  noteServerLookup('another window', 'https://other.example/api')
+  forgetServerLookups(scope) // 登录、登出
+  assert.equal(await status(), 200)
+  assert.equal(await status(null, 'https://other.example'), 404) // 用启动参数打开别的服务器
+  assert.equal(await status(null, 'other.example'), 404)
+  assert.equal(await status(null, null), 404)
+  forgetServerLookups('another window')
+})
 
 test('只转发自己的三类路径，别的网址、..、换协议都不认', () => {
   for (const ok of ['/easy/desktop.js', '/api/v1/users/@me', '/media/a/b.png'])
@@ -147,6 +178,6 @@ test('小程序照旧关在沙箱里，碰不到 window.electron：沙箱没放�
   const shell = read('../../fluxer/easy/apps/shell.js')
   assert.deepEqual([...shell.matchAll(/setAttribute\('sandbox', '([^']*)'\)/g)].map(m => m[1]), ['allow-scripts'])
   assert.deepEqual(files.map(f => f.split(' ')[0].slice('a/fluxer_desktop/src/main/'.length)).sort(),
-    ['LocalAppEasy.ts', 'LocalAppProtocol.ts', 'LocalAppRequestHandler.ts'])
+    ['DesktopRuntimeConfigIpc.ts', 'LocalAppEasy.ts', 'LocalAppProtocol.ts', 'LocalAppRequestHandler.ts'])
   assert.doesNotMatch(patch, /nodeIntegration|contextIsolation|webPreferences|preload|webSecurity|bypassCSP/)
 })
