@@ -48,3 +48,6 @@ venv/
 *.tsbuildinfo
 
 *.pcap
+
+# 桌面版的源码副本和编译结果
+infra/apps/desktop/.local/

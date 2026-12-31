@@ -1,0 +1,25 @@
+diff --git a/fluxer_desktop/scripts/build.mjs b/fluxer_desktop/scripts/build.mjs
+index 534a726c..f80e3d98 100644
+--- a/fluxer_desktop/scripts/build.mjs
++++ b/fluxer_desktop/scripts/build.mjs
+@@ -89,6 +89,7 @@ function buildInfoDefines() {
+ 		'process.env.FLUXER_MODULES': JSON.stringify(modulesEnabled ? '1' : ''),
+ 		'process.env.FLUXER_OFFLINE': JSON.stringify(offlineBuild ? '1' : ''),
+ 		'process.env.FLUXER_LAUNCH_COMMAND': JSON.stringify(packageLaunchCommand),
++		'process.env.BABACOM_SERVER': JSON.stringify(process.env.BABACOM_SERVER || ''),
+ 	};
+ }
+ const electronExternals = [
+diff --git a/fluxer_desktop/src/main/DesktopRuntimeDiscovery.ts b/fluxer_desktop/src/main/DesktopRuntimeDiscovery.ts
+index 3035127e..c1fd2a99 100644
+--- a/fluxer_desktop/src/main/DesktopRuntimeDiscovery.ts
++++ b/fluxer_desktop/src/main/DesktopRuntimeDiscovery.ts
+@@ -352,7 +352,7 @@ async function restoreRememberedRuntimePlanAt(
+ }
+ 
+ export function desktopRuntimeInitialInput(): string | null {
+-	return getLaunchInstanceEndpointOverride();
++	return getLaunchInstanceEndpointOverride() ?? (process.env.BABACOM_SERVER || 'https://app.beidi.games');
+ }
+ 
+ async function fetchRuntimePlan(

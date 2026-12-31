@@ -1,0 +1,33 @@
+diff --git a/fluxer_app/src/features/voice/utils/noise_suppression/NoiseSuppressionBackends.ts b/fluxer_app/src/features/voice/utils/noise_suppression/NoiseSuppressionBackends.ts
+index 36f10166..3837103c 100644
+--- a/fluxer_app/src/features/voice/utils/noise_suppression/NoiseSuppressionBackends.ts
++++ b/fluxer_app/src/features/voice/utils/noise_suppression/NoiseSuppressionBackends.ts
+@@ -122,10 +122,12 @@ function getNoiseSuppressionUnsupportedReason(
+ 	return null;
+ }
+ 
++// BabaCom: the strong noise suppression model is not shipped, so it is not offered.
+ export function isNoiseSuppressionBackendSupported(
+ 	backend: VoiceNoiseSuppressionBackend,
+ 	capabilities: NoiseSuppressionRuntimeCapabilities,
+ ): boolean {
++	if (backend === 'deep_filter') return false;
+ 	return getNoiseSuppressionUnsupportedReason(backend, capabilities) === null;
+ }
+ 
+diff --git a/fluxer_desktop/electron-builder.config.cjs b/fluxer_desktop/electron-builder.config.cjs
+index c3024d8e..65643bcd 100644
+--- a/fluxer_desktop/electron-builder.config.cjs
++++ b/fluxer_desktop/electron-builder.config.cjs
+@@ -1729,7 +1729,11 @@ module.exports = {
+ 		...packagedRuntimeArtifactExcludes,
+ 		...bundledDependencyExcludes,
+ 		...platformNativeRuntimeExcludes,
++		'!dist/renderer/assets/fluxer_grammar_*/**',
++		'!dist/renderer/assets/fluxer_deepfilter/**',
++		'!dist/renderer/assets/{fluxer_fonts_tc,fluxer_fonts_jp}/**',
+ 	],
++	electronLanguages: ['en-US', 'zh-CN', 'zh-TW'],
+ 	extraMetadata: {
+ 		main: 'dist/main/index.js',
+ 		name: metadataName,
