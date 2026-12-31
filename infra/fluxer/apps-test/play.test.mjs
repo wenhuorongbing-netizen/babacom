@@ -758,6 +758,9 @@ test('换语音服务器：只有正在这个语音里的人能换，机器人�
   const one = { url: '/api/v1/channels/100000000000000005', as: BOT, why: 'ALICE 换语音服务器' };
   assert.deepEqual(moved, [{ ...one, body: { rtc_region: 'europe' } }, { ...one, body: { rtc_region: null } }]);
   assert.equal(await put('bob', { region: 'europe' }, 'voice/200000000000000001/100000000000000006'), 403, '机器人在那个频道没有权限');
+  at.alice = at.bob;
+  assert.equal(await put('alice'), 403, '走了就不能换，每次都重新问');
+  at.alice = '100000000000000005';
   await again({ SERVER_BOT_TOKEN: 'CHANGE_ME' });
   assert.equal(await put('alice'), 403, '令牌不对，不能说成是他登录过期');
   await again();
