@@ -1,7 +1,7 @@
 # BabaCom：我们自己的 Discord
 
 BabaCom 是给分布在中国大陆和欧洲的一群朋友用的 Discord 式聊天和语音应用：网页或 Windows 应用，朋友用链接注册，自己建社区，用身份组管权限，文字聊天、语音开黑、共享游戏画面。
-本仓库放产品要求、决策、协作规则和服务器部署文件。聊天软件用官方 [Fluxer](https://github.com/fluxerapp/fluxer)，不改源码；我们自己做的几个网页在 `infra/fluxer/easy/`。
+本仓库放产品要求、决策、协作规则和服务器部署文件。聊天软件用官方 [Fluxer](https://github.com/fluxerapp/fluxer)，服务器和网页不改源码；Windows 桌面版从它的源码改几处自己编译，正在做，见 [N22](docs/PRD.md#babacom-桌面版)。我们自己做的几个网页在 `infra/fluxer/easy/`。
 
 ## 从这里读
 
