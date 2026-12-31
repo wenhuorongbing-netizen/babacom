@@ -15,3 +15,4 @@ apps.env
 /easy/windows/*.zip
 /easy/windows/*.exe
 /easy/android/*.apk
+/easy/noise/model/

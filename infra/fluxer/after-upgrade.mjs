@@ -33,7 +33,7 @@ const page = (await get('/app')).body
 for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
 const login = (await get('/login')).body
 say(['id="fluxer-boot-shell"', '#fluxer-boot-shell.fluxer-boot-auth{', `data-auth="'+`].every(s => login.includes(s)), '打开登录页时先显示的占位框还在（custom.css 往里写“正在打开”）')
-for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/download/', '/easy/windows/', '/easy/android/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/call.js', '/easy/region.js', '/easy/sounds/line.js', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/shrink.js', '/easy/noise.js', '/easy/token.js', '/easy/font.js', '/easy/letters.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
+for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/download/', '/easy/windows/', '/easy/android/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/call.js', '/easy/region.js', '/easy/sounds/line.js', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/shrink.js', '/easy/noise.js', '/easy/noise/swap.js', '/easy/noise/worker.js', '/easy/noise/worklet.js', '/easy/noise/stream.js', '/easy/token.js', '/easy/font.js', '/easy/letters.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
@@ -115,6 +115,11 @@ for (const k in faces) {
   for (let i = 0; i < files.length; i += 10) for (const r of await Promise.all(files.slice(i, i + 10).map(f => get(at + f)))) if (r.body.subarray(0, 4).toString() !== 'wOF2') bad++
   say(files.length > 0 && !bad && css.keep, `自己挑的字体 ${k} ${files.length - bad}/${files.length}${css.keep ? '' : '，没让浏览器存着（nginx 里少了 /easy/fonts/ 那一段）'}`)
 }
+// 降噪的模型和运行库不入仓，容易漏传。本机没取过就只看在不在。
+for (const f of ['model.onnx', 'ort.js', 'ort-wasm.js', 'ort.wasm.gz']) {
+  const r = await get('/easy/noise/model/' + f), local = new URL('easy/noise/model/' + f, import.meta.url)
+  say(r.status === 200 && r.body.toString() !== shell && (!fs.existsSync(local) || r.body.equals(fs.readFileSync(local))), `降噪的 ${f} ${r.status} ${(r.body.length / 1e6).toFixed(1)} MB`)
+}
 // 四套风格的插画，一套四张；素色里六款各一张。同样看文件头。
 const art = [...packs.flatMap(k => ['frame', 'plate', 'scene', 'front'].map(part => `${part}-${k}`)), 'plate-contour', 'plate-beam', 'effect-window', 'effect-rain', 'effect-ripple', 'effect-stars'], lostArt = []
 for (const k of art) if ((await get(`/easy/looks/art/${k}.webp`)).body.subarray(8, 12).toString() !== 'WEBP') lostArt.push(k)
@@ -194,6 +199,8 @@ for (const name of ['data-incoming-call', '_mediaEngineFacade', 'getAllVoiceStat
 // noise.js 靠这几个把强力降噪换回默认。名字变了，还没换回来的人就一直是强力降噪
 for (const name of ['fluxer-app-storage', 'VoiceSettings', 'voiceProcessingMode', 'voiceProcessingModeByDeviceLabel', 'noiseSuppressionBackendPrefV1', 'deep_filter']) say(new RegExp(`\\b${name}\\b`).test(js), `撤回降噪用到的 ${name}`)
 say(/"fluxer-app-storage"[^{}]{0,200}"entries"/.test(js), '撤回降噪用到的 entries，Fluxer 存设置的那张表')
+// noise/swap.js 认这个名字才换得上我们的降噪，装好、出错、停下也照它的说法。名字变了就悄悄退回 RNNoise
+for (const [what, ok] of [['名字', js.includes('@sapphi-red/web-noise-suppressor/rnnoise')], ['destroy', /postMessage\(["`]destroy["`]\)/.test(js)], ['ready 和 error', /"ready"===(\w+)\.type\|\|"error"===\1\.type/.test(js)]]) say(ok, `换降噪用到的 RNNoise 的${what}`)
 // Windows 壳通话时替人按这两个默认键
 for (const [what, key] of [['mute', 'm'], ['deafen', 'd']]) say(new RegExp(`action:"voice_toggle_${what}",label:[^{}]*combo:\\{key:"${key}",ctrlOrMeta:!0,shift:!0,`).test(js), `Windows 壳用到的 Ctrl+Shift+${key.toUpperCase()}`)
 for (const name of ['navigator.setAppBadge', 'navigator.clearAppBadge']) say(js.includes(name), `Windows 壳画未读数用到的 ${name}`)
