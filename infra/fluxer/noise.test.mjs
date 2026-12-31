@@ -15,7 +15,10 @@ test('后来按麦克风选过别的方式：默认照样换回来，选的留�
   const old = { ...ours, voiceProcessingModeByDeviceLabel: { 麦克风: 'studio' } }
   assert.deepEqual(JSON.parse(undo(JSON.stringify(old))), { ...old, voiceProcessingMode: 'voice', noiseSuppressionBackendPrefV1: null })
 })
-test('自己选了“自定义”的人：不动', () => { assert.equal(undo(JSON.stringify({ ...ours, voiceProcessingModeByDeviceLabel: { 麦克风: 'custom' } })), null) })
+test('给一支麦克风选了“自定义”：那支照旧，别的麦克风换回默认', () => {
+  const old = { ...ours, voiceProcessingModeByDeviceLabel: { 麦克风: 'custom' } }
+  assert.deepEqual(JSON.parse(undo(JSON.stringify(old))), { ...old, voiceProcessingMode: 'voice' })
+})
 test('不是我们改的：不动', () => {
   for (const old of [{}, { voiceProcessingMode: 'studio' }, { ...ours, noiseSuppressionBackendPrefV1: 'rnnoise' }, { ...ours, voiceProcessingMode: 'voice' }]) assert.equal(undo(JSON.stringify(old)), null)
 })
