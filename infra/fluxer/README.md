@@ -13,7 +13,7 @@
 | `fluxer.env.example`、`turnserver.conf.example`、`login.env.example` | 配置模板；真文件只在服务器上，权限 600 |
 | `nginx.conf.example` | 服务器共用的 nginx 里，属于我们的那一段 |
 | `easy/`、`easy.conf`、`looks-server.js` | 我们的网页，它们的 nginx 设置，“打扮”的读和存。`easy/` 里的文件谁都能下载 |
-| `fonts.mjs` | 下载大家能挑的[界面字体](docs/looks.md#字体图标和铃声)，放进 `easy/fonts/` |
+| `fonts.mjs` | 下载大家能挑的[界面和名字的字体](docs/looks.md#字体图标和铃声)，放进 `easy/fonts/` |
 | `apps-server.js`、`apps-pack.mjs`；`login.conf`、`login-server.js` | 小程序的中继和打包；Discord 登录服务 |
 | `check.sh`、`backup-offsite.sh`、`backup-apps.sh`、`fluxer-*.service`、`fluxer-*.timer` | 每小时[检查](#检查)，每天[备份](#备份和恢复)，和它们的[定时任务](#装定时任务) |
 | `after-upgrade.mjs` | 上线或升级后在自己电脑上查一遍 |
@@ -43,7 +43,7 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `1
 | 社区数量 | 多个社区 | 每个人都能建自己的社区 |
 | 注册 | Closed，保留 Admin registration URLs | 防垃圾账号。没有链接就不能注册，[Discord 登录](docs/login.md)也不会建账号 |
 | `max_attachment_file_size` | `52428800`（50 MiB） | 默认 500 MiB；上传要经过服务器，太大会占满带宽，也会很快用完 R2 每月 10 GB 的免费额度 |
-| `feature_higher_video_quality` | 关 | 关掉后共享最高 720p、30 帧；开着时 9 人观看可能占满带宽 |
+| `feature_higher_video_quality` | 关 | 关掉后共享最高 720p、30 帧；开着时 9 人观看可能占满首尔的带宽。欧洲那台由 `easy/region.js` 在网页里放开，见[换语音服务器](docs/voice.md#通话时换服务器) |
 | `max_screen_share_bitrate` | `1500000`（1.5 Mbps） | 服务器上传只有约 20–30 Mbps，9 人看一路已经占掉大半。本机模拟能到 720p、约 28 帧，真实游戏里的字还没人看过，看不清就调回 `2000000` |
 | 直连（Peer-to-Peer Voice） | 打开，rollout 10000，最多 2 人 | 两个人的私信通话不占服务器带宽。双方会看到对方的 IP。直连不走 coturn，连不通时网页版自动改走服务器，官方 Windows 应用要手动点“更多选项”里的“切换到标准通话”。社区语音频道不要用，第 3 个人进不来 |
 | 附件保留（Media Expiry） | 最短、最长都填 `90` 天，两个续期项都填 `1` 天 | [PRD](../../docs/PRD.md) 的要求。官方默认小文件留 3 年，而且快到期时有人看就再留 30 天 |
@@ -89,7 +89,7 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `1
 
 1. 先照[退掉一次更新](#退掉一次更新)备份，留一份旧文件。
 2. 新机器，或者第一次装打扮和小程序，先建两个目录：`install -d -m 700 -o 101 -g 101 looks apps-data`。它们要归 101（容器里的用户），否则谁都存不了。
-3. 没取过 A Dark Room 的游戏文件，先[取一次](docs/apps.md#a-dark-room)。没取过界面字体，先执行 `node fonts.mjs`，不然挑哪款都说没取到。Windows 壳的 zip 和安装程序[照它的说明](../apps/windows/README.md#发新版)放好。
+3. 没取过 A Dark Room 的游戏文件，先[取一次](docs/apps.md#a-dark-room)。没取过字体，或者 `fonts.mjs` 里加了新的，先执行 `node fonts.mjs`，再把 `easy/fonts/` 里新的文件夹传上去，不然挑哪款都说没取到。Windows 壳的 zip 和安装程序[照它的说明](../apps/windows/README.md#发新版)放好。
 4. 按顺序传，改了什么传什么：
 
    | 改了 | 传完做什么 |
@@ -221,7 +221,7 @@ systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps 
 
 3. 改 IP：`fluxer.env` 的 `FLUXER_LIVEKIT_NODE_IP`，`turnserver.conf` 的 `listening-ip`、`relay-ip`、`external-ip`、`allowed-peer-ip`。新机器的 Docker 网关不是 `172.18.0.1` 时，`compose.override.yaml` 和 nginx 里也要改。
 4. 把 `app.beidi.games` 和 `rtc.beidi.games` 的 DNS 指到新机器，申请两张证书，照 `nginx.conf.example` 配好 nginx。解出来的 `nginx.conf` 是整台旧服务器的，只抄 `app`、`rtc` 两段和它们用到的三个 `map`：`$babacom_alpha_connection`、`$fluxer_encoding`、`$fluxer_etag`。少一个，nginx 起不来。把 `restart-coturn-on-renew.sh` 装到 `/etc/letsencrypt/renewal-hooks/deploy/`。
-5. 把界面字体传回去：在仓库的 `infra/fluxer` 里执行 `node fonts.mjs`，把 `easy/fonts/` 传到新机器。再恢复：`docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < fluxer.tar.zst`。没有搬来 `apps-data/` 就照[上线](#上线)第 2 步建空的。最后 `up -d`。
+5. 把字体传回去：在仓库的 `infra/fluxer` 里执行 `node fonts.mjs`，把 `easy/fonts/` 传到新机器。再恢复：`docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < fluxer.tar.zst`。没有搬来 `apps-data/` 就照[上线](#上线)第 2 步建空的。最后 `up -d`。
 6. 备份不含搜索索引：在管理后台打开 Search Index，点 Reindex everything，否则搜不到旧消息。
 7. 用自己的账号登录，看一条旧消息和一张旧图片，再发一条新消息。都行才算恢复成功。
 8. 删掉解密出来的文件，再[装定时任务](#装定时任务)和[位置数据](docs/voice.md#位置数据)。
