@@ -10,7 +10,7 @@
 |---|---|
 | `compose.yaml`（不入仓） | [官方发布页](https://github.com/fluxerapp/fluxer/releases)下载的原文件，版本号就在里面 |
 | `compose.override.yaml` | 我们和官方不同的设置，另加四个容器：`coturn`（通话连不通时用的中继）、`easy`、`apps`、`login` |
-| `fluxer.env.example`、`turnserver.conf.example`、`login.env.example` | 配置模板；真文件只在服务器上，权限 600 |
+| `fluxer.env.example`、`turnserver.conf.example`、`login.env.example`、`apps.env.example` | 配置模板；真文件只在服务器上，权限 600 |
 | `nginx.conf.example` | 服务器共用的 nginx 里，属于我们的那一段 |
 | `easy/`、`easy.conf`、`looks-server.js` | 我们的网页，它们的 nginx 设置，“打扮”的读和存。`easy/` 里的文件谁都能下载 |
 | `fonts.mjs` | 下载大家能挑的[界面和名字的字体](docs/looks.md#字体图标和铃声)，放进 `easy/fonts/` |
@@ -96,7 +96,7 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `1
    |---|---|
    | `apps-server.js` | 重启 `apps`。先换它再换网页：新网页配旧中继开不了房间 |
    | `login.conf`、`login-server.js` | 重启 `login` |
-   | `compose.override.yaml`、`fluxer.env`、`login.env` | `up -d`。compose 那份先和服务器上的比一遍，服务器上多出来的行要留着 |
+   | `compose.override.yaml`、`fluxer.env`、`login.env`、`apps.env` | `up -d`。compose 那份先和服务器上的比一遍，服务器上多出来的行要留着 |
    | `turnserver.conf` | 强制重建 `coturn` |
    | `easy/` 的其他文件 | 不用重启 |
    | `easy.conf`、`looks-server.js`、`looks/looks.js`、`looks/sets/` 里的 `.js` | 重启 `easy` |
