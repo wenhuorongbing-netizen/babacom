@@ -10,6 +10,7 @@ compose.yaml
 /easy/apps/adarkroom/game/
 /easy/fonts/
 login.env
+apps.env
 .local/
 /easy/windows/*.zip
 /easy/windows/*.exe

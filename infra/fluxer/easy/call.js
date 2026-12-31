@@ -1,4 +1,4 @@
-// 通话时的两个按钮：“音效”和换语音服务器。电脑上在左下角通话面板里，手机上在通话画面底部。
+// 通话时的两个按钮：“音效”和换语音服务器。电脑上在左下角通话面板里，换服务器挨着降噪；手机上都在通话画面底部。
 // 音效点开，电脑上是一个小窗，开着就能一直按，手机上是整页，里面就是 sounds/ 那个网页。换服务器的菜单在 region.js。
 // p2p.js 加载它。它没加载，或者 Fluxer 改了通话面板，音效板照常从设置里进。
 import { h } from './apps/shell.js'
@@ -36,11 +36,11 @@ function button(icon, words, onclick) {
   return b
 }
 const name = (b, now) => {
-  b.lastChild.data = now || '服务器'
+  if (b.lastChild.data) b.lastChild.data = now || '服务器' // 电脑上只有图标，没有字
   b.ariaLabel = b.title = `换语音服务器${now && '，现在是' + now}`
 }
-function server() {
-  const b = button(GLOBE, '服务器', () => region.open(b))
+function server(words) {
+  const b = button(GLOBE, words, () => region.open(b))
   b.id = 'bb-server'
   name(b, region.place())
   return b
@@ -55,19 +55,25 @@ function put() {
   const panel = $(STATUS + 'voice-connection-container'), bar = !panel && $('voice.compact-voice-call-view.compact-voice-call-view-inner.control-bar-section')
   if (dock && !panel) shut() // 挂断了
   const media = panel && $(STATUS + 'media-section', panel), at = media ? panel : !$('app.user-area.user-area-inner.control-button.settings-click') && bar
+  const beside = panel && $(STATUS + 'controls', panel) // 降噪和挂断那一小排
+  if (media && beside && !beside.querySelector('#bb-server')) {
+    const b = server('')
+    b.className = $('voice.voice-connection-status.audio-processing-button.control-button.click', beside)?.classList[0] ?? ''
+    beside.prepend(b)
+  }
   if (!at || at.querySelector('#bb-call')) return
   const row = h('div', { id: 'bb-call' })
   if (media) {
     // 照着“开摄像头”那一行，外观就一直和 Fluxer 一样
-    const b = button(HORN, '音效', () => open(b)), s = server()
+    const b = button(HORN, '音效', () => open(b))
     row.className = media.className
-    b.className = s.className = media.querySelector('button').className
+    b.className = media.querySelector('button').className
     b.ariaExpanded = !!dock
-    row.append(b, s)
+    row.append(b)
     media.after(row)
   } else {
     row.className = 'bb-over'
-    row.append(button(HORN, '音效', () => onPhone('sounds', '')), server())
+    row.append(button(HORN, '音效', () => onPhone('sounds', '')), server('服务器'))
     at.prepend(row)
   }
 }

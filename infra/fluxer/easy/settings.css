@@ -14,8 +14,8 @@
 @media (max-width: 640px) { .bb-name { width: 100%; min-height: 44px; } }
 /* 通话时的“音效”和换服务器，见 call.js。下面第一行是手机上的 */
 .bb-over { display: flex; gap: 8px; position: absolute; bottom: 100%; left: 50%; translate: -50%; }
-#bb-call button { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600; }
-#bb-call svg { width: 18px; height: 18px; }
+#bb-call button { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 600; }
+:is(#bb-call, #bb-server) svg { width: 18px; height: 18px; }
 .bb-over button { white-space: nowrap; height: 44px; padding: 0 20px; border: 1px solid #2B2D33; border-radius: 22px; background: #17181D; color: #F3F4F6; }
 #bb-dock { position: fixed; z-index: 100; display: flex; flex-direction: column; overflow: hidden; border: 1px solid #2B2D33; border-radius: 12px; background: #101114; color: #F3F4F6; box-shadow: 0 12px 32px rgb(0 0 0 / .5); }
 #bb-dock .bb-head { height: 48px; }

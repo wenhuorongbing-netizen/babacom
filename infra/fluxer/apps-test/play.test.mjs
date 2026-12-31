@@ -19,11 +19,17 @@ const listen = s => new Promise(ok => s.listen(0, '127.0.0.1', () => ok(s.addres
 const until = async (ok, what, ms = 15e3) => { for (const end = Date.now() + ms; !ok();) { if (Date.now() > end) assert.fail('等不到：' + what); await new Promise(r => setTimeout(r, 2)); } };
 
 let asked = 0, sick = false;
+const BOT = 'Bot bot-token', moved = [], at = { alice: '100000000000000005', bob: '100000000000000006' }; // 换语音服务器：机器人收到的，和谁在哪个语音里
 const fluxer = http.createServer((req, res) => {
   asked++;
   if (sick) return res.destroy();
   const who = people[req.headers.authorization], say = (status, body = {}) => { res.writeHead(status); res.end(JSON.stringify(body)); };
+  if (req.method === 'PATCH') {
+    let text = '';
+    return req.on('data', d => { text += d; }).on('end', () => { moved.push({ url: req.url, as: req.headers.authorization, body: JSON.parse(text), why: decodeURIComponent(req.headers['x-audit-log-reason']) }); say(req.headers.authorization !== BOT ? 401 : req.url.endsWith('06') ? 403 : 200); });
+  }
   if (!who) return say(401);
+  if (req.url === '/api/v1/guilds/200000000000000001/voice-states/@me') return at[who] ? say(200, { channel_id: at[who] }) : say(404);
   if (req.url === '/api/v1/users/@me') return say(200, { id: '9000' + who, username: who, global_name: who.toUpperCase() });
   if (who === 'dave') return say(403);
   say(req.url.endsWith('02') && who !== 'alice' ? 404 : 200);
@@ -732,5 +738,27 @@ test('收得慢的人连接到期，别人接着走，中继不退出', async ()
   for (let n = 0; n < 3; n++) { assert.equal(await step(n), 200); await new Promise(r => setTimeout(r, 50)); }
   assert.equal(relay.exitCode, null);
   slow.destroy();
+  await again();
+});
+test('换语音服务器：只有正在这个语音里的人能换，机器人只改这一项', async () => {
+  const V = 'voice/200000000000000001/100000000000000005', put = (who, body = { region: 'europe' }, to = V) => call(to, 'token-of-' + who, 'PUT', body).then(r => r.status);
+  assert.equal(await put('alice'), 403, '没填令牌');
+  await again({ SERVER_BOT_TOKEN: 'bot-token' });
+  assert.equal(await put('bob'), 403, '在别的语音里');
+  assert.equal(await put('carol'), 403, '不在语音里');
+  assert.equal(await put('nobody'), 401);
+  assert.equal(await put('alice', { region: 'europe' }, 'voice/200000000000000002/100000000000000005'), 403, '社区对不上');
+  for (const body of [{}, { region: '' }, { region: 5 }, { region: '../x' }, { name: '改名' }]) assert.equal(await put('alice', body), 400);
+  assert.equal(await put('alice', { region: 'europe', name: 'x'.repeat(300) }), 413);
+  assert.equal((await call(V)).status, 405);
+  assert.equal((await call(V, 'token-of-alice', 'DELETE')).status, 405);
+  assert.deepEqual(moved, []);
+  assert.equal(await put('alice', { region: 'europe', name: '改名' }), 204);
+  assert.equal(await put('alice', { region: null }), 204);
+  const one = { url: '/api/v1/channels/100000000000000005', as: BOT, why: 'ALICE 换语音服务器' };
+  assert.deepEqual(moved, [{ ...one, body: { rtc_region: 'europe' } }, { ...one, body: { rtc_region: null } }]);
+  assert.equal(await put('bob', { region: 'europe' }, 'voice/200000000000000001/100000000000000006'), 403, '机器人在那个频道没有权限');
+  await again({ SERVER_BOT_TOKEN: 'CHANGE_ME' });
+  assert.equal(await put('alice'), 403, '令牌不对，不能说成是他登录过期');
   await again();
 });
