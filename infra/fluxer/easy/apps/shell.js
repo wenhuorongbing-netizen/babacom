@@ -86,7 +86,7 @@ export async function open(app, setup, room, opener = false) { // opener：这�
   const stage = h('main'), say = h('p', { id: 'say', hidden: true, role: 'alert' });
   root.append(h('header', {}, title, net, h('slot', { name: 'call' }), crowd, side, button('close', '关掉', close)), stage, say); // 老人版把正在通话的那一条放进 slot。断网的话写在标题栏里，棋盘不能挪，不然会点错格子
   host.className = big ? 'big' : '';
-  if (globalThis.bbSite) host.style.top = 'var(--native-titlebar-height)'; // 桌面版顶上是它自己的标题栏，盖在所有东西上面
+  if (globalThis.bbSite) host.style.top = 'var(--native-titlebar-height, 0px)'; // 桌面版顶上是它自己的标题栏，盖在所有东西上面
   for (const e of ['keydown', 'keyup', 'keypress', 'paste']) host.addEventListener(e, x => x.stopPropagation()); // 别让 Fluxer 当成在打字
   const cut = new AbortController(); // 关掉就不接着下了
   let end, pulse, slow = 0, closed = false, missed = 0, asked, since, reopen = false;
@@ -126,7 +126,7 @@ export async function open(app, setup, room, opener = false) { // opener：这�
   let hush;
   function tell(words, stay, status) { // 占满了的，给一个去删房间的链接，另开一页，这里不断
     clearTimeout(hush);
-    say.replaceChildren(words, ...status === 402 ? ['　', h('a', { href: HERE + '#rooms', target: '_blank' }, '去腾地方')] : []);
+    say.replaceChildren(words, ...status === 402 ? ['　', h('a', { href: (globalThis.bbSite || '') + HERE + '#rooms', target: '_blank' }, '去腾地方')] : []);
     say.hidden = !words;
     if (!stay) hush = setTimeout(() => { say.hidden = true; }, status === 402 ? 20e3 : 6000);
   }

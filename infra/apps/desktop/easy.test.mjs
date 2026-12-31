@@ -97,6 +97,35 @@ test('服务器连不上或一直不回话时给 502，不一直挂着', async t
   assert.equal((await wait).status, 502)
 })
 
+test('带正文的请求不掐时间：慢网上传超过 8 秒照样成功', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const method of ['POST', 'PUT', 'PATCH']) {
+    let done
+    const slow = server(r => new Promise((yes, no) => { done = yes; r.signal.addEventListener('abort', () => no(new Error('aborted'))) }))
+    const wait = slow.run(req('/easy/sounds/upload', { method, body: 'x' }))
+    t.mock.timers.tick(60_000)
+    assert.equal(slow.sent[0].signal.aborted, false, method)
+    done(new Response('ok'))
+    assert.equal((await wait).status, 200, method)
+  }
+})
+
+test('不是 /easy/ 的回应打开也跑不了脚本，SVG 和 XHTML 也一样', async () => {
+  for (const type of ['image/svg+xml', 'application/xhtml+xml', 'text/html', 'application/xml', 'image/png']) {
+    const s = server(() => new Response('<svg/>', { headers: { 'Content-Type': type, 'Content-Security-Policy': 'default-src *' } }))
+    for (const p of ['/media/a', '/api/v1/a'])
+      assert.equal((await s.run(req(p))).headers.get('content-security-policy'), "sandbox; default-src 'none'", `${type} ${p}`)
+    assert.equal((await s.run(req('/easy/a'))).headers.get('content-security-policy'), "frame-ancestors 'self'", type)
+  }
+})
+
+test('脚本加在 <head> 里，不会认错成 <header>', async () => {
+  const page = async html => (await server(() => new Response(html, { headers: { 'Content-Type': 'text/html' } })).run(req('/easy/x/'))).text()
+  assert.equal(await page('<header>a</header>'), '<header>a</header>')
+  for (const html of ['<header></header><head></head>', '<head lang="zh"></head><header></header>', '<HEAD\n></HEAD>'])
+    assert.match(await page(html), /<head(\s[^>]*)?><meta name="bb-site"/i, html)
+})
+
 test('首页只加启动脚本，它是本地给的，不联网', async () => {
   const index = new Response('<html><head></head></html>', { headers: { 'Content-Security-Policy': 'x' } })
   assert.match(await (await addEasyScript(req('/'), index)).text(), /src="\/easy\/desktop-boot\.js"/)

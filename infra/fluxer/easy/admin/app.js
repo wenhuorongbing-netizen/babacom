@@ -594,7 +594,7 @@ async function server() {
     ...list('接口密钥', keys, k => row(k.name || '没写名字', small(facts(when(k.created_at) + ' 建的', k.last_used_at && `${when(k.last_used_at)} 用过`), true), change('撤掉', '用这个密钥的程序马上连不上了。', '撤掉了', () => admin('DELETE', '/api-keys/' + (k.key_id || k.id))))),
     h('h2', {}, '更多'),
     row('重启、备份、升级', '要登录服务器才能做，网页上没有这个权限，免得账号被盗连服务器一起丢。'),
-    row('官方管理后台', '存储、登录方式这些不常用的设置都在那边，也只有你能进。', h('a', { className: 'link', href: '/admin', target: '_blank', rel: 'noopener' }, '打开')),
+    row('官方管理后台', '存储、登录方式这些不常用的设置都在那边，也只有你能进。', h('a', { className: 'link', href: (globalThis.bbSite || '') + '/admin', target: '_blank', rel: 'noopener' }, '打开')),
   ];
 }
 function notices(notice) {

@@ -1,9 +1,9 @@
 diff --git a/fluxer_desktop/src/main/LocalAppEasy.ts b/fluxer_desktop/src/main/LocalAppEasy.ts
 new file mode 100644
-index 00000000..b63f3940
+index 00000000..5db48bfe
 --- /dev/null
 +++ b/fluxer_desktop/src/main/LocalAppEasy.ts
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,222 @@
 +// SPDX-License-Identifier: AGPL-3.0-or-later
 +
 +// BabaCom's own features live on our server under /easy/ and call the API with plain paths. The local app has
@@ -177,9 +177,11 @@ index 00000000..b63f3940
 +	if (!readsOnly) {
 +		headers.set('Origin', siteOrigin);
 +	}
-+	// Only the wait for the answer to begin is limited: game rooms stream for minutes after that.
++	// Our own deadline is for reads only, and only until the answer begins. A request with a body may take long to
++	// send on a slow line; the page sets its own limit. The app's client still ends every request, a game room's
++	// stream included, after five minutes, and the room then connects again.
 +	const deadline = new AbortController();
-+	const timer = setTimeout(() => deadline.abort(), HEADERS_DEADLINE_MS);
++	const timer = readsOnly ? setTimeout(() => deadline.abort(), HEADERS_DEADLINE_MS) : undefined;
 +	const length = Number(request.headers.get('Content-Length'));
 +	let upstream: Response;
 +	try {
@@ -209,16 +211,19 @@ index 00000000..b63f3940
 +		return refused();
 +	}
 +	out.set('X-Content-Type-Options', 'nosniff');
-+	const html = (out.get('Content-Type') ?? '').includes('text/html');
-+	// Only our own pages may be shown as pages, and only inside the app.
++	// Only our own pages may run as pages, and only inside the app. Anything else, SVG and XHTML included, is inert.
 +	out.set(
 +		'Content-Security-Policy',
-+		html && !path.startsWith('/easy/') ? "sandbox; default-src 'none'" : "frame-ancestors 'self'",
++		path.startsWith('/easy/') ? "frame-ancestors 'self'" : "sandbox; default-src 'none'",
 +	);
++	const html = (out.get('Content-Type') ?? '').includes('text/html');
 +	if (!html || request.method !== 'GET' || upstream.status !== 200 || BARE_PAGES.has(path)) {
 +		return new Response(upstream.body, {status: upstream.status, headers: out});
 +	}
-+	const page = (await upstream.text()).replace(/<head[^>]*>/iu, (head) => head + easyTags(site, SCRIPT_PATH, ''));
++	const page = (await upstream.text()).replace(
++		/<head(?=[\s>])[^>]*>/iu,
++		(head) => head + easyTags(site, SCRIPT_PATH, ''),
++	);
 +	return new Response(page, {status: 200, headers: out});
 +}
 diff --git a/fluxer_desktop/src/main/LocalAppProtocol.ts b/fluxer_desktop/src/main/LocalAppProtocol.ts
