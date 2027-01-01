@@ -66,11 +66,18 @@ for name in coturn easy apps login; do
     else warn "$name 容器没有运行：${state:-查不到}"; fi
 done
 
-# 2. 网址
-for url in https://app.beidi.games/_health https://app.beidi.games/api/v1/_health; do
-    code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 15 --retry 2 --retry-delay 5 --retry-all-errors "$url")
+# 2. 网址：网站、接口、首尔的语音、小程序的中继、斯德哥尔摩的语音。一起查，全断了也不会拖过 systemd 的 5 分钟。
+# 语音只看得出程序在不在，看不出 UDP 通不通。
+out=$(
+    for url in https://app.beidi.games/_health https://app.beidi.games/api/v1/_health https://app.beidi.games/livekit/ \
+        https://app.beidi.games/easy/play/ https://voice-eu.beidi.games/; do
+        printf '%s %s\n' "$url" "$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 15 --retry 2 --retry-delay 5 --retry-all-errors "$url")" &
+    done
+    wait
+)
+while read -r url code; do
     if [ "$code" = 200 ]; then ok "$url 返回 200"; else warn "$url 没有返回 200：${code:-无结果}"; fi
-done
+done < <(sort <<<"$out")
 
 # 3. 硬盘
 mb=$(df -Pm / | awk 'NR == 2 { print $4 }')
@@ -133,10 +140,15 @@ elif [ "$hour" -gt "$MAX_SIGNUPS_HOUR" ] || [ "$day" -gt "$MAX_SIGNUPS_DAY" ]; t
     warn "注册太多：1 小时 ${hour} 个（上限 ${MAX_SIGNUPS_HOUR}），24 小时 ${day} 个（上限 ${MAX_SIGNUPS_DAY}）"
 else ok "新注册：1 小时 ${hour} 个，24 小时 ${day} 个"; fi
 
-# 7. 证书
+# 7. 证书。中继的看文件，网站和斯德哥尔摩的看网上正在用的那张：续了期但没重新载入，也能发现。
 if [ ! -r "$CERT_FILE" ]; then warn "读不到通话中继的证书"
 elif openssl x509 -checkend $((MIN_CERT_DAYS * 86400)) -noout -in "$CERT_FILE" >/dev/null 2>&1; then ok "通话中继的证书 ${MIN_CERT_DAYS} 天内不会到期"
 else warn "通话中继的证书 ${MIN_CERT_DAYS} 天内到期，或文件损坏"; fi
+for host in app.beidi.games voice-eu.beidi.games; do
+    if timeout 20 openssl s_client -connect "$host:443" -servername "$host" </dev/null 2>/dev/null |
+        openssl x509 -checkend $((MIN_CERT_DAYS * 86400)) -noout >/dev/null 2>&1; then ok "$host 的证书 ${MIN_CERT_DAYS} 天内不会到期"
+    else warn "$host 的证书 ${MIN_CERT_DAYS} 天内到期，或连不上"; fi
+done
 
 [ "$failed" -eq 0 ] && result=ok
 exit "$failed"

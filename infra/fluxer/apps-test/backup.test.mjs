@@ -79,11 +79,11 @@ const fakes = {
   curl: `case "$*" in *"-K -"*) cat > /dev/null ;; esac # 像真的一样先读完密钥，不然写的那头有时会断
   for last; do :; done; name=r2/\${last##*/}
   case "$*" in
-    *_health) printf 200 ;;
+    *http_code*) if grep -qxF "$last" state/down 2>/dev/null; then printf 502; else printf 200; fi ;;
     *" -T "*) while [ "$1" != -T ]; do shift; done; cat "$2" > "$name" ;;
     *) echo "Content-Length: $(($(wc -c < "$name") + \${SHORT:-0}))" ;;
   esac`,
-  systemctl: '[ "$1" = is-active ]', openssl: 'exit 0', free: 'echo Mem: 0 0 0 0 0 9999',
+  systemctl: '[ "$1" = is-active ]', openssl: 'case "$*" in s_client*) echo "$3" ;; *-in*) ;; *) ! grep -qxF "$(cat)" state/expired 2>/dev/null ;; esac', free: 'echo Mem: 0 0 0 0 0 9999',
 };
 function server(name, containers) {
   const dir = path.join(box, name), put = (f, text = f) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text); };
@@ -143,6 +143,17 @@ test('每小时的检查：容器停了、整个没了、小程序备份太旧�
     if (c === 'login') { s.put('login.env', 'FLUXER_SSO_ENABLED=false\n'); check(); s.rm('login.env'); check(); }
     s.put(`state/fluxer-trial-${c}-1`, 'running');
   }
+  // 网址打不开、证书快到期，说得出是哪一个
+  for (const url of ['https://app.beidi.games/api/v1/_health', 'https://app.beidi.games/easy/play/', 'https://app.beidi.games/livekit/', 'https://voice-eu.beidi.games/']) {
+    s.put('state/down', url + '\n');
+    check(url + ' 没有返回 200：502');
+  }
+  s.rm('state/down');
+  for (const host of ['app.beidi.games', 'voice-eu.beidi.games']) {
+    s.put('state/expired', host + ':443\n');
+    check(host + ' 的证书 14 天内到期，或连不上');
+  }
+  s.rm('state/expired');
   s.old(pack, 30);
   check('最新的小程序备份是 30 小时前的，超过 26 小时');
   s.put(pack, '');
