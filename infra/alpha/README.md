@@ -15,7 +15,7 @@
 
 注册是开放的（2026-12-18 Jack）：任何人填用户名和密码就能注册，不要邀请码，不收集邮箱或手机号。注册后自动进入「BabaCom」空间和它的「大厅」「语音」两个频道。
 
-边界（Jack 2026-12-05）：主机上还跑录播、试玩、机器人、Maowo、Mumble 和 beidi.games 原有的 nginx 块，以及旧的 `/opt/babacom-matrix-rtc-e*` 目录（录播 worker 仍在用 e1 里的 node），都不要动。仓库里只放 `*.example`，真实密钥只放在服务器上 root 专属目录。
+边界（Jack 2026-12-05）：主机上还有别的项目和它们的 nginx 块，以及旧的 `/opt/babacom-matrix-rtc-e*` 目录（别的项目仍在用 e1 里的 node），都不要动。仓库里只放 `*.example`，真实密钥只放在服务器上 root 专属目录。
 
 运维目标（来源 `docs/02-platform-nfr.md` §3.5，见[归档标签](https://github.com/wenhuorongbing-netizen/babacom/tree/archive/2026-12-docs/docs/02-platform-nfr.md)）：
 - 备用 IP 和备用域名常备，IP 被封后疏通可能要几周，预案要在出事前就有。
