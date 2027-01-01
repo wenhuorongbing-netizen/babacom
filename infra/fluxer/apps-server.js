@@ -301,7 +301,11 @@ function tick(r) {
 // ---------- 存档：每人每个小程序一份 ----------
 // 读出来的是文件里的原文，不拆开：满是小对象的 512 KB，拆开要占几十倍内存，新旧两份一起拆，整个中继就没了
 function load(app, me) {
-  try { return fs.readFileSync(path.join(SAVES, `${app}~${me.id}`), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; return '{"version":0,"data":null,"at":0}'; }
+  const name = `${app}~${me.id}`;
+  let text;
+  try { text = fs.readFileSync(path.join(SAVES, name), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; return '{"version":0,"data":null,"at":0}'; }
+  if (!/^\{"version":\d+,/.test(text) || !text.endsWith('}')) throw new Error('存档坏了：' + name);
+  return text;
 }
 function save(app, me, { version, data }) {
   const old = +load(app, me).match(/^\{"version":(\d+),/)[1], file = path.join(SAVES, `${app}~${me.id}`);
