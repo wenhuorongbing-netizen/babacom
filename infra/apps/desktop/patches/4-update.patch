@@ -25,7 +25,7 @@ index 00000000..a674a734
 +
 +export const SIGNED_UPDATE_URL = 'https://app.beidi.games/easy/desktop/';
 +// Base64 of X||Y (ECDSA P-256) of the signing key "BabaCom Desktop". Empty turns updating off.
-+export const SIGNED_UPDATE_PUBLIC_KEY: string = '';
++export const SIGNED_UPDATE_PUBLIC_KEY: string = 'oHFu45oJK78ZRK8idrOqaCMGLdJDRyAaOuzkUoSgxONun21DQ34miMoMvtQthFc48KiJjXmrtQ03vZNuWJdIrw==';
 +// A build made for a test server must not pull the real site's package.
 +export const SIGNED_UPDATE_ENABLED =
 +	IS_OFFLINE_BUILD &&

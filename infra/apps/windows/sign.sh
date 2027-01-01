@@ -4,7 +4,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 easy=$here/../../fluxer/easy
-lib=${SIGN_LIB:-/d/【指挥中心】/项目/签名库}/签名.ps1
+lib=${SIGN_LIB:-/d/【指挥中心】/keys/签名库}/签名.ps1
 [ -f "$lib" ] || { echo "没找到签名库 $lib，放在别处就用 SIGN_LIB 指过去" >&2; exit 1; }
 { read -r version; read -r page; read -r sha; read -r bytes; read -r _; read -r setup; read -r size; } < "$easy/windows.txt"
 signed=$(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(cygpath -w "$lib")" 签 "BabaCom Windows" "$version" "$(cygpath -w "$easy/windows/BabaCom.zip")" | tr -d '\r')
