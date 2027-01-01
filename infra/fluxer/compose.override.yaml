@@ -34,7 +34,9 @@ services:
     command: ["-c", "/etc/coturn/turnserver.conf"]
     volumes:
       - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
-      - /etc/letsencrypt:/etc/letsencrypt:ro
+      # 只给它自己那张证书，别的网站的私钥它看不到。live 里是指向 archive 的链接，所以两个都要
+      - /etc/letsencrypt/live/rtc.beidi.games:/etc/letsencrypt/live/rtc.beidi.games:ro
+      - /etc/letsencrypt/archive/rtc.beidi.games:/etc/letsencrypt/archive/rtc.beidi.games:ro
 
   # 我们自己的网页。除了“打扮”的读和存（looks-server.js），都是静态文件。
   easy:
