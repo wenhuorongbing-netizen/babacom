@@ -49,7 +49,7 @@
 ## 加和删
 
 - **加一套**：照 `looks/sets/` 里的样子写一个文件，四张插画放进 `looks/art/`，在 `looks.js` 的 `packs` 里加名字。
-- **加一款素色**：在 `looks.js` 里加数据。用画的，图放进 `looks/art/`，`after-upgrade.mjs` 的插画清单里加一项，漏了测试不会报。头像框跟着音量动的画法在 `style/voice.js`。
+- **加一款素色**：在 `looks.js` 里加数据。用画的，图放进 `looks/art/`。漏传了，`after-upgrade.mjs` 会报。头像框跟着音量动的画法在 `style/voice.js`。
 
 然后执行 `node --test looks.test.mjs`，按它报的错补上别处。删就是反过来做，已经选了它的人等于没选。
 

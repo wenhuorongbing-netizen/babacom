@@ -52,4 +52,4 @@
 8. **历史归档，不悄悄删。** 过期文档先打 git 标签，再从 `main` 删除，并在 DECISIONS 记一行。
 9. **gh 一律带 `--repo wenhuorongbing-netizen/babacom`。** `leolou0512/babacom` 是 upstream，不是目标。标签只用现有的，不新建。
 
-提交前：改了 `infra/fluxer/`，在那里执行 `node --test`。改了文档，检查相对链接都能打开。`git diff --check` 要干净。
+提交前：改了 `infra/fluxer/`、`infra/apps/desktop/` 或 `infra/apps/windows/`，在那个文件夹执行 `node --test`，跳过的不算过。改了文档，检查相对链接都能打开。`git diff --check` 要干净。

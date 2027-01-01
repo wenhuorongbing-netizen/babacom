@@ -17,10 +17,10 @@
 | `fonts.mjs` | 下载大家能挑的[界面和名字的字体](docs/looks.md#字体图标和铃声)，放进 `easy/fonts/` |
 | `apps-server.js`、`apps-pack.mjs`；`login.conf`、`login-server.js` | 小程序的中继和打包；Discord 登录服务 |
 | `check.sh`、`backup-offsite.sh`、`backup-apps.sh`、`fluxer-*.service`、`fluxer-*.timer` | 每小时[检查](#检查)，每天[备份](#备份和恢复)，和它们的[定时任务](#装定时任务) |
-| `after-upgrade.mjs` | 上线或升级后在自己电脑上查一遍 |
+| `after-upgrade.mjs` | 上线或升级后在自己电脑上查一遍。`easy/` 的每个文件都和网上的比，约 1 分半，下载约 115 MB，别在大家通话时跑 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 | [`copy.md`](copy.md)、[`theme/`](theme/README.md) | 建社区时要贴的文字；图标、主题色和界面样式 |
-| `samples/`、`apps-test/`、`*.test.mjs`、`sound.*` | 样板和测试，不传到服务器 |
+| `samples/`、`apps-test/`、`*.test.mjs` | 样板和测试，不传到服务器 |
 
 nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `172.18.0.1:8764`，`/oidc/` 转给 `172.18.0.1:8765`。`easy` 容器再把 `/easy/play/` 转给小程序的中继 `apps`。语音和画面不经过 nginx，直接连 Fluxer，连不上时走 `coturn`。防火墙要放行 TCP 7881、5349，UDP 7882、3478、30000–30100。
 
@@ -95,7 +95,7 @@ nginx 把 `app.beidi.games` 转给 `172.18.0.1:8763`，其中 `/easy/` 转给 `1
 
    | 改了 | 传完做什么 |
    |---|---|
-   | `apps-server.js` | 重启 `apps`。先换它再换网页：新网页配旧中继开不了房间 |
+   | `apps-server.js`、`easy/apps/sdk.js` | 重启 `apps`。先换它再换网页：新网页配旧中继开不了房间 |
    | `login.conf`、`login-server.js` | 重启 `login` |
    | `compose.override.yaml`、`fluxer.env`、`login.env`、`apps.env` | `up -d`。compose 那份先和服务器上的比一遍，服务器上多出来的行要留着 |
    | `turnserver.conf` | 强制重建 `coturn` |
