@@ -41,9 +41,10 @@ for (const [app, m] of Object.entries({ chess: JSON.parse(fs.readFileSync(new UR
 }
 fs.copyFileSync(new URL('../easy/apps/sdk.js', import.meta.url), path.join(box, 'apps', 'sdk.js'));
 const FLUXER = 'http://127.0.0.1:' + await listen(fluxer);
+const HEAP = fs.readFileSync(new URL('../compose.override.yaml', import.meta.url), 'utf8').match(/--max-old-space-size=\d+/)[0]; // 和线上一样大
 let relay, port = 0, logs = '';
 function up(more) {
-  relay = spawn(process.execPath, ['--max-old-space-size=24', new URL('../apps-server.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')], { env: { ...process.env, DATA: path.join(box, 'data'), APPS: path.join(box, 'apps'), FLUXER, PORT: String(port), ...more } });
+  relay = spawn(process.execPath, [HEAP, new URL('../apps-server.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')], { env: { ...process.env, DATA: path.join(box, 'data'), APPS: path.join(box, 'apps'), FLUXER, PORT: String(port), ...more } });
   relay.stderr.on('data', d => { logs += d; process.stderr.write(d); });
   return new Promise((ok, bad) => relay.on('exit', bad).stdout.on('data', d => { logs += d; const p = String(d).match(/中继在 (\d+)/); if (p) ok(port = +p[1]); }));
 }
@@ -496,6 +497,15 @@ test('存档：每人一份，后存的不会盖掉先存的', async () => {
   assert.equal((await c.sdk.load()).data, null);
   await assert.rejects(a.sdk.save('x'.repeat(600e3)), { status: 413 });
   a.close(); b.close(); c.close();
+});
+test('满是小对象的大存档，几个人一起反复存和读，中继不会没内存', async () => {
+  const data = `[${'{},'.repeat(170e3)}0]`, who = [40, 41, 42, 43].map(n => 'token-of-user' + n);
+  for (let version = 0; version < 3; version++) {
+    const got = await Promise.all(who.map(t => call('save/one', t, 'PUT', `{"version":${version},"data":${data}}`)));
+    assert.deepEqual(got.map(r => r.status), [200, 200, 200, 200]);
+    for (const r of await Promise.all(who.map(t => call('save/one', t)))) assert.ok(r.value.startsWith(`{"version":${version + 1},"data":${data},"at":`) && JSON.parse(r.value).now > 0);
+  }
+  assert.equal(relay.exitCode, null);
 });
 test('规则里不能用时钟和 Math.random()，局面不能在外面改', async () => {
   const rest = '/100000000000000001-pure', seen = [];
