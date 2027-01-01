@@ -1,0 +1,27 @@
+# 复制为 /etc/babacom-voice/livekit.yaml，填入 CHANGE_ME，权限 600。
+port: 7880
+bind_addresses:
+  - 127.0.0.1 # 外面只能从 nginx 进来
+log_level: info
+rtc:
+  tcp_port: 7881
+  udp_port: 7882
+  use_external_ip: false
+  node_ip: "CHANGE_ME" # 这台机器的公网 IP
+  stun_servers:
+    - stun.l.google.com:19302
+    - stun1.l.google.com:19302
+  turn_servers:
+    - host: rtc.beidi.games
+      port: 3478
+      protocol: udp
+      secret: "CHANGE_ME" # 首尔 turnserver.conf 的 static-auth-secret
+turn:
+  enabled: false
+# 每台语音服务器用自己的一对，和 Fluxer 后台登记的一样
+keys:
+  CHANGE_ME_KEY: "CHANGE_ME_SECRET"
+webhook:
+  api_key: CHANGE_ME_KEY
+  urls:
+    - https://app.beidi.games/api/webhooks/livekit
