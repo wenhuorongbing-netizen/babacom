@@ -491,7 +491,8 @@ async function sendVoice(to, blob, ms) {
 
 // ---------- 通话 ----------
 let lock, left;
-const stayAwake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
+// 等许可的时候可能已经挂断，或者又打了一个：只留一把，多的马上还，不然屏幕一直亮着
+const stayAwake = async () => { try { const one = await navigator.wakeLock?.request('screen'); if (call && lock?.released !== false) lock = one; else one?.release(); } catch {} };
 const voiceState = extra => ({ guild_id: call.guild === direct ? null : call.guild.id, viewer_stream_keys: call.shown?.key ? [call.shown.key] : [], channel_id: call.channel, connection_id: call.id, self_mute: call.muted, self_deaf: false, self_video: !!call.lens, self_stream: false, is_mobile: innerWidth < 700, ...extra });
 function join(guild, channel) {
   if (call) return;
@@ -606,6 +607,7 @@ function hangUp(why) {
   document.querySelectorAll('#call audio').forEach(e => e.remove());
   $('#sound').hidden = true;
   lock?.release().catch(() => {});
+  lock = null;
   if (why) { toast(why); if (view === 'call') history.back(); }
   placeCall();
   drawCalls();
