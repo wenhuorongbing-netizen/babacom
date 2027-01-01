@@ -1,11 +1,11 @@
 // 升级 Fluxer 后跑一次：node after-upgrade.mjs https://app.beidi.games
 // 只发公开的 GET，不登录。
 // 例外：Discord 登录开着时，trySso() 会发几个 POST，拿假的登录码试密钥，不改东西。
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import dns from 'node:dns'
 import fs from 'node:fs'
 import { base } from './easy/letters.js'
-import { packs } from './easy/looks/looks.js'
 import { packs as faces } from './fonts.mjs'
 const site = (process.argv[2] || '').replace(/\/$/, '')
 if (!site) { console.error('用法：node after-upgrade.mjs https://网址'); process.exit(2) }
@@ -20,39 +20,71 @@ const say = (ok, text) => { if (!ok) bad++; console.log(`${ok ? 'OK  ' : 'BAD '}
 const get = async path => {
   for (let attempt = 1; ; attempt++) {
     try {
-      const r = await fetch(new URL(path, site), { redirect: 'manual', signal: AbortSignal.timeout(20000) })
+      const r = await fetch(new URL(path, site), { redirect: 'manual', signal: AbortSignal.timeout(120000) }) // 有的文件十几 MB
       return { status: r.status, type: r.headers.get('content-type') || '', keep: /max-age=\d{7}/.test(r.headers.get('cache-control')), body: Buffer.from(await r.arrayBuffer()) }
     } catch (e) { if (attempt === 3) return { status: 0, type: String(e.cause?.code || e.message), body: Buffer.alloc(0) } }
   }
 }
 
+// 十六个一起问，答案照原来的顺序排。一个一个问要将近五分钟
+const each = async (list, todo) => {
+  const left = [...list.entries()], answers = []
+  await Promise.all(Array.from({ length: 16 }, async () => { for (let one; one = left.shift();) answers[one[0]] = await todo(one[1]) }))
+  return answers
+}
+const here = name => new URL(name, import.meta.url), sha = body => createHash('sha256').update(body).digest('hex')
+
 // 1. 我们的页面。Fluxer 对不认识的路径也回 200 和它自己的首页，所以要认内容，不能只看状态码。
 const shell = (await get('/')).body.toString()
 say(shell.includes('/assets/'), 'Fluxer 首页')
+// 最慢的两样先开始取，后面用到时再等：网站的 JS，和降噪的模型与运行库
+const code = scripts(), models = each(['model.onnx', 'ort.js', 'ort-wasm.js', 'ort.wasm.gz'], f => get('/easy/noise/model/' + f))
+// 先取首页列出的，再取它们提到的按需加载的分块。
+async function scripts() {
+  const seen = new Set()
+  let js = '', queue = [...new Set([...shell.matchAll(/\/assets\/([\w.-]+)\.js/g)].map(m => m[1]))]
+  while (queue.length) {
+    const batch = queue.filter(n => !seen.has(n) && seen.add(n))
+    queue = []
+    for (const r of await each(batch, n => get(`/assets/${n}.js`))) {
+      if (r.status !== 200 || !r.type.includes('javascript')) continue
+      const text = r.body.toString()
+      js += text + '\n'
+      // 分块表里两种写法都有：1007:"哈希" 和 return"assets/哈希.js"，所以取所有 16 位哈希；取到样式的会被上面跳过。
+      if (text.includes('assets/${')) queue.push(...[...text.matchAll(/\b[0-9a-f]{16}\b/g)].map(m => m[0]))
+    }
+  }
+  return { js, seen }
+}
 const page = (await get('/app')).body
-for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
+for (const f of ['p2p.js', 'looks/icon.js', 'apps/loader.js', 'login.js', 'sounds/web.js']) say(page.includes(`<script src="/easy/${f}"`), `网页里加了 ${f}`)
 const login = (await get('/login')).body
 say(['id="fluxer-boot-shell"', '#fluxer-boot-shell.fluxer-boot-auth{', `data-auth="'+`].every(s => login.includes(s)), '打开登录页时先显示的占位框还在（custom.css 往里写“正在打开”）')
-for (const p of ['/easy/', '/easy/admin/', '/easy/admin/app.js', '/easy/download/', '/easy/windows/', '/easy/android/', '/easy/android.txt', '/easy/looks/', '/easy/sounds/', '/easy/apps/', '/easy/settings.js', '/easy/settings.css', '/easy/call.js', '/easy/region.js', '/easy/sounds/line.js', '/easy/guide.js', '/easy/awake.js', '/easy/crop.js', '/easy/shrink.js', '/easy/noise.js', '/easy/noise/swap.js', '/easy/noise/worker.js', '/easy/noise/worklet.js', '/easy/noise/stream.js', '/easy/token.js', '/easy/desktop.js', '/easy/font.js', '/easy/letters.js', '/easy/looks/looks.js', '/easy/looks/names.js', '/easy/looks/rings.js', '/easy/looks/icon.js', ...packs.map(k => `/easy/looks/sets/${k}.js`), '/easy/looks/icons/night.png', '/easy/looks/app.webmanifest', '/easy/looks/all.css', '/easy/p2p.js', '/easy/login.js', '/easy/apps/list.json', '/easy/apps/shell.js', '/easy/apps/room.js', '/easy/apps/solo.js', '/easy/apps/frame.html', '/easy/apps/card.js']) {
+// 仓库里的每个文件都和网上的逐个字节比，所以要在上线的那个提交上跑。本机的换行可能是 CRLF，不算不同
+const files = execFileSync('git', ['ls-files', '-z', 'easy'], { cwd: here('.') }).toString().split('\0').filter(Boolean)
+const differs = (await each(files, async f => {
+  const r = await get('/' + f.replace(/(^|\/)index\.html$/, '$1')), mine = fs.readFileSync(here(f))
+  const same = r.body.equals(mine) || r.body.equals(Buffer.from(mine.toString().replaceAll('\r\n', '\n')))
+  return r.status !== 200 || !same ? `${f}（${r.status}）` : f.endsWith('.js') && !r.type.includes('javascript') ? `${f}（${r.type}）` : ''
+})).filter(Boolean)
+say(files.length > 0 && !differs.length, `和仓库一样的文件 ${files.length - differs.length}/${files.length}${differs.length ? `，不一样的：${differs.join(' ')}` : ''}`)
+for (const p of ['/easy/looks/app.webmanifest', '/easy/looks/all.css']) {
   const r = await get(p)
   say(r.status === 200 && r.body.length > 0 && r.body.toString() !== shell, `${p} ${r.status} ${r.type}`)
 }
-const release = fs.readFileSync(new URL('easy/windows.txt', import.meta.url), 'utf8')
-say((await get('/easy/windows.txt')).body.toString() === release, '/easy/windows.txt 和仓库里的一样')
-for (const [file, line] of [['BabaCom.zip', 2], ['BabaCom-Setup.exe', 5]]) say(createHash('sha256').update((await get('/easy/windows/' + file)).body).digest('hex') === release.split('\n')[line], `Windows 壳的 ${file} 就是本机构建的那一份`)
-const phone = fs.readFileSync(new URL('easy/android.txt', import.meta.url), 'utf8')
-say((await get('/easy/android.txt')).body.toString() === phone, '/easy/android.txt 和仓库里的一样')
-if (phone.split('\n')[1]) {
+// 安装包不入仓，和入仓的哈希比
+const release = fs.readFileSync(here('easy/windows.txt'), 'utf8').split(/\r?\n/), phone = fs.readFileSync(here('easy/android.txt'), 'utf8').split(/\r?\n/)
+for (const [file, line] of [['BabaCom.zip', 2], ['BabaCom-Setup.exe', 5]]) say(sha((await get('/easy/windows/' + file)).body) === release[line], `Windows 壳的 ${file} 就是本机构建的那一份`)
+if (phone[1]) {
   const apk = await get('/easy/android/BabaCom.apk')
-  say(createHash('sha256').update(apk.body).digest('hex') === phone.split('\n')[2], '安卓壳的 APK 就是签好名的那一份')
+  say(sha(apk.body) === phone[2], '安卓壳的 APK 就是签好名的那一份')
   say(apk.type === 'application/vnd.android.package-archive', `安卓壳的 APK 的文件类型 ${apk.type}`)
 }
 // 小程序的文件和 manifest.json 里的哈希对不上就打不开。A Dark Room 的 game/ 不入仓，最容易漏传。
-for (const app of Object.keys(JSON.parse(fs.readFileSync(new URL('easy/apps/list.json', import.meta.url), 'utf8')))) {
-  const manifest = fs.readFileSync(new URL(`easy/apps/${app}/manifest.json`, import.meta.url), 'utf8'), files = Object.entries(JSON.parse(manifest).files), wrong = []
-  if ((await get(`/easy/apps/${app}/manifest.json`)).body.toString() !== manifest) wrong.push('manifest.json')
-  for (const [f, v] of files) if (createHash('sha256').update((await get(`/easy/${f.startsWith('vendor/') ? '' : `apps/${app}/`}${f}`)).body).digest('hex') !== v.split(' ')[0]) wrong.push(f)
-  say(!wrong.length, `小程序 ${app} 的 ${files.length} 个文件${wrong.length ? `，不对的 ${wrong.length} 个：${wrong.slice(0, 5).join(' ')}` : ''}`)
+for (const app of Object.keys(JSON.parse(fs.readFileSync(here('easy/apps/list.json'), 'utf8')))) {
+  const parts = Object.entries(JSON.parse(fs.readFileSync(here(`easy/apps/${app}/manifest.json`), 'utf8')).files)
+  const wrong = (await each(parts, async ([f, v]) => sha((await get(`/easy/${f.startsWith('vendor/') ? '' : `apps/${app}/`}${f}`)).body) === v.split(' ')[0] ? '' : f)).filter(Boolean)
+  say(!wrong.length, `小程序 ${app} 的 ${parts.length} 个文件${wrong.length ? `，不对的 ${wrong.length} 个：${wrong.slice(0, 5).join(' ')}` : ''}`)
 }
 const relay = await get('/easy/play/')
 say(relay.status === 200 && relay.body.includes('"ok":true'), `小程序的中继 ${relay.status} ${relay.body.toString().slice(0, 80)}`)
@@ -66,8 +98,6 @@ const sso = await json('/api/v1/auth/sso/status')
 const found = await get('/oidc/.well-known/openid-configuration')
 let oidc = {}
 try { oidc = JSON.parse(found.body.toString()) } catch {}
-const down = await get('/easy/login-down.html')
-say(down.status === 200 && down.body.includes('Discord 登录暂时用不了'), `登录服务停掉时给人看的那一页 ${down.status}`)
 if (typeof sso.enabled !== 'boolean') say(false, 'Discord 登录：Fluxer 没有回答')
 else if (!sso.enabled && (oidc.off || found.status === 404 && !oidc.wrong)) say(true, 'Discord 登录没开') // 后一种是 nginx 里还没有 /oidc/
 else if (oidc.off) say(false, 'Discord 登录：login.env 关了或不见了，Fluxer 还开着。再执行一次 up -d；还这样就是管理后台存过单点登录设置')
@@ -101,43 +131,36 @@ async function trySso() {
 // 2. 字体文件名带哈希，升级后可能换名。看文件头 wOF2，不看状态码，理由同上。
 const fontCss = (await get('/easy/style/fonts.css')).body.toString()
 const fonts = [...new Set([...fontCss.matchAll(/url\(["']?([^"')]+)/g)].map(m => m[1]))]
-const gone = []
-for (const f of fonts) {
-  const r = await get(new URL(f, `${site}/easy/style/fonts.css`).href)
-  if (r.status !== 200 || r.body.subarray(0, 4).toString() !== 'wOF2') gone.push(f)
-}
+const font = async url => (await get(url)).body.subarray(0, 4).toString() === 'wOF2'
+const gone = (await each(fonts, async f => await font(new URL(f, `${site}/easy/style/fonts.css`).href) ? '' : f)).filter(Boolean)
 say(fonts.length > 0 && !gone.length, `字体 ${fonts.length - gone.length}/${fonts.length} ${gone.join(' ')}`)
 // 大家自己挑的字体，界面的和名字的。每款的样式要在，里面写的文件都要是字体，而且让浏览器存着，不然每次打开都要重新问几十次。
-for (const k in faces) {
+const sets = await each(Object.keys(faces), async k => {
   const at = `${base}${k}/`, css = await get(at + 'font.css')
-  const files = [...css.body.toString().matchAll(/url\(([^)]+)\)/g)].map(m => m[1])
-  let bad = 0
-  for (let i = 0; i < files.length; i += 10) for (const r of await Promise.all(files.slice(i, i + 10).map(f => get(at + f)))) if (r.body.subarray(0, 4).toString() !== 'wOF2') bad++
-  say(files.length > 0 && !bad && css.keep, `自己挑的字体 ${k} ${files.length - bad}/${files.length}${css.keep ? '' : '，没让浏览器存着（nginx 里少了 /easy/fonts/ 那一段）'}`)
+  return { k, keep: css.keep, files: [...css.body.toString().matchAll(/url\(([^)]+)\)/g)].map(m => at + m[1]) }
+})
+const good = new Set((await each(sets.flatMap(s => s.files), async url => await font(url) && url)))
+for (const { k, keep, files } of sets) {
+  const n = files.filter(url => good.has(url)).length
+  say(n > 0 && n === files.length && keep, `自己挑的字体 ${k} ${n}/${files.length}${keep ? '' : '，没让浏览器存着（nginx 里少了 /easy/fonts/ 那一段）'}`)
 }
 // 降噪的模型和运行库不入仓，容易漏传。本机没取过就只看在不在。
-for (const f of ['model.onnx', 'ort.js', 'ort-wasm.js', 'ort.wasm.gz']) {
-  const r = await get('/easy/noise/model/' + f), local = new URL('easy/noise/model/' + f, import.meta.url)
+for (const [i, f] of ['model.onnx', 'ort.js', 'ort-wasm.js', 'ort.wasm.gz'].entries()) {
+  const r = (await models)[i], local = here('easy/noise/model/' + f)
   say(r.status === 200 && r.body.toString() !== shell && (!fs.existsSync(local) || r.body.equals(fs.readFileSync(local))), `降噪的 ${f} ${r.status} ${(r.body.length / 1e6).toFixed(1)} MB`)
 }
-// 四套风格的插画，一套四张；素色里六款各一张。同样看文件头。
-const art = [...packs.flatMap(k => ['frame', 'plate', 'scene', 'front'].map(part => `${part}-${k}`)), 'plate-contour', 'plate-beam', 'effect-window', 'effect-rain', 'effect-ripple', 'effect-stars'], lostArt = []
-for (const k of art) if ((await get(`/easy/looks/art/${k}.webp`)).body.subarray(8, 12).toString() !== 'WEBP') lostArt.push(k)
-say(!lostArt.length, `插画 ${art.length - lostArt.length}/${art.length} ${lostArt.join(' ')}`)
-
-// 3. 我们用到的 data-flx 名字：外观脚本、它的样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）、Windows 壳、安卓壳。
+// 3. 我们用到的 data-flx 名字：网页里的脚本和样式、后台里的自定义 CSS（公开在 /.well-known/fluxer）、Windows 壳、安卓壳。整个写出来的自动抄，拼出来的在下面一个个写。
 const branding = (await json('/.well-known/fluxer')).app_public?.branding || {}
 say(!!branding.custom_css, '后台自定义 CSS 已填')
-const ours = { 'looks.js': (await get('/easy/looks/looks.js')).body.toString(), 'looks.css': (await get('/easy/looks/looks.css')).body.toString(), 'custom.css': branding.custom_css || '',
-  'Windows 壳': fs.readFileSync(new URL('../apps/windows/Program.cs', import.meta.url), 'utf8'),
-  '安卓壳': fs.readFileSync(new URL('../apps/android/res/raw/page.js', import.meta.url), 'utf8') }
+const ours = { ...Object.fromEntries(files.filter(f => /\.(js|css)$/.test(f) && !f.includes('/vendor/')).map(f => [f.slice(5), fs.readFileSync(here(f), 'utf8')])), 'custom.css': branding.custom_css || '',
+  'Windows 壳': fs.readFileSync(here('../apps/windows/Program.cs'), 'utf8'),
+  '安卓壳': fs.readFileSync(here('../apps/android/res/raw/page.js'), 'utf8') }
 const used = new Map()
 for (const [file, text] of Object.entries(ours))
-  for (const m of text.matchAll(/data-flx\s*[\^$*]?=\s*\\?["']([^"'\\]+)/g)) used.set(m[1], [...(used.get(m[1]) || []), file])
+  for (const m of text.matchAll(/data-flx\s*[\^$*]?=\s*\\?["']([^"'\\]+)/g)) if (!m[1].includes('${')) used.set(m[1], [...(used.get(m[1]) || []), file])
 // p2p.js 按前半或后半找，所以这里写全名。
 for (const name of ['voice.voice-p2p-consent-modal.modal-root', 'voice.voice-p2p-consent-modal.button.p2p', 'voice.voice-p2p-consent-modal.button.standard', 'voice.voice-p2p-peer-failed-modal.modal-root',
   'voice.voice-p2p-peer-failed-modal.button.switch', 'voice.incoming-call-ui.card', 'ui.form.switch.container', 'ui.form.switch.label', 'ui.form.switch.description', 'ui.form.switch.switch-thumb']) used.set(name, ['p2p.js'])
-for (const name of ['messaging.image-crop-modal.cropper-container', 'messaging.image-crop-modal.image.mouse-down']) used.set(name, ['crop.js'])
 for (const name of ['auth.sso-callback-page.error', 'auth.sso-callback-page.sso-back-button', 'auth.sso-callback-page.sso-back-button.back-to-login', 'auth.login-page.container-carousel', 'invite.invite-login-page.container-carousel',
   'auth.flow.auth-register-form-core.closed-notice', 'app.confirm-modal.modal-root',
   'app.mobile-bottom-nav.container', 'app.sidebar-nav.guild-list-item-presentation.guild-list-item.click', 'auth.flow.auth-route-load-error.container']) used.set(name, ['login.js'])
@@ -150,20 +173,8 @@ for (const name of ['app.channel-list-content.channel-group', 'app.channel-list-
 for (const name of ['voice-connection-status.voice-connection-status-inner.voice-connection-container', 'voice-connection-status.voice-connection-status-inner.media-section', 'voice-connection-status.voice-connection-status-inner.controls', 'voice-connection-status.audio-processing-button.control-button.click', 'compact-voice-call-view.compact-voice-call-view-inner.control-bar-section']) used.set('voice.' + name, ['call.js'])
 say(used.size > 0, `找到 ${used.size} 个 data-flx 名字`)
 
-// 4. 网站的 JS：先取首页列出的，再取它们提到的按需加载的分块。
-const seen = new Set()
-let js = ''
-let queue = [...new Set([...shell.matchAll(/\/assets\/([\w.-]+)\.js/g)].map(m => m[1]))]
-while (queue.length) {
-  const batch = queue.splice(0, 12).filter(n => !seen.has(n) && seen.add(n))
-  for (const r of await Promise.all(batch.map(n => get(`/assets/${n}.js`)))) {
-    if (r.status !== 200 || !r.type.includes('javascript')) continue
-    const text = r.body.toString()
-    js += text + '\n'
-    // 分块表里两种写法都有：1007:"哈希" 和 return"assets/哈希.js"，所以取所有 16 位哈希；取到样式的会被上面跳过。
-    if (text.includes('assets/${')) queue.push(...[...text.matchAll(/\b[0-9a-f]{16}\b/g)].map(m => m[0]))
-  }
-}
+// 4. 网站的 JS 里还有没有这些名字。
+const { js, seen } = await code
 say(js.length > 1e6, `网站 JS ${seen.size} 个文件，${(js.length / 1e6).toFixed(1)} MB`)
 // 有些名字是运行时拼的，如 `${前缀}.closed-notice`、`….button.${id}`：前半和后半都在才算在，这比整名匹配弱。
 const built = name => [...name.matchAll(/\./g)].some(({ index: i }) => js.includes(name.slice(0, i) + '.${') ||
@@ -178,8 +189,6 @@ for (const tab of ['linked_accounts', 'notifications', 'accessibility', 'advance
 say(js.includes('in-call-behavior'), '设置里还有“通话中的行为”，P2P 开关加在那里')
 for (const name of ['data-settings-tab', 'data-settings-sidebar-list', 'data-expandable', 'sidebarItem_', 'sidebarItemSelected_']) say(js.includes(name), `设置里我们那几项用到的 ${name}`)
 say(js.includes('ENTRANCE_SOUND_PLAY'), '音效板用的入场音效事件还叫 ENTRANCE_SOUND_PLAY，老人版靠它放')
-const fix = await get('/easy/sounds/web.js')
-say(page.includes('<script src="/easy/sounds/web.js"') && fix.status === 200 && fix.body.includes('ENTRANCE_SOUND_PLAY'), '网页里加了 sounds/web.js，文件也在')
 for (const [name, ok] of [['_mediaEngineFacade', js.includes('window._mediaEngineFacade=')], ['getAllVoiceStatesInChannel', js.includes('getAllVoiceStatesInChannel(')], ['connectionId', js.includes('get connectionId()')], ['放入场音效的 createBufferSource', /"EntranceSoundPlaybackEngine"[^]{0,6000}createBufferSource\(\)/.test(js)], ['duration_ms', js.includes('duration_ms')], ['播放器 _entranceSoundPlaybackEngine', js.includes('window._entranceSoundPlaybackEngine=')], ['收消息的 dataReceived', js.includes('dataReceived')], ['当前服务器 voiceServerEndpoint', js.includes('voiceServerEndpoint')], ['通话的 room、engine.sendDataPacket、publishData', ['get room()', 'sendDataPacket', 'publishData', 'localParticipant'].every(s => js.includes(s))], ['语音里的身份 user_编号_', js.includes('^user_(\\d+)')], ['直连的 p2p.invalid', js.includes('p2p.invalid')], ['在网页里用 JSON.parse 读消息', /JSON\.parse\(\w+\);[^;]{0,200}Gateway payload missing/.test(js)]]) say(ok, `sounds/web.js 用到的 ${name}`)
 // 换语音服务器、抬高和压低直播画质。认模块靠 retainedSnapshot=null 和 getPublishedSource(){，前一个不在就只剩首尔的画质，后一个不在回首尔时压不下来
 for (const name of ['window._mediaEngineFacade=', 'rspackChunkfluxer_app', 'retainedSnapshot=null', 'getSnapshotOrNull', 'max_screen_share_resolution', 'max_screen_share_frame_rate', 'max_screen_share_bitrate', 'updateActiveScreenShareSettings(', 'getPublishedSource(){', 'setTarget(', 'ceilingBps', 'get guildId()', 'get channelId()']) say(js.includes(name), `换服务器和直播画质用到的 ${name}`)
@@ -201,6 +210,8 @@ for (const name of ['fluxer-app-storage', 'VoiceSettings', 'voiceProcessingMode'
 say(/"fluxer-app-storage"[^{}]{0,200}"entries"/.test(js), '撤回降噪用到的 entries，Fluxer 存设置的那张表')
 // noise/swap.js 认这个名字才换得上我们的降噪，装好、出错、停下也照它的说法。名字变了就悄悄退回 RNNoise
 for (const [what, ok] of [['名字', js.includes('@sapphi-red/web-noise-suppressor/rnnoise')], ['destroy', /postMessage\(["`]destroy["`]\)/.test(js)], ['ready 和 error', /"ready"===(\w+)\.type\|\|"error"===\1\.type/.test(js)]]) say(ok, `换降噪用到的 RNNoise 的${what}`)
+// 别的脚本用到、Fluxer 没公开的名字。少了不会报错，只是那一样悄悄没了
+for (const [what, names] of Object.entries({ '界面字体': ['fluxer-instance-custom-css', '--font-sans-primary'], '直播画质': ['getTarget(){'], '换服务器': ['rtc_region'], 'P2P 开关': ['modal-backdrop', 'iconChecked', 'iconUnchecked'], '读登录': ['legacy_import', 'desktopAccounts', 'desktopStorage'], '小程序窗口': ['native-titlebar-height'], '上传前压图': ['XMLHttpRequest'] })) for (const name of names) say(js.includes(name), `${what}用到的 ${name}`)
 // Windows 壳通话时替人按这两个默认键
 for (const [what, key] of [['mute', 'm'], ['deafen', 'd']]) say(new RegExp(`action:"voice_toggle_${what}",label:[^{}]*combo:\\{key:"${key}",ctrlOrMeta:!0,shift:!0,`).test(js), `Windows 壳用到的 Ctrl+Shift+${key.toUpperCase()}`)
 for (const name of ['navigator.setAppBadge', 'navigator.clearAppBadge']) say(js.includes(name), `Windows 壳画未读数用到的 ${name}`)
