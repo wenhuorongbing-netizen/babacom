@@ -223,7 +223,7 @@ systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps 
    ```
 
 3. 改 IP：`fluxer.env` 的 `FLUXER_LIVEKIT_NODE_IP`，`turnserver.conf` 的 `listening-ip`、`relay-ip`、`external-ip` 和第一行 `allowed-peer-ip`。新机器的 Docker 网关不是 `172.18.0.1` 时，`compose.override.yaml` 和 nginx 里也要改。
-4. 把 `app.beidi.games` 和 `rtc.beidi.games` 的 DNS 指到新机器，申请两张证书，照 `nginx.conf.example` 配好 nginx。解出来的 `nginx.conf` 是整台旧服务器的，只抄 `app`、`rtc` 两段和它们用到的三个 `map`：`$babacom_alpha_connection`、`$fluxer_encoding`、`$fluxer_etag`。少一个，nginx 起不来。把 `restart-coturn-on-renew.sh` 装到 `/etc/letsencrypt/renewal-hooks/deploy/`。网站的证书续期后 nginx 也要重新载入，现在靠同一个目录里的 `reload-web-nginx.sh`，它属于共用的 nginx，不在仓库里；新机器上要自己放一个，内容就是重新载入 nginx 的那条命令。
+4. 把 `app.beidi.games` 和 `rtc.beidi.games` 的 DNS 指到新机器，申请两张证书（要在第 5 步启动之前，不然 Docker 会建出空文件夹，中继没有证书），照 `nginx.conf.example` 配好 nginx。解出来的 `nginx.conf` 是整台旧服务器的，只抄 `app`、`rtc` 两段和它们用到的三个 `map`：`$babacom_alpha_connection`、`$fluxer_encoding`、`$fluxer_etag`。少一个，nginx 起不来。把 `restart-coturn-on-renew.sh` 装到 `/etc/letsencrypt/renewal-hooks/deploy/`。网站的证书续期后 nginx 也要重新载入，现在靠同一个目录里的 `reload-web-nginx.sh`，它属于共用的 nginx，不在仓库里；新机器上要自己放一个，内容就是重新载入 nginx 的那条命令。
 5. 把字体传回去：在仓库的 `infra/fluxer` 里执行 `node fonts.mjs`，把 `easy/fonts/` 传到新机器；再执行 `node noise-model.mjs`，把 `easy/noise/` 也传过去。再恢复：`docker compose -f compose.yaml -f compose.override.yaml run --rm -T fluxer restore - < fluxer.tar.zst`。没有搬来 `apps-data/` 就照[上线](#上线)第 2 步建空的。最后 `up -d`。
 6. 备份不含搜索索引：在管理后台打开 Search Index，点 Reindex everything，否则搜不到旧消息。
 7. 用自己的账号登录，看一条旧消息和一张旧图片，再发一条新消息。都行才算恢复成功。
