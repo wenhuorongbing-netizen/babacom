@@ -36,36 +36,37 @@ sudo docker compose -f compose.yaml -f compose.override.yaml up -d
 
 谁换的，写在社区的审计日志里。**不想让普通成员换了：** 把机器人请出社区，马上生效。
 
-**停用斯德哥尔摩那台：** 管理后台把 `europe-server-1` 的 Draining 打开。[管理页](../README.md#管理页)的“服务器”里也能让它暂停接新通话。长期不用，再把 `check.sh` 里的 `voice-eu` 两处删掉，不然每小时都报警。
+**停用斯德哥尔摩那台：** 管理后台把 `europe-server-1` 的 Draining 打开。[管理页](../README.md#管理页)的“服务器”里也能让它暂停接新通话。长期不用，再把 `check.sh` 里的 `voice-eu` 两处删掉，网址的个数减一，不然每小时都报警。
 
 ### 装一台只跑语音的服务器
 
 斯德哥尔摩那台坏了重装，或者再加一台，都照这个。模板在 [`voice-node/`](../voice-node/)，是从现在这台抄下来的。**整套步骤还没有在空机器上走过。** 现在这台是 Debian 13，2 GB 内存。
 
 1. 域名的 A 记录指到新机器，防火墙放行 TCP 80、443、7881 和 UDP 7882。云服务商自己的防火墙也要放行。
-2. 在新机器上用 root 装 LiveKit。版本要和上面说的那台一样，换版本时校验值从[发布页](https://github.com/livekit/livekit/releases)的 `checksums.txt` 里抄：
+2. 在新机器上用 root 装 LiveKit。版本和首尔 Fluxer 自带的一样，在首尔执行 `docker exec fluxer-trial-fluxer-1 /opt/fluxer/current/bin/livekit-server --version` 能看到，现在是 1.12.0。换版本时，校验值从[发布页](https://github.com/livekit/livekit/releases)的 `checksums.txt` 里抄：
 
    ```sh
-   apt install -y nginx certbot python3-certbot-nginx curl
+   apt update && apt install -y nginx certbot python3-certbot-nginx curl
    cd "$(mktemp -d)" && curl -fsSLO https://github.com/livekit/livekit/releases/download/v1.12.0/livekit_1.12.0_linux_amd64.tar.gz
    echo "9b89eb169c6c5795393bad6b52a9d0c73640a5993b37162558b4e249e5fe3aee  livekit_1.12.0_linux_amd64.tar.gz" | sha256sum -c - &&
      tar -xzf livekit_1.12.0_linux_amd64.tar.gz livekit-server &&
      install -D -m 755 livekit-server /opt/babacom-voice/livekit-server
    install -d -m 700 /etc/babacom-voice
-   /opt/babacom-voice/livekit-server generate-keys   # 这台自己的一对密钥，下面两处要用
+   /opt/babacom-voice/livekit-server generate-keys   # 这台自己的一对密钥，第 3、4 步要用
    ```
 
 3. 把 `livekit.yaml.example` 填好，存成 `/etc/babacom-voice/livekit.yaml`，权限 600。把 `babacom-voice.service` 放到 `/etc/systemd/system/`，执行 `systemctl daemon-reload && systemctl enable --now babacom-voice`。
-4. 照 `nginx.conf.example` 放好 nginx 的设置，执行 `nginx -t && systemctl reload nginx`，再执行 `certbot --nginx --redirect -d voice-eu.beidi.games`。以后证书自己续。
-5. 打开 <https://voice-eu.beidi.games/>，看到 `OK` 才往下。再在首尔的 `turnserver.conf` 里放行这台：加一行 `allowed-peer-ip=新机器的公网 IP`，旧机器的那行删掉，执行 `docker restart fluxer-trial-coturn-1`。正在走中继的通话会断一下。
-6. 在 Fluxer 管理后台的 Voice Servers 里登记：
+4. **先在 Fluxer 管理后台登记，再接通网址。** Fluxer 只看网址回不回 `OK`，不看密钥对不对：反过来做，通话会被分到这台，却进不去。
 
    | 情况 | 怎么填 |
    |---|---|
-   | 重装现在这台 | 编辑 `europe-server-1`，API Key 和 API Secret 换成新的一对，别的不动 |
-   | 再加一台 | 先建区域，填经纬度；再加服务器，Endpoint 写 `wss://域名`，填这台的一对密钥。**服务器自己的经纬度留空**：只有一台填了，大家会全被分到那台 |
+   | 重装现在这台 | 在 Voice Servers 里编辑 `europe-server-1`，API Key 和 API Secret 换成新的一对。Draining 开着就关掉，Public IPv4 填过就换成新的 |
+   | 再加一台 | 先在 Voice Regions 建区域，填经纬度；再在 Voice Servers 里加服务器，Endpoint 写 `wss://域名`，填这台的一对密钥。**服务器自己的经纬度留空**：只有一台填了，大家会全被分到那台。它一通就开始接通话，挑没人的时候加 |
 
-7. 两个人进一个固定用这个区域的频道，说话、共享屏幕都正常才算好。再把新域名加进 `check.sh`。
+5. 在首尔的 `turnserver.conf` 里放行这台：加一行 `allowed-peer-ip=新机器的公网 IP`，旧机器的那行删掉，再[重启中继](../README.md#常用命令)。正在走中继的通话会断。
+6. 照 `nginx.conf.example` 放好 nginx 的设置，执行 `nginx -t && systemctl reload nginx`，再执行 `certbot --nginx --redirect -d voice-eu.beidi.games`。以后证书自己续。打开 <https://voice-eu.beidi.games/>，看到 `OK` 才算通。
+7. 两个人进一个固定用这个区域的频道，说话、共享屏幕都正常才算好。
+8. 只有再加一台时要做：新域名加进 `check.sh`（网址、个数、证书三处），新区域加进 `easy/region.js` 和管理页 `easy/admin/app.js` 的 `places`，不然按钮里没有它。
 
 ### 位置数据
 
