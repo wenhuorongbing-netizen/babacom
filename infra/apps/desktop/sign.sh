@@ -10,7 +10,7 @@ rm -f "$manifest" # 停在半路时不能留着上一次的
 patch=${UPDATE_PATCH:-$(cd "$(dirname "$0")" && pwd)/patches/4-update.patch}
 public=$(sed -n "s/^+export const SIGNED_UPDATE_PUBLIC_KEY: string = '\([^']*\)';.*/\1/p" "$patch")
 [ -n "$public" ] || { echo "$patch 里还没有公钥，签了应用也不认" >&2; exit 1; }
-lib=${SIGN_LIB:-/d/【指挥中心】/项目/签名库}/签名.ps1
+lib=${SIGN_LIB:-/d/【指挥中心】/keys/签名库}/签名.ps1
 [ -f "$lib" ] || { echo "没找到签名库 $lib，放在别处就用 SIGN_LIB 指过去" >&2; exit 1; }
 
 # 版本号从包里读，免得签上一个对不上的号。

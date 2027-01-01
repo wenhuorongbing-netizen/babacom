@@ -159,7 +159,7 @@ const stable = (table, value) => [new RegExp(`(const ${table}\\b[^{]*\\{\\s*stab
 const EDITS = (url, publicKey, clsid) => ({
 	'src/common/SignedUpdateConfig.ts': [
 		['https://app.beidi.games/easy/desktop/', url],
-		["SIGNED_UPDATE_PUBLIC_KEY: string = ''", `SIGNED_UPDATE_PUBLIC_KEY: string = '${publicKey}'`],
+		[/(SIGNED_UPDATE_PUBLIC_KEY: string = )'[^']*'/u, `$1'${publicKey}'`],
 	],
 	// 测试版用自己的数据文件夹、链接名和编号，不碰正式的。
 	'src/common/UserDataPath.ts': [stable('channelStorageDirectoryMap', DATA_NAME)],
