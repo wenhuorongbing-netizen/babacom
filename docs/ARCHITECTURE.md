@@ -31,7 +31,7 @@
 | Q2，中国和德国的人要能聊 | 语音要能放到离人近的地方 |
 | Q9、Q10，最多丢 24 小时，4 小时内恢复 | 数据集中放在一台，备份和恢复的步骤少 |
 | Q11，不收真名、手机号和邮箱 | 账号只有一套，不接要实名的服务 |
-| 一台 3.6 GB 内存的服务器，和别的项目共用 | 自己写的服务每个只给几十 MB |
+| 一台 3.6 GB 内存的服务器，和别的项目共用 | 自己写的服务每个最多给 128 MB |
 | 不花新的钱 | 只用自己的服务器和免费额度 |
 
 ## 3. 长什么样
@@ -62,7 +62,7 @@ flowchart LR
 
 规矩是我们的东西去问 Fluxer，Fluxer 不依赖我们。`easy`、`apps`、`login` 停掉任何一个，用密码登录、打字和语音都照常。这是按 nginx 和 compose 的设置推出来的，没有真的停一次试过。
 
-停掉 `easy`，我们自己加的东西全部不见：老人版、打扮、音效板、小程序、管理页、下载页、新手引导、通话时换服务器、自己挑的字体。降噪变回 Fluxer 的默认，私聊直连变回每次都问。唯一反过来的是 Discord 登录：打开以后，Fluxer 会去问 `login`。
+停掉 `easy`，放在里面的东西全部不见：老人版、打扮、音效板、小程序、管理页、下载页、新手引导、通话时换服务器、自己挑的字体。降噪变回 Fluxer 的默认，私聊直连变回每次都问。唯一反过来的是 Discord 登录：打开以后，Fluxer 会去问 `login`。
 
 ### 代码在哪
 
@@ -92,14 +92,14 @@ flowchart LR
   nginx --> login[login.js<br/>登录前后]
   nginx --> web[sounds/web.js<br/>音效板]
   p2p --> settings[settings.js<br/>设置里我们的几项]
-  p2p --> call[call.js<br/>通话时的两个按钮]
+  p2p --> calls[call.js<br/>通话时的两个按钮]
   p2p --> small[awake.js 亮屏<br/>crop.js 裁图<br/>shrink.js 压图<br/>font.js 字体]
   p2p --> noise[noise.js、noise/swap.js<br/>降噪]
   settings --> guide[guide.js<br/>新手引导]
-  call --> region[region.js<br/>换服务器和画质]
+  calls --> region[region.js<br/>换服务器和画质]
 ```
 
-打扮不在图里：大家穿了什么由服务器拼成 `/easy/looks/all.css`，后台“自定义 CSS”的第一行把它带进来。箭头左边的没加载，右边的也没有。每个脚本第一行写着它管什么。
+打扮不在图里：大家穿了什么由服务器拼成 `/easy/looks/all.css`，后台“自定义 CSS”的第一行把它带进来。箭头左边的没加载，右边的也没有。图里每个脚本的第一行写着它管什么。
 
 ## 4. 每个选择
 
