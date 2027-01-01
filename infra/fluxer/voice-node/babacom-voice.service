@@ -1,0 +1,23 @@
+# 只跑语音的服务器用。装到 /etc/systemd/system/，步骤见 ../docs/voice.md。
+[Unit]
+Description=BabaCom voice node (LiveKit)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+LoadCredential=livekit.yaml:/etc/babacom-voice/livekit.yaml
+ExecStart=/opt/babacom-voice/livekit-server --config %d/livekit.yaml
+Restart=always
+RestartSec=5
+MemoryHigh=500M
+MemoryMax=700M
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target
