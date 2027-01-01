@@ -144,13 +144,13 @@ docker exec web-web-1 nginx -t && docker exec web-web-1 nginx -s reload
 
 [`check.sh`](check.sh) 每小时检查一次，查什么、到多少算不正常都写在脚本里。结果写到 <https://app.beidi.games/easy/status.txt>，谁都能打开，所以只写 ok 或 bad、时间和管理页要显示的几个数。硬盘剩余低于 10 GB 就报警，这时还够升级 Fluxer，尽快清理。
 
-立即检查：`/opt/fluxer-trial/check.sh`，有 WARN 时退出码是 1。看上次结果：`journalctl -u fluxer-check -n 20`。
+立即检查：`/opt/fluxer-trial/check.sh`，有 WARN 时退出码是 1。看上次结果：`journalctl -u fluxer-check -n 40`。
 
 GitHub 上的 [`monitor`](../../.github/workflows/monitor.yml) 设的是每 3 小时看一次网站和这个结果，有问题就失败，GitHub 发邮件。GitHub 经常跳过，2026-12-26 到 12-28 实际隔 4 到 10 小时才跑一次，所以站坏了可能半天后才收到邮件。问题没解决时每次都会再发，一天最多 8 封。收到邮件后：
 
 1. 点开邮件里的运行记录，看红色那一行。
 2. “网站打不开”：先自己打开网站试；打不开就到腾讯云控制台看服务器是否在运行。
-3. 其他情况：在服务器上执行 `journalctl -u fluxer-check -n 20`，看 WARN 那几行。
+3. 其他情况：在服务器上执行 `journalctl -u fluxer-check -n 40`，看 WARN 那几行。
 4. 修好后执行 `systemctl start fluxer-check`，再执行 `gh workflow run monitor.yml --repo wenhuorongbing-netizen/babacom` 确认变绿。
 
 邮件只发给最后改 cron 那一行的人；停用后重新启用的，发给启用的人。仓库 60 天没有活动，GitHub 会停掉它，要在 Actions 页面手动启用。[官方说明](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs)
