@@ -63,9 +63,9 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     read_only: true
-    mem_limit: 64m
+    mem_limit: 128m # 堆 48 MB，加上 38 个人同时交大存档，最高量到 107 MB
     logging: *log
-    command: ["node", "--max-old-space-size=24", "/srv/apps-server.js"]
+    command: ["node", "--max-old-space-size=48", "/srv/apps-server.js"]
     env_file: [{ path: apps.env, required: false }] # 没有这个文件，普通成员就换不了语音服务器，小程序照常
     volumes:
       - ./apps-server.js:/srv/apps-server.js:ro
