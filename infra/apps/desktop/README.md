@@ -12,9 +12,9 @@ bash pack.sh <编出来的 win-unpacked 目录> 2027.101.1  # 安装包和更新
 bash sign.sh <更新包 .nupkg>                      # 写 update.txt
 ```
 
-- `sign.sh` 现在会停，因为签更新的密钥还没建，补丁 4 里的公钥是空的，应用也不找更新。建好以后填进 `SIGNED_UPDATE_PUBLIC_KEY`，用真的安装包再跑一遍 `update.test.mjs`。
+- `sign.sh` 只能在 Jack 的电脑上跑，密钥在那里的签名库里。对应的公钥写在补丁 4 的 `SIGNED_UPDATE_PUBLIC_KEY`。别换它：换了，已经装好的应用就不认新版了。
 - 没有代码签名证书，第一次装 Windows 会提示。
-- 发出去之前，`easy/` 要先上线：先传 `token.js` 和 `desktop.js`，再传 5 个 html，最后传 `fluxer.js`、`apps/shell.js` 和其他。退回时反过来。上线后把 `/easy/desktop.js` 加进 [`after-upgrade.mjs`](../../fluxer/after-upgrade.mjs)。
+- 应用要用的 `easy/` 2027-01-01 上线了。以后改了再传，顺序是：先传 `token.js` 和 `desktop.js`，再传 5 个 html，最后传 `fluxer.js`、`apps/shell.js` 和其他。退回时反过来。
 
 ## 官方升级时
 

@@ -205,5 +205,8 @@
 - **2026-12-31**　不买代码签名证书，第一次装会弹提示就让它弹（[A21](ARCHITECTURE.md#a21-桌面版用官方源码自己编译只改几处)）。来源：Jack“签名不用了吧,反正也是提醒”。
   - 只按不买证书理解。应用自己更新时核对的那把密钥是另一件事，另外问。
 - **2026-12-31**　桌面版对 Fluxer 源码的五份补丁可以合并，官方升级时跟着对一遍。来源：Claude 问 [#341](https://github.com/wenhuorongbing-netizen/babacom/pull/341) 到 [#343](https://github.com/wenhuorongbing-netizen/babacom/pull/343) 能不能合并，Jack“可以合并 官方升级的时候对”。
+- **2027-01-01**　新的降噪（[N23](PRD.md#下一轮做什么)）和桌面版要用的 `easy/` 文件上线，给桌面版建一把签更新的密钥（[A21](ARCHITECTURE.md#a21-桌面版用官方源码自己编译只改几处)）。签名库和项目的密钥都收进他电脑上的一个文件夹，不入仓。来源：Claude 问这三件做不做，Jack“全部上线 建立密钥,放到D:\【指挥中心】\keys 所有项目相关的密钥 api 什么的全部放进去”。
+  - 密钥留一份备份，是 Claude 照“放进去”理解的。
+  - 安装包放上下载页不算在里面，照 2026-12-31 那条，真人试过以后再问。
 
 旧裁决、签认和证据出处（含 G0–G6 门禁、迁移规格、旧原型规格）已归档，用 git 标签 `archive/2026-12-docs` 查：`git show archive/2026-12-docs:docs/archive/04-open-decisions.md`。
