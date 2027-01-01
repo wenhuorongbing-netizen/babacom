@@ -211,7 +211,7 @@ say(/"fluxer-app-storage"[^{}]{0,200}"entries"/.test(js), '撤回降噪用到的
 // noise/swap.js 认这个名字才换得上我们的降噪，装好、出错、停下也照它的说法。名字变了就悄悄退回 RNNoise
 for (const [what, ok] of [['名字', js.includes('@sapphi-red/web-noise-suppressor/rnnoise')], ['destroy', /postMessage\(["`]destroy["`]\)/.test(js)], ['ready 和 error', /"ready"===(\w+)\.type\|\|"error"===\1\.type/.test(js)]]) say(ok, `换降噪用到的 RNNoise 的${what}`)
 // 别的脚本用到、Fluxer 没公开的名字。少了不会报错，只是那一样悄悄没了
-for (const [what, names] of Object.entries({ '界面字体': ['fluxer-instance-custom-css', '--font-sans-primary'], '直播画质': ['getTarget(){'], '换服务器': ['rtc_region'], 'P2P 开关': ['modal-backdrop', 'iconChecked', 'iconUnchecked'], '读登录': ['legacy_import', 'desktopAccounts', 'desktopStorage'], '小程序窗口': ['native-titlebar-height'], '上传前压图': ['XMLHttpRequest'] })) for (const name of names) say(js.includes(name), `${what}用到的 ${name}`)
+for (const [what, names] of Object.entries({ '界面字体': ['fluxer-instance-custom-css', '--font-sans-primary'], '直播画质': ['getTarget(){'], '换服务器': ['rtc_region'], 'P2P 开关': ['className:"modal-backdrop"', 'iconChecked', 'iconUnchecked'], '读登录': ['legacy_import', 'desktopAccounts', 'desktopStorage'], '小程序窗口': ['native-titlebar-height'], '上传前压图': ['body for XMLHttpRequest transport'] })) for (const name of names) say(js.includes(name), `${what}用到的 ${name}`)
 // Windows 壳通话时替人按这两个默认键
 for (const [what, key] of [['mute', 'm'], ['deafen', 'd']]) say(new RegExp(`action:"voice_toggle_${what}",label:[^{}]*combo:\\{key:"${key}",ctrlOrMeta:!0,shift:!0,`).test(js), `Windows 壳用到的 Ctrl+Shift+${key.toUpperCase()}`)
 for (const name of ['navigator.setAppBadge', 'navigator.clearAppBadge']) say(js.includes(name), `Windows 壳画未读数用到的 ${name}`)
