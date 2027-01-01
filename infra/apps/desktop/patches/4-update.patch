@@ -12,7 +12,7 @@ index 00000000..7f3e4da8
 +export const DESKTOP_SHORTCUT_NAME = `${DESKTOP_APP_NAME} 桌面版`;
 diff --git a/fluxer_desktop/src/common/SignedUpdateConfig.ts b/fluxer_desktop/src/common/SignedUpdateConfig.ts
 new file mode 100644
-index 00000000..a674a734
+index 00000000..5ace756b
 --- /dev/null
 +++ b/fluxer_desktop/src/common/SignedUpdateConfig.ts
 @@ -0,0 +1,17 @@
