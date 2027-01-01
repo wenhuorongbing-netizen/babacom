@@ -86,13 +86,14 @@ async function lower() {
 }
 // 官方不说什么时候换了服务器，只能每秒看一眼
 const sorry = e => console.error('直播画质没改成', e)
-let was = ''
+let was = '', failed = 0
 export const watch = draw => setInterval(() => {
   const now = place()
+  if (now !== was) failed = 0
   try {
-    if (now === '欧洲') raise()
+    if (now === '欧洲') { if (failed < 5) raise() } // Fluxer 改了名字就一直找不到，每次都要翻遍它的代码，试 5 次就算了
     else if (was === '欧洲' && now) lower().catch(sorry)
-  } catch (e) { sorry(e) }
+  } catch (e) { failed++; sorry(e) }
   if (now !== was) draw(now)
   was = now
 }, 1000)
