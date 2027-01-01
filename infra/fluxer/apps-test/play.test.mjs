@@ -41,9 +41,10 @@ for (const [app, m] of Object.entries({ chess: JSON.parse(fs.readFileSync(new UR
 }
 fs.copyFileSync(new URL('../easy/apps/sdk.js', import.meta.url), path.join(box, 'apps', 'sdk.js'));
 const FLUXER = 'http://127.0.0.1:' + await listen(fluxer);
+const HEAP = fs.readFileSync(new URL('../compose.override.yaml', import.meta.url), 'utf8').match(/--max-old-space-size=\d+/)[0]; // 和线上一样大
 let relay, port = 0, logs = '';
 function up(more) {
-  relay = spawn(process.execPath, ['--max-old-space-size=24', new URL('../apps-server.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')], { env: { ...process.env, DATA: path.join(box, 'data'), APPS: path.join(box, 'apps'), FLUXER, PORT: String(port), ...more } });
+  relay = spawn(process.execPath, [more?.HEAP || HEAP, new URL('../apps-server.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')], { env: { ...process.env, DATA: path.join(box, 'data'), APPS: path.join(box, 'apps'), FLUXER, PORT: String(port), ...more } });
   relay.stderr.on('data', d => { logs += d; process.stderr.write(d); });
   return new Promise((ok, bad) => relay.on('exit', bad).stdout.on('data', d => { logs += d; const p = String(d).match(/中继在 (\d+)/); if (p) ok(port = +p[1]); }));
 }
@@ -497,6 +498,17 @@ test('存档：每人一份，后存的不会盖掉先存的', async () => {
   await assert.rejects(a.sdk.save('x'.repeat(600e3)), { status: 413 });
   a.close(); b.close(); c.close();
 });
+test('满是小对象的大存档，几个人一起反复存和读，中继不会没内存', async () => {
+  const data = `[${'{},'.repeat(170e3)}0]`, who = [40, 41, 42, 43].map(n => 'token-of-user' + n);
+  await again({ HEAP: '--max-old-space-size=24' }); // 比线上小一半：存的时候把旧的那份也拆开，这么大就不够
+  for (let version = 0; version < 3; version++) {
+    const got = await Promise.all(who.map(t => call('save/one', t, 'PUT', `{"version":${version},"data":${data}}`)));
+    assert.deepEqual(got.map(r => r.status), [200, 200, 200, 200]);
+    for (const r of await Promise.all(who.map(t => call('save/one', t)))) assert.ok(r.value.startsWith(`{"version":${version + 1},"data":${data},"at":`) && JSON.parse(r.value).now > 0);
+  }
+  assert.equal(relay.exitCode, null);
+  await again();
+});
 test('规则里不能用时钟和 Math.random()，局面不能在外面改', async () => {
   const rest = '/100000000000000001-pure', seen = [];
   const pure = { start: ({ random }) => ({ a: [random()] }), step(s, op) { if (op.do === 'clock') return { a: [Date.now()] }; if (op.do === 'dice') return { a: [Math.random()] }; if (op.do === 'edit') { s.a.push(1); return s; } return { a: [...s.a, op.random(), new Date(op.at).getTime() === op.at] }; } };
@@ -569,7 +581,7 @@ test('硬盘满了，换过规则的房间也打得开', async () => {
     assert.equal(r.status, 200);
   } finally { fs.writeFileSync(file, was); await again(); }
 });
-test('写不进、清单坏了，日志里有原因', async () => {
+test('写不进、清单或存档坏了，日志里有原因', async () => {
   const room = 'room/list/main/100000000000000001-dir', file = path.join(box, 'data', 'rooms', 'list~main~100000000000000001-dir'), said = logs.length;
   const step = async what => (await call(what, 'token-of-user33', 'POST', { id: crypto.randomUUID(), do: 1 })).status;
   assert.equal(await step(room), 200);
@@ -580,7 +592,13 @@ test('写不进、清单坏了，日志里有原因', async () => {
   const manifest = path.join(box, 'apps', 'list', 'manifest.json'), was = fs.readFileSync(manifest, 'utf8');
   fs.writeFileSync(manifest, '{');
   try { assert.equal(await step('room/list/main/100000000000000001-bad'), 500); } finally { fs.writeFileSync(manifest, was); }
-  await until(() => /EISDIR[^]*JSON/.test(logs.slice(said)), '日志');
+  const save = path.join(box, 'data', 'saves', 'list~9000user33');
+  for (const broken of ['', '{"version":1,"data":[']) {
+    fs.writeFileSync(save, broken);
+    for (const how of [[], ['PUT', { version: 1, data: 1 }]]) assert.equal((await call('save/list', 'token-of-user33', ...how)).status, 500, '坏了的存档不当成好的，也不盖掉');
+  }
+  fs.rmSync(save);
+  await until(() => /EISDIR[^]*JSON[^]*存档坏了/.test(logs.slice(said)), '日志');
   await again();
 });
 test('删房间：只有开的人能删，在里面的人马上知道，地方还给他，旧链接不会再长出一间', async t => {

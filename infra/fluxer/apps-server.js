@@ -299,15 +299,20 @@ function tick(r) {
 }
 
 // ---------- 存档：每人每个小程序一份 ----------
+// 读出来的是文件里的原文，不拆开：满是小对象的 512 KB，拆开要占几十倍内存，新旧两份一起拆，整个中继就没了
 function load(app, me) {
-  try { return JSON.parse(fs.readFileSync(path.join(SAVES, `${app}~${me.id}`), 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; return { version: 0, data: null, at: 0 }; }
+  const name = `${app}~${me.id}`;
+  let text;
+  try { text = fs.readFileSync(path.join(SAVES, name), 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; return '{"version":0,"data":null,"at":0}'; }
+  if (!/^\{"version":\d+,/.test(text) || !text.endsWith('}')) throw new Error('存档坏了：' + name);
+  return text;
 }
 function save(app, me, { version, data }) {
-  const old = load(app, me), file = path.join(SAVES, `${app}~${me.id}`);
-  if (version !== old.version) throw new No(409); // 另一台设备先存了
+  const old = +load(app, me).match(/^\{"version":(\d+),/)[1], file = path.join(SAVES, `${app}~${me.id}`);
+  if (version !== old) throw new No(409); // 另一台设备先存了
   if (data === undefined) throw new No(400);
   const text = JSON.stringify({ version: version + 1, data, at: Date.now() });
-  const more = Buffer.byteLength(text) - (old.version ? fs.statSync(file).size : -BLOCK);
+  const more = Buffer.byteLength(text) - (old ? fs.statSync(file).size : -BLOCK);
   fits(me.id, more);
   fs.writeFileSync(file + '.new', text);
   fs.renameSync(file + '.new', file);
@@ -339,7 +344,8 @@ async function body(req, max) {
   if (!m || typeof m !== 'object') throw new No(400);
   return m;
 }
-const reply = (res, value) => { res.writeHead(value ? 200 : 204, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(value && JSON.stringify(value)); };
+// value 是字符串的，就是已经拼好的 JSON
+const reply = (res, value) => { res.writeHead(value ? 200 : 204, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(value && typeof value !== 'string' ? JSON.stringify(value) : value); };
 const NAME = '([a-z][a-z0-9-]{0,30})';
 const ROOM = new RegExp(`^/easy/play/room/${NAME}/${NAME}/((\\d{10,20})-\\w{1,32})$`), MINE = new RegExp(`^/easy/play/save/${NAME}$`), VOICE = /^\/easy\/play\/voice\/(\d{10,20})\/(\d{10,20})$/;
 
@@ -355,7 +361,7 @@ async function answer(req, res) {
   if (req.method === 'DELETE') return reply(res, drop(at.slice(1, 4).join('~'), me)); // 看不到那个频道了也能删，占的还是他的地方
   if (mine) {
     manifest(mine[1]);
-    return reply(res, write ? save(mine[1], me, await body(req, SAVE)) : { ...load(mine[1], me), now: Date.now() });
+    return reply(res, write ? save(mine[1], me, await body(req, SAVE)) : load(mine[1], me).slice(0, -1) + `,"now":${Date.now()}}`);
   }
   await me.sees(at[4]);
   const snap = req.method === 'PUT', m = write && await body(req, snap ? SAVE : OP + 200);
