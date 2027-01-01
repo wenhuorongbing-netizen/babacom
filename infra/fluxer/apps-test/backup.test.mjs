@@ -76,7 +76,8 @@ const fakes = {
     *cat*) echo fluxer-data ;;
   esac`,
   age: 'echo locked > "$4"; cat >> "$4"', // age -R 公钥 -o 文件
-  curl: `for last; do :; done; name=r2/\${last##*/}
+  curl: `case "$*" in *"-K -"*) cat > /dev/null ;; esac # 像真的一样先读完密钥，不然写的那头有时会断
+  for last; do :; done; name=r2/\${last##*/}
   case "$*" in
     *_health) printf 200 ;;
     *" -T "*) while [ "$1" != -T ]; do shift; done; cat "$2" > "$name" ;;
@@ -109,6 +110,15 @@ test('异地备份不带小程序的存档，大小不对要报错', { skip }, (
   r = s.run('backup-offsite.sh', { SHORT: '-1' });
   assert.notEqual(r.status, 0);
   assert.match(r.out, /大小不一致/);
+  // 打包时文件变了，tar 返回 1，照样传；真的失败就停
+  for (const [code, works] of [[1, true], [2, false]]) {
+    s.sent().forEach(f => s.rm('r2/' + f));
+    s.put('bin/tar', `#!/bin/sh\n/usr/bin/tar "$@"\nexit ${code}\n`);
+    fs.chmodSync(path.join(s.dir, 'bin/tar'), 0o755);
+    r = s.run('backup-offsite.sh');
+    assert.equal(r.status === 0, works, r.out);
+    assert.equal(s.sent().length, works ? 2 : 0);
+  }
   // 小程序的备份没有自己的定时器，靠它带起来
   assert.match(fs.readFileSync(file('../fluxer-backup-offsite.service'), 'utf8'), /^Wants=.*fluxer-backup-apps\.service/m);
 });
