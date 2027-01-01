@@ -64,7 +64,7 @@ sudo docker compose -f compose.yaml -f compose.override.yaml up -d
    | 再加一台 | 先在 Voice Regions 建区域，填经纬度；再在 Voice Servers 里加服务器，Endpoint 写 `wss://域名`，填这台的一对密钥。**服务器自己的经纬度留空**：只有一台填了，大家会全被分到那台。它一通就开始接通话，挑没人的时候加 |
 
 5. 在首尔的 `turnserver.conf` 里放行这台：加一行 `allowed-peer-ip=新机器的公网 IP`，旧机器的那行删掉，再[重启中继](../README.md#常用命令)。正在走中继的通话会断。
-6. 照 `nginx.conf.example` 放好 nginx 的设置，执行 `nginx -t && systemctl reload nginx`，再执行 `certbot --nginx --redirect -d voice-eu.beidi.games`。以后证书自己续。打开 <https://voice-eu.beidi.games/>，看到 `OK` 才算通。
+6. 照 `nginx.conf.example` 放好 nginx 的设置，执行 `nginx -t && systemctl reload nginx`，再执行 `certbot --nginx --redirect -d voice-eu.beidi.games`。再加一台时，这几处的域名都换成新的。以后证书自己续。打开 <https://voice-eu.beidi.games/>，看到 `OK` 才算通。
 7. 两个人进一个固定用这个区域的频道，说话、共享屏幕都正常才算好。
 8. 只有再加一台时要做：新域名加进 `check.sh`（网址、个数、证书三处），新区域加进 `easy/region.js` 和管理页 `easy/admin/app.js` 的 `places`，不然按钮里没有它。
 
