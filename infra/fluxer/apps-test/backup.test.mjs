@@ -144,15 +144,17 @@ test('每小时的检查：容器停了、整个没了、小程序备份太旧�
     s.put(`state/fluxer-trial-${c}-1`, 'running');
   }
   // 网址打不开、证书快到期，说得出是哪一个
-  for (const url of ['https://app.beidi.games/api/v1/_health', 'https://app.beidi.games/easy/play/', 'https://app.beidi.games/livekit/', 'https://voice-eu.beidi.games/']) {
-    s.put('state/down', url + '\n');
-    check(url + ' 没有返回 200：502');
-  }
+  const down = ['https://app.beidi.games/api/v1/_health', 'https://app.beidi.games/easy/play/', 'https://app.beidi.games/livekit/', 'https://voice-eu.beidi.games/'];
+  const hosts = ['app.beidi.games', 'voice-eu.beidi.games'];
+  s.put('state/down', down.join('\n') + '\n');
+  s.put('state/expired', hosts.map(h => h + ':443\n').join(''));
+  check(...down.map(u => u + ' 没有返回 200：502'), ...hosts.map(h => h + ' 的证书 14 天内到期，或连不上'));
   s.rm('state/down');
-  for (const host of ['app.beidi.games', 'voice-eu.beidi.games']) {
-    s.put('state/expired', host + ':443\n');
-    check(host + ' 的证书 14 天内到期，或连不上');
-  }
+  s.put('bin/sort', '#!/bin/sh\n/usr/bin/sort | head -n 4\n'); // 有一路没写出来
+  fs.chmodSync(path.join(s.dir, 'bin/sort'), 0o755);
+  s.put('state/expired', hosts[1] + ':443\n');
+  check('网址只查到 4 个，应该是 5 个', hosts[1] + ' 的证书 14 天内到期，或连不上');
+  s.rm('bin/sort');
   s.rm('state/expired');
   s.old(pack, 30);
   check('最新的小程序备份是 30 小时前的，超过 26 小时');

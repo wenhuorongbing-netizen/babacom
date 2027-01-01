@@ -75,9 +75,12 @@ out=$(
     done
     wait
 )
+n=0
 while read -r url code; do
+    n=$((n + 1))
     if [ "$code" = 200 ]; then ok "$url 返回 200"; else warn "$url 没有返回 200：${code:-无结果}"; fi
 done < <(sort <<<"$out")
+[ "$n" -eq 5 ] || warn "网址只查到 ${n} 个，应该是 5 个"
 
 # 3. 硬盘
 mb=$(df -Pm / | awk 'NR == 2 { print $4 }')
@@ -145,7 +148,7 @@ if [ ! -r "$CERT_FILE" ]; then warn "读不到通话中继的证书"
 elif openssl x509 -checkend $((MIN_CERT_DAYS * 86400)) -noout -in "$CERT_FILE" >/dev/null 2>&1; then ok "通话中继的证书 ${MIN_CERT_DAYS} 天内不会到期"
 else warn "通话中继的证书 ${MIN_CERT_DAYS} 天内到期，或文件损坏"; fi
 for host in app.beidi.games voice-eu.beidi.games; do
-    if timeout 20 openssl s_client -connect "$host:443" -servername "$host" </dev/null 2>/dev/null |
+    if timeout 10 openssl s_client -connect "$host:443" -servername "$host" </dev/null 2>/dev/null |
         openssl x509 -checkend $((MIN_CERT_DAYS * 86400)) -noout >/dev/null 2>&1; then ok "$host 的证书 ${MIN_CERT_DAYS} 天内不会到期"
     else warn "$host 的证书 ${MIN_CERT_DAYS} 天内到期，或连不上"; fi
 done
