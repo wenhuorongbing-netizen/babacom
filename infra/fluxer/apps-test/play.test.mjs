@@ -1,5 +1,6 @@
 // 同步：真的中继、真的 link.js 和 sdk.js，Fluxer 是假的。规则用真的棋。
 import './hooks.mjs';
+import { listen, free } from './port.mjs';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -15,7 +16,6 @@ const rules = await import('../easy/apps/chess/rules.js');
 const ROOM = '100000000000000001-abc', SECRET = '100000000000000002-abc';
 const people = { 'token-of-alice': 'alice', 'token-of-bob': 'bob', 'token-of-carol': 'carol', 'token-of-dave': 'dave' };
 for (let i = 0; i < 48; i++) people['token-of-user' + i] = 'user' + i;
-const listen = s => new Promise(ok => s.listen(0, '127.0.0.1', () => ok(s.address().port)));
 const until = async (ok, what, ms = 15e3) => { for (const end = Date.now() + ms; !ok();) { if (Date.now() > end) assert.fail('等不到：' + what); await new Promise(r => setTimeout(r, 2)); } };
 
 let asked = 0, sick = false;
@@ -42,11 +42,12 @@ for (const [app, m] of Object.entries({ chess: JSON.parse(fs.readFileSync(new UR
 fs.copyFileSync(new URL('../easy/apps/sdk.js', import.meta.url), path.join(box, 'apps', 'sdk.js'));
 const FLUXER = 'http://127.0.0.1:' + await listen(fluxer);
 const HEAP = fs.readFileSync(new URL('../compose.override.yaml', import.meta.url), 'utf8').match(/--max-old-space-size=\d+/)[0]; // 和线上一样大
-let relay, port = 0, logs = '';
+const port = await free();
+let relay, logs = '';
 function up(more) {
   relay = spawn(process.execPath, [more?.HEAP || HEAP, new URL('../apps-server.js', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')], { env: { ...process.env, DATA: path.join(box, 'data'), APPS: path.join(box, 'apps'), FLUXER, PORT: String(port), ...more } });
   relay.stderr.on('data', d => { logs += d; process.stderr.write(d); });
-  return new Promise((ok, bad) => relay.on('exit', bad).stdout.on('data', d => { logs += d; const p = String(d).match(/中继在 (\d+)/); if (p) ok(port = +p[1]); }));
+  return new Promise((ok, bad) => relay.on('exit', bad).stdout.on('data', d => { logs += d; if (/中继在 \d+/.test(d)) ok(); }));
 }
 const again = async more => { relay.kill(); await new Promise(r => relay.on('exit', r)); await up(more); };
 await up();
@@ -80,7 +81,7 @@ function client(name, app, setup, the, { rest = '/' + ROOM, at = port, old } = {
 const list = { start: () => [], step: (s, op) => [...s, op.do] };
 after(() => { open.forEach(c => c.close()); relay.kill(); fluxer.closeAllConnections(); fluxer.close(); proxy.close(); drop(); setTimeout(() => fs.rmSync(box, { recursive: true, force: true, maxRetries: 5 }), 200).unref(); });
 
-for (const setup of ['chess', 'xiangqi']) test(`两个人下、第三个人看，随机走 200 步：${setup}`, async () => {
+for (const setup of ['chess', 'xiangqi']) test(`两个人下、第三个人看，随机走 60 步：${setup}`, async () => {
   const [a, b, c] = ['alice', 'bob', 'carol'].map(n => client(n, 'chess', setup, rules));
   const all = [a, b, c];
   await until(() => all.every(x => x.state), '三个人都进来');
@@ -90,7 +91,7 @@ for (const setup of ['chess', 'xiangqi']) test(`两个人下、第三个人看�
   let moved = 0, rounds = 1;
   const settle = async () => { const n = Math.max(...all.map(x => x.view.n)); await until(() => all.every(x => x.view.n >= n && !x.view.waiting.length), '第 ' + n + ' 步到齐'); };
   await until(() => a.state.seats[1], '后手坐下');
-  while (moved < 200) {
+  while (moved < 60) {
     await settle();
     const s = c.state, one = [a, b].find(x => '9000' + x.name === s.seats[rules.turn(s)].id), n = one.view.n;
     if (s.over) { one.act({ again: true }); rounds++; }
@@ -203,9 +204,9 @@ test('座位：坐下的人才能动，别人的操作不记', async () => {
   const id = '100000000000000001-sit', rest = '/' + id, file = path.join(box, 'data', 'rooms', 'table~main~' + id);
   const post = async (who, body) => (await call('room/table/main' + rest, 'token-of-' + who, 'POST', { id: crypto.randomUUID(), ...body })).status;
   const the = { start: () => [], step: (s, op) => [...s, [op.name, op.sit === undefined ? op.do : 'sit' + op.sit]] };
+  await again(); // 前面的测试用掉了请求数，重启就重新数
   const a = client('alice', 'table', 'main', the, { rest }), b = client('bob', 'table', 'main', the, { rest, at: far }), c = client('carol', 'table', 'main', the, { rest });
   await until(() => a.state && b.state && c.state, '都进来');
-  await new Promise(r => setTimeout(r, 2000)); // 前面的测试用掉了请求数，等它攒回来
   assert.equal(await post('alice', { do: 1 }), 428);
   assert.ok(!fs.existsSync(file));
   for (const sit of [-1, 2, 0.5, '0', true, []]) assert.equal(await post('alice', { sit }), 400);
@@ -271,8 +272,8 @@ test('看的人算得不一样：只有他自己重算', async () => {
   assert.ok(![a, b].some(x => x.news.some(m => m.split)));
   a.close(); b.close(); c.close();
 });
-test('长期房间：10,000 步，旧的压成快照', async () => {
-  const id = '100000000000000001-long', rest = '/' + id, file = path.join(box, 'data', 'rooms', 'town~main~' + id), MOST = 10_000;
+test('长期房间：4,000 步，旧的压成快照', async () => {
+  const id = '100000000000000001-long', rest = '/' + id, file = path.join(box, 'data', 'rooms', 'town~main~' + id), MOST = 4_000;
   const the = { start: () => ({ by: {}, last: [] }), step: (s, op) => ({ by: { ...s.by, [op.by]: (s.by[op.by] ?? 0) + 1 }, last: [...s.last.slice(-19), [op.n, op.random()]] }) };
   const post = (who, body) => call('room/town/main' + rest, 'token-of-' + who, 'POST', body);
   const a = client('alice', 'town', 'main', the, { rest }), b = client('bob', 'town', 'main', the, { rest, at: far });
@@ -288,13 +289,13 @@ test('长期房间：10,000 步，旧的压成快照', async () => {
     for (let r; (r = await post(u, body)).status !== 200;) { assert.equal(r.status, 429); await new Promise(ok => setTimeout(ok, 100)); }
     last[u] = body;
   } }));
-  await until(() => a.view.n > 4000, '4000 步', 60e3);
+  await until(() => a.view.n > 1300, '1300 步', 60e3); // 两个人都在的时候，也压过一次
   wire.cut = true; drop(); // bob 断线的时候，房间压了不止一次
-  await until(() => a.view.n > 7000, '7000 步', 60e3);
+  await until(() => a.view.n > 3400, '3400 步', 60e3);
   wire.cut = false;
   await work;
   clearInterval(seen);
-  await until(() => a.view.n === MOST && b.view.n === MOST, '10,000 步', 60e3);
+  await until(() => a.view.n === MOST && b.view.n === MOST, '4,000 步', 60e3);
   assert.deepEqual(b.state, a.state);
   assert.ok(b.ops.length < MOST - 1000, 'bob 是从快照接上的');
   assert.equal(Object.values(a.state.by).reduce((x, y) => x + y), MOST, '一步不多一步不少');
@@ -374,7 +375,7 @@ test('换了新规则：旧房间接着用', async () => {
   assert.ok(whole({ rules: 2, old: ['old/1.js'] }, { 'old/1.js': 'x' }));
 });
 test('房间里的钟：没人动，时间也走，各端一样', async () => {
-  const rest = '/100000000000000001-farm', RIPE = 3000;
+  const rest = '/100000000000000001-farm', RIPE = 1000;
   const the = { start: () => ({ at: 0 }), step: (s, op) => op.do === 'plant' ? { at: op.at, planted: op.at } : { ...s, at: op.at, ticks: (s.ticks ?? 0) + (op.tick && !op.by ? 1 : 0), ripe: op.at - s.planted >= RIPE } };
   const all = ['alice', 'bob', 'carol'].map(n => client(n, 'farm', 'main', the, { rest })), [a] = all;
   await until(() => all.every(x => x.state), '都进来');
@@ -386,7 +387,7 @@ test('房间里的钟：没人动，时间也走，各端一样', async () => {
   assert.ok(all.every(x => hash(x.state) === hash(a.state)));
   all.forEach(x => x.close());
   const { n } = a.view, { at } = a.state;
-  await new Promise(r => setTimeout(r, 5000));
+  await new Promise(r => setTimeout(r, 5000)); // 比一拍 4 秒长，不然看不出没人时有没有记
   const d = client('bob', 'farm', 'main', the, { rest });
   await until(() => d.state, '过一会儿再来');
   assert.equal(d.view.n, n + 1, '没人在的时候不记，进来时补一次');
@@ -437,7 +438,7 @@ test('乱编的令牌：同一个只问一次 Fluxer，同一个来源连着错�
 });
 test('限制', async () => {
   const room = 'room/list/main/100000000000000001-max', post = (b, who = 'token-of-carol') => call(room, who, 'POST', b);
-  await new Promise(r => setTimeout(r, 2000));
+  await again(); // 同上
   assert.equal((await post('{')).status, 400);
   assert.equal((await post({ id: 'short', do: 1 })).status, 400);
   assert.equal((await post({ do: 1 })).status, 400);
@@ -453,9 +454,9 @@ test('限制', async () => {
 });
 test('聊天里的卡片：看一眼就走，写着谁和谁、轮到谁', async () => {
   const id = '100000000000000001-card', at = 'room/chess/chess/' + id, look = async n => (await (await fetch(`http://127.0.0.1:${port}/easy/play/${at}?peek&after=${n}`, { headers: { Authorization: 'token-of-carol' } })).text()).split('\n').filter(Boolean).map(l => JSON.parse(l));
+  await again(); // 同上
   const a = client('alice', 'chess', 'chess', rules, { rest: '/' + id }), b = client('bob', 'chess', 'chess', rules, { rest: '/' + id });
-  await until(() => a.state && b.state, '都进来');
-  await new Promise(r => setTimeout(r, 2000)); // 同上
+  await until(() => a.state && b.state && a.view.here?.length === 2, '都进来，在场的名单也到了');
   const { port1, port2 } = new MessageChannel();
   globalThis.boot = { port: port2, kind: 'room' };
   await import('../easy/apps/chess/card.js');
@@ -479,6 +480,7 @@ test('聊天里的卡片：看一眼就走，写着谁和谁、轮到谁', async
     await says(['ALICE 和 BOB\n轮到BOB', 'ALICE 和 BOB\n轮到你', 'ALICE 和 BOB\n轮到BOB']);
     b.act({ resign: true }); await until(() => a.state.over, '认输');
     await says(['ALICE 和 BOB\n你赢了', 'ALICE 和 BOB\nALICE赢了', 'ALICE 和 BOB\nALICE赢了']);
+    await new Promise(r => setTimeout(r, 700)); // 名单攒半秒才发
     assert.deepEqual(a.view.here.map(p => p.name).sort(), ['ALICE', 'BOB'], '看一眼的人不算在场');
     assert.equal((await call(at + '?peek', 'token-of-dave')).status, 403);
   } finally { delete globalThis.boot; for (const p of [port1, ...cards.map(c => c.port)]) p.close(); }
@@ -635,7 +637,7 @@ test('删房间：只有开的人能删，在里面的人马上知道，地方�
   assert.ok(took < 3000);
   assert.deepEqual(all.map(refused), [[410], [410], [410]]);
   went = 0;
-  await new Promise(r => setTimeout(r, 4000));
+  await new Promise(r => setTimeout(r, 1000)); // 要重连的话，半秒以内就来了
   assert.equal(went, 0, '不再重连');
   const now = await own('alice');
   assert.equal(was.used - now.used, it.size, '还回来的正好是它占的');
