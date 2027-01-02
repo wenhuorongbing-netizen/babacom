@@ -17,6 +17,7 @@
 | `fonts.mjs` | 下载大家能挑的[界面和名字的字体](docs/looks.md#字体图标和铃声)，放进 `easy/fonts/` |
 | `apps-server.js`、`apps-pack.mjs`；`login.conf`、`login-server.js` | 小程序的中继和打包；Discord 登录服务 |
 | `check.sh`、`backup-offsite.sh`、`backup-apps.sh`、`fluxer-*.service`、`fluxer-*.timer` | 每小时[检查](#检查)，每天[备份](#备份和恢复)，和它们的[定时任务](#装定时任务) |
+| `keep-old.sh` | 上线前[留一份旧文件](#退掉一次更新)，只留最新 3 份 |
 | `after-upgrade.mjs` | 上线或升级后在自己电脑上查一遍。`easy/` 的每个文件都和网上的比，约 1 分半，下载约 115 MB，别在大家通话时跑 |
 | `restart-coturn-on-renew.sh` | 装到 `/etc/letsencrypt/renewal-hooks/deploy/`，证书续期后重启中继 |
 | `voice-node/` | 斯德哥尔摩那台[只跑语音的服务器](docs/voice.md#装一台只跑语音的服务器)的设置模板 |
@@ -131,6 +132,30 @@ docker exec fluxer-trial-fluxer-1 fluxerd version --check
 
 升完执行 `node after-upgrade.mjs https://app.beidi.games`。它不登录，也不改东西（开着 Discord 登录时，会拿一个假的登录码走一遍）。它查不了的自己试：网页版和老人版的收发消息、通话，[自动建号是不是真的关着](docs/login.md#自动建号是不是真的关着)，[Windows 壳](../apps/windows/README.md)的按住说话和通知。
 
+### 升级 nginx、Node 和 coturn
+
+这三个镜像写死了版本和摘要，不会自己更新。每次升级 Fluxer 时顺便看一眼：[nginx 的漏洞公告](https://nginx.org/en/security_advisories.html)里，我们的版本在不在受影响的范围；Node 和 coturn 有没有新版。
+
+1. nginx 用偶数的稳定版，比如 1.30；奇数的不要用。查新版的摘要：`docker buildx imagetools inspect nginx:1.30.9-alpine`，抄 `Digest` 那一行。
+2. 改 `compose.override.yaml` 里的版本和摘要，走 PR。
+3. 上线前，把改好的文件先传成 `compose.new.yaml`（直接盖掉旧的，就没有旧文件可留了），用线上的设置试新镜像，两个都要通过：
+
+   ```sh
+   for c in easy login; do docker compose -f compose.yaml -f compose.new.yaml run --rm --no-deps $c nginx -t || echo "$c 不行"; done
+   rm compose.new.yaml
+   ```
+
+4. 照[上线](#上线)做，用 `up -d`，`restart` 不会换镜像。换到哪个容器，哪个就断几秒：
+
+   | 容器 | 断的是 |
+   |---|---|
+   | `easy` | 老人版、打扮、音效板、小程序，和网页里我们加的功能 |
+   | `apps`（Node） | 小程序 |
+   | `login` | Discord 登录 |
+   | `coturn` | 走中继的通话 |
+
+5. 再试一次存打扮、开小程序和 Discord 登录：`nginx -t` 只查设置，查不出这些。
+
 ### 改 nginx
 
 我们的那一段在服务器共用的 `/opt/nch/Web/deploy/nginx.conf` 里，照 [`nginx.conf.example`](nginx.conf.example) 改，别的网站的不要动。先备份。写回用 `cat`，不要用 `mv`，否则容器看不到改动。`nginx -t` 通过才会重新载入：
@@ -203,7 +228,7 @@ docker compose -f compose.yaml -f compose.override.yaml up -d
 
 ### 装定时任务
 
-`check.sh`（权限 755）、`backup-apps.sh`（权限 700）和 `backup-offsite.sh`（也要能执行）传到 `/opt/fluxer-trial`，`fluxer-*.service` 和 `fluxer-*.timer` 传到 `/etc/systemd/system/`，再执行：
+`check.sh`（权限 755）、`backup-apps.sh`、`keep-old.sh`（权限 700）和 `backup-offsite.sh`（也要能执行）传到 `/opt/fluxer-trial`，`fluxer-*.service` 和 `fluxer-*.timer` 传到 `/etc/systemd/system/`，再执行：
 
 ```sh
 systemctl daemon-reload && systemctl enable --now fluxer-check.timer fluxer-backup-offsite.timer
@@ -231,13 +256,9 @@ systemctl start fluxer-backup-offsite.service; journalctl -u fluxer-backup-apps 
 
 ## 退掉一次更新
 
-只退我们自己的文件，Fluxer 的版本不动。上线前先[手动备份](#常用命令)一次，挑没人的时候：Fluxer 会停约 7 秒。再在 `/opt/fluxer-trial` 里留一份旧文件：
+只退我们自己的文件，Fluxer 的版本不动。上线前先[手动备份](#常用命令)一次，挑没人的时候：Fluxer 会停约 7 秒。再执行 `./keep-old.sh`，留一份旧文件。它会打印目录名，比如 `before-20270102150405`。
 
-```sh
-umask 077; B=before-$(date +%Y%m%d%H%M); mkdir $B
-tar -cf $B/files.tar --exclude='easy/status.txt*' compose.override.yaml *.conf *.js easy
-cp -a looks /opt/nch/Web/deploy/nginx.conf $B/
-```
+它只留最新 3 份，更早的自动删。想一直留着的，在名字里加字，比如 `before-audit-…`，它就不会动；这种要自己记得删。
 
 要退的时候，`B` 写成那个目录，按顺序做：
 
@@ -252,7 +273,7 @@ cp -a looks /opt/nch/Web/deploy/nginx.conf $B/
 
 3. 旧版还没有小程序或 Discord 登录的，删掉它们的容器：`docker compose -f compose.yaml -f compose.override.yaml rm -sf apps login`，存档不会动。退回期间 `check.sh` 会一直报它们没有运行，升回来就好。旧版也有的不要停，把 `apps-server.js`、`login.conf`、`login-server.js` 也解出来，再重启这两个容器。
 4. 在旧版那个提交上执行 `node after-upgrade.mjs https://app.beidi.games`，再登录发一条消息。到这里就退完了。
-5. 问题出在 `compose.override.yaml` 才做这一步：`tar -xf $B/files.tar compose.override.yaml`，再 `up -d`。Fluxer 会重启，网站断十几秒。
+5. 问题出在 `compose.override.yaml` 或 `.env` 才做这一步：`tar -xf $B/files.tar <那个文件>`，再 `up -d`。只有设置变了的容器会重启；Fluxer 也在里面的话，网站断十几秒。`compose.yaml` 写着 Fluxer 的版本，不要在这里退，照[升级 Fluxer](#升级-fluxer)里的“退回去”做。
 
 不用删新文件，也不要删 `apps-data/`：浏览器里存着的新网页还会打开一次，要用到它们；以后再升上来，房间和存档接着用。退回以后：
 
