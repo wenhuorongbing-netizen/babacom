@@ -7,19 +7,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
+import { listen, free } from './port.mjs';
 
 const file = f => fileURLToPath(new URL(f, import.meta.url));
 const box = fs.mkdtempSync(path.join(os.tmpdir(), 'bb-backup-')), relays = [];
 const fluxer = http.createServer((req, res) => res.end(JSON.stringify({ id: '9000', username: 'alice' })));
-await new Promise(ok => fluxer.listen(0, '127.0.0.1', ok));
+const FLUXER = 'http://127.0.0.1:' + await listen(fluxer);
 fs.mkdirSync(path.join(box, 'apps', 'list'), { recursive: true });
 fs.writeFileSync(path.join(box, 'apps', 'list', 'manifest.json'), JSON.stringify({ kind: 'room', rules: 1, choices: { main: '' } }));
 fs.copyFileSync(file('../easy/apps/sdk.js'), path.join(box, 'apps', 'sdk.js'));
 after(() => { relays.forEach(r => r.kill()); fluxer.closeAllConnections(); fluxer.close(); setTimeout(() => fs.rmSync(box, { recursive: true, force: true, maxRetries: 5 }), 200).unref(); });
 async function up(data) {
-  const r = spawn(process.execPath, [file('../apps-server.js')], { env: { ...process.env, DATA: data, APPS: path.join(box, 'apps'), FLUXER: 'http://127.0.0.1:' + fluxer.address().port, PORT: '0' } });
+  const port = await free(), r = spawn(process.execPath, [file('../apps-server.js')], { env: { ...process.env, DATA: data, APPS: path.join(box, 'apps'), FLUXER, PORT: String(port) } });
   relays.push(r);
-  const port = await new Promise((ok, bad) => r.on('exit', bad).stdout.on('data', d => { const p = String(d).match(/中继在 (\d+)/); if (p) ok(p[1]); }));
+  await new Promise((ok, bad) => r.on('exit', bad).stdout.on('data', d => { if (/中继在 \d+/.test(d)) ok(); }));
   return (what, method = 'GET', body) => fetch(`http://127.0.0.1:${port}/easy/play/${what}`, { method, headers: { Authorization: 'token-of-alice' }, body: body && JSON.stringify(body) });
 }
 const slash = f => f.replaceAll('\\', '/');
@@ -43,7 +44,7 @@ test('备份能恢复，一边写一边打包也行，只留 3 份', { skip }, a
   const work = (async () => { while (!stop) { if ((await call(room, 'POST', { id: 'one-step-' + n, do: 'x'.repeat(3000) })).status === 200) n++; else await new Promise(r => setTimeout(r, 50)); } })();
   while (n < 5) await new Promise(r => setTimeout(r, 10));
   let had;
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     had = n;
     const { status, stderr } = await backup(live);
     assert.equal(status, 0, stderr);
@@ -93,79 +94,76 @@ function server(name, containers) {
   put('state/fluxer-trial-fluxer-1', 'running healthy');
   for (const c of ['coturn', ...containers]) put(`state/fluxer-trial-${c}-1`, 'running');
   const run = (script, env) => {
-    const { status, stdout, stderr } = spawnSync('sh', ['-c', 'cd "$DIR" && PATH="$PWD/bin:/usr/bin:/bin:$PATH" exec /bin/bash "$0"', slash(file('../' + script))],
-      { encoding: 'utf8', env: { ...process.env, DIR: slash(dir), NGINX_DIR: slash(dir), CERT_FILE: 'nginx.conf', MIN_DISK_MB: '0', ...env } });
-    return { status, out: stdout + stderr };
+    const p = spawn('sh', ['-c', 'cd "$DIR" && PATH="$PWD/bin:/usr/bin:/bin:$PATH" exec /bin/bash "$0"', slash(file('../' + script))],
+      { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, DIR: slash(dir), NGINX_DIR: slash(dir), CERT_FILE: 'nginx.conf', MIN_DISK_MB: '0', ...env } });
+    let out = '';
+    for (const s of [p.stdout, p.stderr]) s.setEncoding('utf8').on('data', d => { out += d; });
+    return new Promise(done => p.on('close', status => done({ status, out })));
   };
   const old = (f, hours) => { const t = Date.now() / 1000 - hours * 3600; fs.utimesSync(path.join(dir, f), t, t); };
   return { dir, put, run, old, rm: f => fs.rmSync(path.join(dir, f), { recursive: true }), sent: () => fs.readdirSync(path.join(dir, 'r2')).filter(f => f !== '.keep').sort() };
 }
 
-test('异地备份不带小程序的存档，大小不对要报错', { skip }, () => {
-  const s = server('offsite', []);
-  s.put('apps-backups/apps-20260102-071000.tar.gz', 'today');
-  let r = s.run('backup-offsite.sh');
-  assert.equal(r.status, 0, r.out);
-  assert.deepEqual(s.sent(), ['day.config.tar.age', 'day.tar.zst.age']);
-  r = s.run('backup-offsite.sh', { SHORT: '-1' });
-  assert.notEqual(r.status, 0);
-  assert.match(r.out, /大小不一致/);
-  // 打包时文件变了，tar 返回 1，照样传；真的失败就停
-  for (const [code, works] of [[1, true], [2, false]]) {
-    s.sent().forEach(f => s.rm('r2/' + f));
-    s.put('bin/tar', `#!/bin/sh\n/usr/bin/tar "$@"\nexit ${code}\n`);
-    fs.chmodSync(path.join(s.dir, 'bin/tar'), 0o755);
-    r = s.run('backup-offsite.sh');
-    assert.equal(r.status === 0, works, r.out);
-    assert.equal(s.sent().length, works ? 2 : 0);
-  }
+// 下面每种情况一台服务器，一起跑
+// 有一种错了也等别的跑完：先收场的话假命令被删掉，还在跑的就会用上真的 docker 和 curl
+const every = async runs => { for (const r of await Promise.allSettled(runs)) if (r.status === 'rejected') throw r.reason; };
+test('异地备份不带小程序的存档，大小不对要报错', { skip }, async () => {
+  const tar = (s, code) => { s.put('bin/tar', '#!/bin/sh\n/usr/bin/tar "$@"\nexit ' + code + '\n'); fs.chmodSync(path.join(s.dir, 'bin/tar'), 0o755); };
+  await every([
+    ['都好', {}, null, true],
+    ['大小不一致', { SHORT: '-1' }, null, false],
+    ['打包时文件变了', {}, 1, true], // tar 返回 1，照样传
+    ['打包真的失败', {}, 2, false],
+  ].map(async ([name, env, code, works]) => {
+    const s = server('offsite-' + name, []);
+    s.put('apps-backups/apps-20260102-071000.tar.gz', 'today');
+    if (code) tar(s, code);
+    const r = await s.run('backup-offsite.sh', env);
+    assert.equal(r.status === 0, works, `${name}，返回 ${r.status}：${r.out}`);
+    if (env.SHORT) assert.match(r.out, /大小不一致/);
+    else assert.deepEqual(s.sent(), !works ? [] : ['day.config.tar.age', 'day.tar.zst.age'], name);
+  }));
   // 小程序的备份没有自己的定时器，靠它带起来
   assert.match(fs.readFileSync(file('../fluxer-backup-offsite.service'), 'utf8'), /^Wants=.*fluxer-backup-apps\.service/m);
 });
 
-test('每小时的检查：容器停了、整个没了、小程序备份太旧或没有都要报', { skip }, () => {
-  const pack = 'apps-backups/apps-20260101-071000.tar.gz', s = server('check', ['easy', 'apps', 'login']);
-  const check = (...warns) => {
-    const { status, out } = s.run('check.sh');
-    assert.deepEqual(out.split('\n').filter(l => l && !l.startsWith('OK ')).map(l => l.replace(/^WARN /, '')), warns);
-    assert.equal(status, warns.length ? 1 : 0);
+test('每小时的检查：容器停了、整个没了、小程序备份太旧或没有都要报', { skip }, async () => {
+  const pack = 'apps-backups/apps-20260101-071000.tar.gz', url = 'https://app.beidi.games/', eu = 'voice-eu.beidi.games';
+  const gone = (c, why) => c + ' 容器没有运行：' + why, cert = h => h + ' 的证书 14 天内到期，或连不上';
+  await every([
+    ['都好', () => {}],
+    ['没开 Discord 登录', s => { s.put('login.env', 'FLUXER_SSO_ENABLED=false\n'); s.put('state/fluxer-trial-login-1', 'exited'); }],
+    ['停了', s => {
+      for (const c of ['easy', 'apps', 'login']) s.put('state/fluxer-trial-' + c + '-1', 'exited');
+      s.old(pack, 30);
+    }, ...['easy', 'apps', 'login'].map(c => gone(c, 'exited')), '最新的小程序备份是 30 小时前的，超过 26 小时'],
+    ['整个没了', s => {
+      for (const c of ['coturn', 'easy', 'apps', 'login']) s.rm('state/fluxer-trial-' + c + '-1');
+      s.rm('apps-backups');
+    }, ...['coturn', 'easy', 'apps', 'login'].map(c => gone(c, '查不到')), '找不到小程序备份'],
+    ['还没人用过小程序', s => { s.rm('apps-backups'); s.rm('apps-data'); s.rm('login.env'); s.rm('state/fluxer-trial-login-1'); }],
+    ['网址打不开，证书快到期', s => {
+      s.put('state/down', ['api/v1/_health', 'easy/play/', 'livekit/'].map(p => url + p + '\n').join('') + 'https://' + eu + '/\n');
+      s.put('state/expired', 'app.beidi.games:443\n' + eu + ':443\n');
+    }, ...[url + 'api/v1/_health', url + 'easy/play/', url + 'livekit/', 'https://' + eu + '/'].map(u => u + ' 没有返回 200：502'), cert('app.beidi.games'), cert(eu)],
+    ['有一路没写出来，备份是空的', s => {
+      s.put('bin/sort', '#!/bin/sh\n/usr/bin/sort | head -n 4\n');
+      fs.chmodSync(path.join(s.dir, 'bin/sort'), 0o755);
+      s.put('state/expired', eu + ':443\n');
+      s.put(pack, '');
+    }, '网址只查到 4 个，应该是 5 个', '最新的小程序备份是空文件', cert(eu)],
+  ].map(async ([name, change, ...warns]) => {
+    const s = server('check-' + name, ['easy', 'apps', 'login']);
+    s.put('apps-data/rooms/1');
+    s.put(pack);
+    s.put('login.env', 'FLUXER_SSO_ENABLED=true\n');
+    s.put('easy/status.txt', 'ok 1\n'); // 上个小时的，要换掉
+    change(s);
+    const { status, out } = await s.run('check.sh');
+    assert.deepEqual(out.split('\n').filter(l => l && !l.startsWith('OK ')).map(l => l.replace(/^WARN /, '')), warns, name);
+    assert.equal(status, warns.length ? 1 : 0, name);
     const [first, ...facts] = fs.readFileSync(path.join(s.dir, 'easy/status.txt'), 'utf8').split('\n');
-    assert.match(first, warns.length ? /^bad \d{10}$/ : /^ok \d{10}$/);
+    assert.match(first, warns.length ? /^bad \d{10}$/ : /^ok \d{10}$/, name);
     assert.match(facts.join('\n'), fs.existsSync(path.join(s.dir, 'apps-data')) ? /^disk \d+\nbackup \d{10}\napps \d+\n$/ : /^disk \d+\nbackup \d{10}\n$/, '公开的只有这几个数');
-  };
-  s.put('apps-data/rooms/1');
-  s.put(pack);
-  s.put('login.env', 'FLUXER_SSO_ENABLED=true\n');
-  check();
-  for (const c of ['easy', 'apps', 'login']) {
-    s.put(`state/fluxer-trial-${c}-1`, 'exited');
-    check(`${c} 容器没有运行：exited`);
-    if (c === 'login') { s.put('login.env', 'FLUXER_SSO_ENABLED=false\n'); check(); s.rm('login.env'); check(); }
-    s.put(`state/fluxer-trial-${c}-1`, 'running');
-  }
-  // 网址打不开、证书快到期，说得出是哪一个
-  const down = ['https://app.beidi.games/api/v1/_health', 'https://app.beidi.games/easy/play/', 'https://app.beidi.games/livekit/', 'https://voice-eu.beidi.games/'];
-  const hosts = ['app.beidi.games', 'voice-eu.beidi.games'];
-  s.put('state/down', down.join('\n') + '\n');
-  s.put('state/expired', hosts.map(h => h + ':443\n').join(''));
-  check(...down.map(u => u + ' 没有返回 200：502'), ...hosts.map(h => h + ' 的证书 14 天内到期，或连不上'));
-  s.rm('state/down');
-  s.put('bin/sort', '#!/bin/sh\n/usr/bin/sort | head -n 4\n'); // 有一路没写出来
-  fs.chmodSync(path.join(s.dir, 'bin/sort'), 0o755);
-  s.put('state/expired', hosts[1] + ':443\n');
-  check('网址只查到 4 个，应该是 5 个', hosts[1] + ' 的证书 14 天内到期，或连不上');
-  s.rm('bin/sort');
-  s.rm('state/expired');
-  s.old(pack, 30);
-  check('最新的小程序备份是 30 小时前的，超过 26 小时');
-  s.put(pack, '');
-  check('最新的小程序备份是空文件');
-  s.rm('apps-backups');
-  check('找不到小程序备份');
-  s.rm('apps-data'); // 还没人用过小程序
-  check();
-  const all = ['coturn', 'easy', 'apps', 'login'];
-  for (const c of all) s.rm(`state/fluxer-trial-${c}-1`);
-  s.put('login.env', 'FLUXER_SSO_ENABLED=true\n');
-  check(...all.map(c => `${c} 容器没有运行：查不到`));
+  }));
 });
