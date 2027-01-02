@@ -138,13 +138,23 @@ docker exec fluxer-trial-fluxer-1 fluxerd version --check
 
 1. nginx 用偶数的稳定版，比如 1.30；奇数的不要用。查新版的摘要：`docker buildx imagetools inspect nginx:1.30.9-alpine`，抄 `Digest` 那一行。
 2. 改 `compose.override.yaml` 里的版本和摘要，走 PR。
-3. 上线前，在服务器上用线上的设置试新镜像，两个都要通过：
+3. 上线前，把改好的文件先传成 `compose.new.yaml`（直接盖掉旧的，就没有旧文件可留了），用线上的设置试新镜像，两个都要通过：
 
    ```sh
-   for c in easy login; do docker compose -f compose.yaml -f compose.override.yaml run --rm --no-deps $c nginx -t; done
+   for c in easy login; do docker compose -f compose.yaml -f compose.new.yaml run --rm --no-deps $c nginx -t || echo "$c 不行"; done
+   rm compose.new.yaml
    ```
 
-4. 照[上线](#上线)做。重启 `easy`，打扮和音效板断几秒；重启 `login`，这时不能用 Discord 登录；重启 `coturn`，走中继的通话会断。
+4. 照[上线](#上线)做，用 `up -d`，`restart` 不会换镜像。换到哪个容器，哪个就断几秒：
+
+   | 容器 | 断的是 |
+   |---|---|
+   | `easy` | 老人版、打扮、音效板、小程序，和网页里我们加的功能 |
+   | `apps`（Node） | 小程序 |
+   | `login` | Discord 登录 |
+   | `coturn` | 走中继的通话 |
+
+5. 再试一次存打扮、开小程序和 Discord 登录：`nginx -t` 只查设置，查不出这些。
 
 ### 改 nginx
 
