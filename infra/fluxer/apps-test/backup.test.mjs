@@ -1,4 +1,4 @@
-// 备份：中继一边在写，一边打包；再解到别处，用另一个中继打开。异地备份和每小时的检查用假的 docker、curl、age 跑
+// 备份：中继一边在写，一边打包；再解到别处，用另一个中继打开。异地备份、上线前留的旧文件和每小时的检查用假的 docker、curl、age 跑
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -125,6 +125,28 @@ test('异地备份不带小程序的存档，大小不对要报错', { skip }, a
   }));
   // 小程序的备份没有自己的定时器，靠它带起来
   assert.match(fs.readFileSync(file('../fluxer-backup-offsite.service'), 'utf8'), /^Wants=.*fluxer-backup-apps\.service/m);
+});
+
+test('上线前留的旧文件：该有的都有，只留 3 份，没留成就不删旧的', { skip }, async () => {
+  const olds = ['before-202612010000', 'before-202612020000', 'before-20261203000000'], mine = ['before-audit-202612010000', 'before-202612-noise'];
+  await every([['好', true], ['没有 nginx 的配置', false]].map(async ([name, works]) => {
+    const s = server('old-' + name, []);
+    for (const d of [...olds, ...mine]) s.put(d + '/files.tar');
+    s.put('easy/status.txt'); s.put('turnserver.conf', 'secret');
+    const r = await s.run('keep-old.sh', { NGINX: works ? 'nginx.conf' : 'none.conf' });
+    assert.equal(r.status === 0, works, `${name}，返回 ${r.status}：${r.out}`);
+    const left = fs.readdirSync(s.dir).filter(d => d.startsWith('before-')), made = left.find(d => ![...olds, ...mine].includes(d));
+    if (!works) return assert.deepEqual(left.sort(), [...olds, ...mine].sort());
+    assert.deepEqual(left.sort(), [made, ...olds.slice(1), ...mine].sort()); // 手工起名的不动
+    assert.match(made, /^before-\d{14}$/);
+    assert.deepEqual(fs.readdirSync(path.join(s.dir, made)).sort(), ['files.tar', 'looks', 'nginx.conf']);
+    const back = path.join(s.dir, 'back');
+    fs.mkdirSync(back);
+    assert.equal(spawnSync('tar', ['-xf', '-'], { cwd: back, input: fs.readFileSync(path.join(s.dir, made, 'files.tar')) }).status, 0);
+    assert.deepEqual(fs.readdirSync(back).sort(), ['a.conf', 'a.js', 'a.sh', 'compose.override.yaml', 'compose.yaml', 'easy', 'fluxer.env', 'nginx.conf', 'turnserver.conf']);
+    assert.deepEqual(fs.readdirSync(path.join(back, 'easy')), ['index.html']);
+    assert.equal(fs.readFileSync(path.join(back, 'turnserver.conf'), 'utf8'), 'secret');
+  }));
 });
 
 test('每小时的检查：容器停了、整个没了、小程序备份太旧或没有都要报', { skip }, async () => {
