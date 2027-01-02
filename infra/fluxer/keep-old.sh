@@ -7,10 +7,12 @@ cd "${DIR:-/opt/fluxer-trial}"
 
 name=before-$(date +%Y%m%d%H%M%S)
 trap 'rm -rf "$name.new"' EXIT
+# 连接断了、被中止时，也要走到上面那句
+trap 'exit 1' HUP INT TERM
 mkdir "$name.new"
 tar -cf "$name.new/files.tar" --exclude='easy/status.txt*' compose.yaml compose.override.yaml *.env *.conf *.js *.sh easy
 cp -a looks "${NGINX:-/opt/nch/Web/deploy/nginx.conf}" "$name.new/"
 mv "$name.new" "$name"
-# 只认这个脚本起的名字，手工起名的不动
+# 只删 before- 后面全是数字的，名字里带字的不动
 ls -d before-* | grep -E '^before-[0-9]{12,14}$' | sort -r | tail -n +4 | while read -r old; do rm -rf "$old"; done
 echo "已留一份 $name，$(du -sh "$name" | cut -f1)"
